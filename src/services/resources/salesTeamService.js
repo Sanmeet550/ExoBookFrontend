@@ -19,5 +19,3 @@ export const salesTeamService = createResourceService({
   updateMethod: 'PATCH',
 });
 
-export default salesTeamService;
-

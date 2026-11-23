@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { companyService } from '../services/resources/companyService';
 
 const CompanyContext = createContext(null);
@@ -128,6 +128,4 @@ export function useCompany() {
   }
   return context;
 }
-
-export default CompanyContext;
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import MainLayout from './layouts/MainLayout';
 import SaleOrder from './components/sales/SaleOrder';
 import CRMModule from './components/crm/CRMModule';

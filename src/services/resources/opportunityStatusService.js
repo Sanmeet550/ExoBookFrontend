@@ -19,5 +19,3 @@ export const opportunityStatusService = createResourceService({
   updateMethod: 'PATCH',
 });
 
-export default opportunityStatusService;
-

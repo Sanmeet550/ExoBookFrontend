@@ -52,5 +52,4 @@ class RelationCacheService {
 }
 
 export const relationCacheService = new RelationCacheService();
-export default relationCacheService;
 

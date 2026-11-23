@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Box, CircularProgress, Typography } from '@mui/material';
 import HelpdeskDashboard from './HelpdeskDashboard';
 import HelpdeskMaster from './HelpdeskMaster';
@@ -10,7 +10,6 @@ import { relationCacheService } from '../../services/relationCacheService';
 import { useAuth } from '../../context/AuthContext';
 import { useCompany } from '../../context/CompanyContext';
 import { navigate } from '../../navigation/router';
-import { tabPath } from '../../navigation/appRoutes';
 
 /**
  * HelpdeskModule

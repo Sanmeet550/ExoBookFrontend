@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import useRecordRoute from '../../../navigation/useRecordRoute';
 import { MESSAGES, savedRecordOf, useNotify } from '../../../context/NotificationContext';
 import { DynamicListView, DynamicFormView } from '../../common';
@@ -45,9 +45,6 @@ export const createStatusConfig = (statusType = 'lead') => {
     formFields: MODEL_METADATA[modelKey]?.fields || MODEL_METADATA.leadStatus.fields,
   };
 };
-
-export const leadStatusConfig = createStatusConfig('lead');
-export const opportunityStatusConfig = createStatusConfig('opportunity');
 
 export default function LeadStatus({ parentBreadcrumb = 'Master', statusType = 'lead' }) {
   const isOpp = statusType === 'opportunity';

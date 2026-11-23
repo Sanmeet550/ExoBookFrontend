@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { DynamicListView, DynamicKanbanView, ViewSwitcher } from '../common';
 import CRMFormView from './CRMFormView';
 import { crmService } from '../../services/resources/crmService';

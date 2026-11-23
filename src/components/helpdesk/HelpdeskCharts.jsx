@@ -1,4 +1,3 @@
-import React from 'react';
 import { Box, Card, Tooltip, Typography } from '@mui/material';
 
 const DEFAULT_COLOR = '#262755';

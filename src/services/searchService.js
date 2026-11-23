@@ -43,5 +43,3 @@ export const searchService = {
     nameCache.clear();
   },
 };
-
-export default searchService;

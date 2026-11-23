@@ -19,5 +19,3 @@ export const crmService = createResourceService({
   updateMethod: 'PATCH',
 });
 
-export default crmService;
-

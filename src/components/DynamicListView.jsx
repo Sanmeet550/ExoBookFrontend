@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Box,
   Card,
@@ -36,8 +36,6 @@ import {
   Tune as TuneIcon,
   ContentCopy as ContentCopyIcon,
   ArchiveOutlined as ArchiveIcon,
-  RestartAlt as ResetIcon,
-  Close as CloseIcon,
   Settings as SettingsIcon,
 } from '@mui/icons-material';
 import AppBreadcrumbs from './AppBreadcrumbs';

@@ -59,5 +59,3 @@ export const helpdeskService = {
   dashboard: (params) => apiClient.get('/helpdesk/dashboard', { params: cleanParams(params) }),
   slaStatuses: (params) => apiClient.get('/helpdesk/sla_status/view/all', { params: cleanParams(params) }),
 };
-
-export default helpdeskService;

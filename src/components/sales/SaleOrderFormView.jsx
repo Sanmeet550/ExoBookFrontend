@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Box,
   Card,
@@ -21,12 +21,9 @@ import {
   CircularProgress,
 } from '@mui/material';
 import {
-  ArrowBack as ArrowBackIcon,
-  Save as SaveIcon,
   Add as AddIcon,
   DeleteOutline as DeleteIcon,
 } from '@mui/icons-material';
-import AppBreadcrumbs from '../AppBreadcrumbs';
 import FormViewToolbar from '../common/FormViewToolbar';
 import Chatter from '../common/Chatter';
 import useUnsavedWarning from '../../navigation/useUnsavedWarning';

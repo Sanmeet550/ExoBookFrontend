@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Box, Chip, InputBase, MenuItem, Paper, Popper, Typography } from '@mui/material';
 import { Search as SearchIcon } from '@mui/icons-material';
 

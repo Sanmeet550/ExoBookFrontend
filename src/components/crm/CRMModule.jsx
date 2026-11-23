@@ -1,5 +1,3 @@
-import React from 'react';
-import { Box } from '@mui/material';
 import CRM from './CRM';
 import LeadStatus from '../master/LeadStatus/LeadStatus';
 import SalesTeam from '../master/SalesTeam/SalesTeam';

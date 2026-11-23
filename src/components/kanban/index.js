@@ -7,5 +7,4 @@ export {
   KanbanColumn,
   KanbanCard,
 };
-export default DynamicKanbanView;
 

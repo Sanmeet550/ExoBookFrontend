@@ -14,5 +14,3 @@ export const modelRegistryService = {
   fields: (params) => apiClient.get('/ir_model_field/view/all', { params }),
   sync: () => apiClient.post('/ir_model/sync', {}),
 };
-
-export default modelRegistryService;

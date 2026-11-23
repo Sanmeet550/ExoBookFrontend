@@ -36,5 +36,3 @@ export const chatterService = {
   setTracked: (model, fieldName, tracked) =>
     apiClient.patch(`/chatter/tracking/fields/${model}`, { field_name: fieldName, tracked }),
 };
-
-export default chatterService;

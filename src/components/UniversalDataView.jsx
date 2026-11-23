@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import DynamicListView from './DynamicListView';
 import { DynamicKanbanView } from './kanban';
 import ViewSwitcher from './common/ViewSwitcher';

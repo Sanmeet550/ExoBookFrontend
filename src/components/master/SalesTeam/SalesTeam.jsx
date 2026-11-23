@@ -6,7 +6,6 @@ import {
   Card,
   Typography,
   Avatar,
-  Chip,
   IconButton,
   Tooltip,
   CircularProgress,
@@ -17,14 +16,11 @@ import {
   Snackbar,
 } from '@mui/material';
 import {
-  SaveOutlined as SaveIcon,
-  Close as CloseIcon,
   DeleteOutline as DeleteIcon,
-  Add as AddIcon,
   Groups as GroupsIcon,
   PersonOutline as PersonIcon,
 } from '@mui/icons-material';
-import { DynamicListView, DynamicKanbanView, ViewSwitcher, FormViewToolbar } from '../../common';
+import { DynamicListView, ViewSwitcher, FormViewToolbar } from '../../common';
 import { salesTeamService } from '../../../services/resources/salesTeamService';
 import { usersService } from '../../../services/resources/usersService';
 import { MODEL_METADATA } from '../../../config/modelMetadata';

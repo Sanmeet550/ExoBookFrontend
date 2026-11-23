@@ -8,7 +8,6 @@ import {
   ListItemIcon,
   ListItemText,
   Typography,
-  Divider,
   Collapse,
   Tooltip,
 } from '@mui/material';

@@ -11,5 +11,3 @@ export const authService = {
   login: (login, password) => apiClient.post('/auth/login', { login, password }),
   me: () => apiClient.get('/auth/me'),
 };
-
-export default authService;

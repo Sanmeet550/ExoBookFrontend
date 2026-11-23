@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   Box,
   Button,
@@ -13,7 +13,6 @@ import {
 import {
   CorporateFare,
   KeyboardArrowDown,
-  Check as CheckIcon,
 } from '@mui/icons-material';
 import { useCompany } from '../context/CompanyContext';
 

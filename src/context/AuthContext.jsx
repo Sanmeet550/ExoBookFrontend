@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authService } from '../services/authService';
 import { ACCESS_TOKEN_STORAGE_KEY, UNAUTHORIZED_EVENT } from '../services/apiClient';
 import { relationCacheService } from '../services/relationCacheService';
@@ -61,5 +61,3 @@ export function useAuth() {
   }
   return context;
 }
-
-export default AuthContext;

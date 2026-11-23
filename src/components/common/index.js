@@ -25,4 +25,3 @@ export {
   SearchFacets,
   useFacetSearch,
 };
-export default DynamicListView;

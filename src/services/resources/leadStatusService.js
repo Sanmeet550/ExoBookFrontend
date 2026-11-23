@@ -18,5 +18,3 @@ export const leadStatusService = createResourceService({
   delete: (id) => `/lead_status/delete/${id}`,
   updateMethod: 'PATCH',
 });
-
-export default leadStatusService;

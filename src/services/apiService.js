@@ -83,5 +83,3 @@ export const createResourceService = (endpoints = {}) => {
   };
 };
 
-export default createResourceService;
-
