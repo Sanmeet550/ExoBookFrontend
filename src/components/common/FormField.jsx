@@ -4,11 +4,13 @@ import {
   MenuItem,
   FormControlLabel,
   Switch,
-  CircularProgress,
   Typography,
   Box,
 } from '@mui/material';
 import { relationCacheService } from '../../services/relationCacheService';
+import Many2oneField from './Many2oneField';
+import Many2manyField from './Many2manyField';
+import AccessGroupsField from './AccessGroupsField';
 
 /**
  * FormField Component
@@ -94,87 +96,71 @@ export default function FormField({
     return [];
   }, [type, relation, filteredRelationRecords, rawOptions]);
 
-  // 1. Relational Many2One Dropdown
+  // 1. Relational Many2One: searchable (type to filter), like every many2one in the app
   if (type === 'many2one') {
-    const isFieldDisabled = disabled || (Boolean(depends_on) && !isParentSelected);
-    const placeholderText = depends_on && !isParentSelected
+    const waitingForParent = Boolean(depends_on) && !isParentSelected;
+    const parentHint = waitingForParent
       ? `Select ${depends_on.field.replace('_id', '').replace('_', ' ')} first`
-      : loadingRelation
-      ? 'Loading...'
-      : dropdownOptions.length === 0
-      ? 'No options available'
       : '';
 
     return (
-      <TextField
-        select
-        fullWidth
-        size="small"
+      <Many2oneField
         label={label}
-        value={value !== undefined && value !== null ? value : ''}
-        onChange={(e) => {
-          const rawVal = e.target.value;
-          const parsedVal = rawVal === '' ? '' : Number(rawVal);
-          onChange(name, parsedVal);
-        }}
+        value={value}
+        options={dropdownOptions}
+        onChange={(id) => onChange(name, id === '' ? '' : Number(id))}
         required={required}
-        disabled={isFieldDisabled}
+        disabled={disabled || waitingForParent}
         error={error}
-        helperText={placeholderText || helperText}
-        InputProps={{
-          endAdornment: loadingRelation ? (
-            <CircularProgress size={14} sx={{ mr: 2, color: 'text.secondary' }} />
-          ) : null,
-          sx: { fontSize: '0.6875rem' },
-        }}
-        InputLabelProps={{ sx: { fontSize: '0.6875rem' } }}
-      >
-        <MenuItem value="" sx={{ fontSize: '0.6875rem' }}>
-          <em>-- Select {label} --</em>
-        </MenuItem>
-        {dropdownOptions.map((opt) => (
-          <MenuItem key={opt.value} value={opt.value} sx={{ fontSize: '0.6875rem' }}>
-            {opt.label}
-          </MenuItem>
-        ))}
-      </TextField>
+        helperText={parentHint || helperText}
+        loading={loadingRelation}
+        fontSize="0.6875rem"
+      />
     );
   }
 
-  // 1b. Relational Many2Many multi-select (value is an array of ids)
+  // 1b. Relational Many2Many: search and pick, selected records shown as badges (value: array of ids)
   if (type === 'many2many') {
-    const selected = Array.isArray(value) ? value : [];
-    const labelOf = (id) => dropdownOptions.find((opt) => opt.value === id)?.label || `ID ${id}`;
     return (
-      <TextField
-        select
-        fullWidth
-        size="small"
+      <Many2manyField
         label={label}
-        value={selected}
-        onChange={(e) => onChange(name, e.target.value)}
+        value={value}
+        options={dropdownOptions}
+        onChange={(ids) => onChange(name, ids.map(Number))}
         required={required}
         disabled={disabled}
         error={error}
-        helperText={loadingRelation ? 'Loading...' : helperText}
-        SelectProps={{
-          multiple: true,
-          renderValue: (ids) => ids.map(labelOf).join(', '),
-        }}
-        InputProps={{ sx: { fontSize: '0.6875rem' } }}
-        InputLabelProps={{ sx: { fontSize: '0.6875rem' } }}
-      >
-        {dropdownOptions.map((opt) => (
-          <MenuItem key={opt.value} value={opt.value} sx={{ fontSize: '0.6875rem' }}>
-            {opt.label}
-          </MenuItem>
-        ))}
-      </TextField>
+        helperText={helperText}
+        loading={loadingRelation}
+        fontSize="0.6875rem"
+      />
+    );
+  }
+
+  // 1c. A user's groups, like Odoo's Access Rights tab (value: array of group ids)
+  if (type === 'access_groups') {
+    return <AccessGroupsField value={value || []} onChange={(groupIds) => onChange(name, groupIds)} disabled={disabled} />;
+  }
+
+  // 2a. Long selection lists (e.g. time zones): search and pick, like a many2one
+  if (type === 'selection' && field.searchable) {
+    return (
+      <Many2oneField
+        label={label}
+        value={value}
+        options={dropdownOptions}
+        onChange={(picked) => onChange(name, picked)}
+        required={required}
+        disabled={disabled}
+        error={error}
+        helperText={helperText}
+        fontSize="0.6875rem"
+      />
     );
   }
 
   // 2. Selection / Enum Dropdown
-  if (type === 'selection' || (type === 'select' && dropdownOptions.length > 0)) {
+  if (type === 'selection') {
     return (
       <TextField
         select

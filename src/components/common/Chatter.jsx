@@ -5,6 +5,7 @@ import {
 } from '@mui/material';
 import { DeleteOutline, EditOutlined } from '@mui/icons-material';
 import { chatterService } from '../../services/chatterService';
+import { formatDate, formatDateTime } from '../../utils/dateTime';
 
 const COMPOSERS = [
   { id: 'message', label: 'Send Message' },
@@ -36,13 +37,13 @@ const styleOf = (activity) =>
   TYPE_STYLES[activity.activity_type === 'message' ? (activity.is_internal ? 'message_internal' : 'message_public') : activity.activity_type]
   || TYPE_STYLES.log_note;
 
-const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '');
 const initials = (name) => (name || '?').split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase();
 
-/** Field-change values are stored as text; dates are shown in the viewer's locale. */
+/** Field-change values are stored as text; dates and times are shown in the user's time zone. */
 const formatValue = (value, fieldType) => {
   if (value === null || value === undefined || value === '') return '—';
   if (fieldType === 'datetime') return formatDateTime(value);
+  if (fieldType === 'date') return formatDate(value);
   return value;
 };
 

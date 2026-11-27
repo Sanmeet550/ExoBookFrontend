@@ -16,6 +16,7 @@ import {
   FolderSpecialOutlined,
   TrendingUpOutlined,
   SupportAgentOutlined,
+  AdminPanelSettingsOutlined,
   ExpandLess,
   ExpandMore,
   FiberManualRecord,
@@ -27,6 +28,7 @@ const iconMap = {
   FolderSpecialOutlined: <FolderSpecialOutlined sx={{ fontSize: 18 }} />,
   TrendingUpOutlined: <TrendingUpOutlined sx={{ fontSize: 18 }} />,
   SupportAgentOutlined: <SupportAgentOutlined sx={{ fontSize: 18 }} />,
+  AdminPanelSettingsOutlined: <AdminPanelSettingsOutlined sx={{ fontSize: 18 }} />,
 };
 
 export const SIDEBAR_EXPANDED_WIDTH = 220;

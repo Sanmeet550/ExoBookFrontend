@@ -1,10 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import {
   Box,
-  Card,
   Grid,
   TextField,
-  MenuItem,
   Button,
   Typography,
   Divider,
@@ -17,16 +15,15 @@ import {
   TableHead,
   TableRow,
   IconButton,
-  Alert,
-  CircularProgress,
 } from '@mui/material';
 import {
   Add as AddIcon,
   DeleteOutline as DeleteIcon,
 } from '@mui/icons-material';
-import FormViewToolbar from '../common/FormViewToolbar';
-import Chatter from '../common/Chatter';
+import FormView from '../common/FormView';
+import Many2oneField from '../common/Many2oneField';
 import useUnsavedWarning from '../../navigation/useUnsavedWarning';
+import { todayInUserZone } from '../../utils/dateTime';
 import { contactService } from '../../services/resources/contactService';
 import { currencyService } from '../../services/resources/currencyService';
 import { companyService } from '../../services/resources/companyService';
@@ -49,7 +46,6 @@ export default function SaleOrderFormView({
   onNew,
   onSave,
   onBack,
-  breadcrumbs = [],
 }) {
   const isEditMode = Boolean(initialData && initialData.id);
   const { activeCompanyId } = useCompany();
@@ -58,8 +54,6 @@ export default function SaleOrderFormView({
   const currentIndex = isEditMode && records.length > 0
     ? records.findIndex((r) => r.id === initialData.id)
     : -1;
-  const hasPrev = currentIndex > 0;
-  const hasNext = currentIndex !== -1 && currentIndex < records.length - 1;
 
   // Tab State: 0: Order Lines, 1: Other Info, 2: Customer Notes
   const [currentTab, setCurrentTab] = useState(0);
@@ -70,6 +64,7 @@ export default function SaleOrderFormView({
   const [companies, setCompanies] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
   const [products, setProducts] = useState([]);
+  const productOptions = products.map((p) => ({ value: p.id, label: `${p.name} (${p.code || 'No SKU'})` }));
 
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState(null);
@@ -87,7 +82,7 @@ export default function SaleOrderFormView({
     currency_id: initialData?.currency_id || '',
     warehouse_id: initialData?.warehouse_id || '',
     company_id: initialData?.company_id || (!isEditMode && activeCompanyId ? activeCompanyId : ''),
-    validity_date: initialData?.validity_date || '',
+    validity_date: initialData?.validity_date || (initialData?.id ? '' : todayInUserZone()),
     client_order_ref: initialData?.client_order_ref || '',
     termsAndConditions: 'Payment due within 30 days of invoice date.',
   });
@@ -115,7 +110,7 @@ export default function SaleOrderFormView({
       currency_id: initialData?.currency_id || '',
       warehouse_id: initialData?.warehouse_id || '',
       company_id: initialData?.company_id || (!isEditMode && activeCompanyId ? activeCompanyId : ''),
-      validity_date: initialData?.validity_date || '',
+      validity_date: initialData?.validity_date || (initialData?.id ? '' : todayInUserZone()),
       client_order_ref: initialData?.client_order_ref || '',
       termsAndConditions: 'Payment due within 30 days of invoice date.',
     };
@@ -275,18 +270,6 @@ export default function SaleOrderFormView({
     }
   };
 
-  const handlePrev = () => {
-    if (hasPrev && onNavigateRecord) {
-      onNavigateRecord(records[currentIndex - 1]);
-    }
-  };
-
-  const handleNext = () => {
-    if (hasNext && onNavigateRecord) {
-      onNavigateRecord(records[currentIndex + 1]);
-    }
-  };
-
   const handleNew = () => {
     if (onNew) {
       onNew();
@@ -294,54 +277,33 @@ export default function SaleOrderFormView({
   };
 
   return (
-    <Box sx={{ width: '100%', minWidth: 0 }}>
-      {/* Odoo-Style Single-Line Form View Header:
-          Left: [New] [Breadcrumb]
-          Right: Page Counter -> [<] -> [>] -> [Save (dirty only)] -> [Discard (dirty only)]
-      */}
-      <FormViewToolbar
-        onNew={handleNew}
-        hasPrev={hasPrev}
-        hasNext={hasNext}
-        onPrev={handlePrev}
-        onNext={handleNext}
-        currentIndex={currentIndex}
-        totalRecords={records.length}
-        onSave={handleSubmit}
-        onDiscard={handleDiscard}
-        isDirty={isDirty}
-        saving={saving}
-        recordName={orderHeader.name || (isEditMode ? `Sale Order #${orderHeader.id}` : 'New Sale Order')}
-        parentBreadcrumb={{ label: 'Sale Orders', onClick: onBack }}
-      />
-
-      {/* Error alert */}
-      {formError && (
-        <Alert severity="error" sx={{ mb: 1.5, py: 0.25, fontSize: '0.6875rem' }}>
-          {formError}
-        </Alert>
-      )}
-
-      {/* Main Order Container */}
-      <Card sx={{ bgcolor: 'white', p: 2, border: '1px solid #E2E8F0' }}>
+    <FormView
+      parentLabel="Sale Orders"
+      onBack={onBack}
+      recordName={orderHeader.name || (isEditMode ? `Sale Order #${orderHeader.id}` : 'New Sale Order')}
+      onNew={handleNew}
+      records={records}
+      currentIndex={currentIndex}
+      onNavigateRecord={onNavigateRecord}
+      isDirty={isDirty}
+      saving={saving}
+      onSave={handleSubmit}
+      onDiscard={handleDiscard}
+      error={formError}
+      record={isEditMode ? initialData : null}
+      model="sales_order"
+      chatter={{ model: 'sales_order', recordId: isEditMode ? initialData.id : null, refreshKey: initialData }}
+    >
         <Grid container spacing={2.5} sx={{ mb: 3 }}>
           {/* Row 1: Customer (Partner) & Order Number / Reference */}
           <Grid item xs={12} md={6}>
-            <TextField
-              select
-              fullWidth
-              size="small"
+            <Many2oneField
               label="Customer (Partner)"
               value={orderHeader.partner_id}
-              onChange={(e) => handleHeaderChange('partner_id', e.target.value)}
+              options={partners.map((p) => ({ value: p.id, label: p.email ? `${p.name} (${p.email})` : p.name }))}
+              onChange={(id) => handleHeaderChange('partner_id', id)}
               required
-            >
-              {partners.map((p) => (
-                <MenuItem key={p.id} value={p.id}>
-                  {p.name} {p.email ? `(${p.email})` : ''}
-                </MenuItem>
-              ))}
-            </TextField>
+            />
           </Grid>
           <Grid item xs={12} md={6}>
             <TextField
@@ -356,54 +318,30 @@ export default function SaleOrderFormView({
 
           {/* Row 2: Currency, Company, Warehouse */}
           <Grid item xs={12} sm={4}>
-            <TextField
-              select
-              fullWidth
-              size="small"
+            <Many2oneField
               label="Currency"
               value={orderHeader.currency_id}
-              onChange={(e) => handleHeaderChange('currency_id', e.target.value)}
+              options={currencies.map((c) => ({ value: c.id, label: `${c.name} - ${c.full_name || c.symbol}` }))}
+              onChange={(id) => handleHeaderChange('currency_id', id)}
               required
-            >
-              {currencies.map((c) => (
-                <MenuItem key={c.id} value={c.id}>
-                  {c.name} - {c.full_name || c.symbol}
-                </MenuItem>
-              ))}
-            </TextField>
+            />
           </Grid>
           <Grid item xs={12} sm={4}>
-            <TextField
-              select
-              fullWidth
-              size="small"
+            <Many2oneField
               label="Company"
               value={orderHeader.company_id}
-              onChange={(e) => handleHeaderChange('company_id', e.target.value)}
+              options={companies.map((cmp) => ({ value: cmp.id, label: cmp.name }))}
+              onChange={(id) => handleHeaderChange('company_id', id)}
               required
-            >
-              {companies.map((cmp) => (
-                <MenuItem key={cmp.id} value={cmp.id}>
-                  {cmp.name}
-                </MenuItem>
-              ))}
-            </TextField>
+            />
           </Grid>
           <Grid item xs={12} sm={4}>
-            <TextField
-              select
-              fullWidth
-              size="small"
+            <Many2oneField
               label="Warehouse"
               value={orderHeader.warehouse_id || (warehouses[0]?.id || '')}
-              onChange={(e) => handleHeaderChange('warehouse_id', e.target.value)}
-            >
-              {warehouses.map((w) => (
-                <MenuItem key={w.id} value={w.id}>
-                  {w.name}
-                </MenuItem>
-              ))}
-            </TextField>
+              options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
+              onChange={(id) => handleHeaderChange('warehouse_id', id)}
+            />
           </Grid>
         </Grid>
 
@@ -472,21 +410,15 @@ export default function SaleOrderFormView({
                         <TableRow key={line.id || idx} hover>
                           {/* Product Select */}
                           <TableCell sx={{ py: 1 }}>
-                            <TextField
-                              select
-                              fullWidth
-                              size="small"
-                              variant="standard"
+                            <Many2oneField
+                              inline
+                              placeholder="Search a product"
                               value={line.product_id}
-                              onChange={(e) => handleLineChange(idx, 'product_id', e.target.value)}
-                              InputProps={{ disableUnderline: true, sx: { fontSize: '0.85rem' } }}
-                            >
-                              {products.map((p) => (
-                                <MenuItem key={p.id} value={p.id}>
-                                  {p.name} ({p.code || 'No SKU'})
-                                </MenuItem>
-                              ))}
-                            </TextField>
+                              options={productOptions}
+                              onChange={(id) => handleLineChange(idx, 'product_id', id)}
+                              fontSize="0.85rem"
+                              InputProps={{ disableUnderline: true }}
+                            />
                           </TableCell>
 
                           {/* Description */}
@@ -633,32 +565,6 @@ export default function SaleOrderFormView({
           </Box>
         )}
 
-        <Divider sx={{ my: 2 }} />
-
-        {/* Bottom Actions */}
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-          <Button variant="text" color="inherit" onClick={onBack} disabled={saving} sx={{ fontSize: '0.6875rem' }}>
-            Discard
-          </Button>
-          <Button
-            variant="contained"
-            onClick={handleSubmit}
-            disabled={saving}
-            startIcon={saving ? <CircularProgress size={14} color="inherit" /> : null}
-            sx={{
-              backgroundColor: '#262755',
-              color: '#FFFFFF',
-              height: 28,
-              fontSize: '0.6875rem',
-              '&:hover': { backgroundColor: '#1B1C3D' },
-            }}
-          >
-            {saving ? 'Saving...' : isEditMode ? 'Save & Close' : 'Save Sale Order'}
-          </Button>
-        </Box>
-      </Card>
-
-      <Chatter model="sales_order" recordId={isEditMode ? initialData.id : null} refreshKey={initialData} />
-    </Box>
+    </FormView>
   );
 }

@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Box, Button, Card, Chip, CircularProgress, Grid, Rating, Tab, Table, TableBody, TableCell,
+  Box, Button, Chip, CircularProgress, Grid, Rating, Tab, Table, TableBody, TableCell,
   TableHead, TableRow, Tabs, TextField, Typography,
 } from '@mui/material';
-import { Chatter, FormField, FormViewToolbar } from '../common';
+import { FormField, FormView } from '../common';
 import StatusProgression from '../crm/StatusProgression';
 import { helpdeskTicketService, HELPDESK_ENDPOINTS } from '../../services/resources/helpdeskService';
 import { relationCacheService } from '../../services/relationCacheService';
 import { useCompany } from '../../context/CompanyContext';
 import { hasRole, SLA_CHIP_COLORS, SLA_STATUS_LABELS, SOURCE_OPTIONS } from './helpdeskConfig';
 import useUnsavedWarning from '../../navigation/useUnsavedWarning';
+import { formatDateTime as formatInZone, toDateInputValue, zonedToUtcISO } from '../../utils/dateTime';
 import { MESSAGES, useNotify } from '../../context/NotificationContext';
 
 const PARTNER_ENDPOINT = '/partner/view/all';
@@ -19,7 +20,7 @@ const EDITABLE_FIELDS = [
 ];
 
 const relation = (endpoint) => ({ endpoint, value_field: 'id', label_field: 'name' });
-const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
+const formatDateTime = (value) => formatInZone(value, '—');
 const blankToNull = (value) => (value === '' || value === undefined ? null : value);
 
 const toFormValues = (ticket, defaults = {}) => {
@@ -28,7 +29,7 @@ const toFormValues = (ticket, defaults = {}) => {
   EDITABLE_FIELDS.forEach((field) => {
     values[field] = source[field] ?? (field === 'tag_ids' ? [] : '');
   });
-  values.deadline = source.deadline ? String(source.deadline).slice(0, 10) : '';
+  values.deadline = toDateInputValue(source.deadline);  // the day, in the user's time zone
   return values;
 };
 
@@ -43,8 +44,8 @@ const toPayload = (form) => ({
   ticket_type_id: blankToNull(form.ticket_type_id),
   priority_id: blankToNull(form.priority_id),
   tag_ids: Array.isArray(form.tag_ids) ? form.tag_ids : [],
-  // The deadline is the end of the chosen day in the user's time zone.
-  deadline: form.deadline ? new Date(`${form.deadline}T23:59:59`).toISOString() : null,
+  // The deadline is the end of the chosen day in the user's time zone, stored in UTC.
+  deadline: form.deadline ? zonedToUtcISO(form.deadline, '23:59:59') : null,
   description: blankToNull(form.description),
   internal_notes: blankToNull(form.internal_notes),
 });
@@ -339,26 +340,23 @@ export default function TicketFormView({
   }
 
   return (
-    <Box sx={{ width: '100%', minWidth: 0 }}>
-      <FormViewToolbar
-        onNew={onNew}
-        hasPrev={currentIndex > 0}
-        hasNext={currentIndex !== -1 && currentIndex < records.length - 1}
-        onPrev={() => onNavigateRecord?.(records[currentIndex - 1])}
-        onNext={() => onNavigateRecord?.(records[currentIndex + 1])}
-        currentIndex={currentIndex}
-        totalRecords={records.length}
-        onSave={handleSave}
-        onDiscard={() => setForm(initialForm)}
-        isDirty={isDirty}
-        saving={saving}
-        recordName={isExisting ? `${ticket.name} · ${ticket.subject}` : 'New Ticket'}
-        parentBreadcrumb={{ label: parentLabel, onClick: onBack }}
-      />
-
-      {error && <Alert severity="error" sx={{ mb: 1.5, py: 0.25, fontSize: '0.6875rem' }}>{error}</Alert>}
-
-      <Card component="form" onSubmit={handleSave} sx={{ bgcolor: 'white', border: '1px solid #E2E8F0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+    <FormView
+      parentLabel={parentLabel}
+      onBack={onBack}
+      recordName={isExisting ? `${ticket.name} · ${ticket.subject}` : 'New Ticket'}
+      onNew={onNew}
+      records={records}
+      currentIndex={currentIndex}
+      onNavigateRecord={onNavigateRecord}
+      isDirty={isDirty}
+      saving={saving}
+      onSave={handleSave}
+      onDiscard={() => setForm(initialForm)}
+      error={error}
+      bodyPadding={0}
+      record={isExisting ? ticket : null}
+      chatter={isExisting ? { model: 'helpdesk_ticket', recordId: ticket.id, refreshKey: ticket, onActivity: handleChatterActivity } : null}
+    >
         {/* Header: ticket number, workflow actions, stage progression */}
         {isExisting && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 1, borderBottom: '1px solid #E2E8F0', flexWrap: 'wrap' }}>
@@ -480,11 +478,6 @@ export default function TicketFormView({
             )}
           </Box>
         </Box>
-      </Card>
-
-      {isExisting && (
-        <Chatter model="helpdesk_ticket" recordId={ticket.id} refreshKey={ticket} onActivity={handleChatterActivity} />
-      )}
-    </Box>
+    </FormView>
   );
 }

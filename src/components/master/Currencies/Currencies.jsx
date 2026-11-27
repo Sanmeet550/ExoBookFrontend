@@ -159,7 +159,6 @@ export default function Currencies() {
         fieldErrors={fieldErrors}
         onSave={handleSave}
         onBack={handleBackToList}
-        breadcrumbs={breadcrumbs}
       />
     );
   }

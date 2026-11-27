@@ -9,6 +9,7 @@ import { currencyService } from '../../services/resources/currencyService';
 import { useCompany } from '../../context/CompanyContext';
 import { MODEL_METADATA } from '../../config/modelMetadata';
 import useRecordRoute from '../../navigation/useRecordRoute';
+import { navigate } from '../../navigation/router';
 import { MESSAGES, useNotify } from '../../context/NotificationContext';
 
 /**
@@ -27,6 +28,17 @@ export const baseCrmConfig = {
   createButtonText: 'New',
   model: 'crm',
   service: crmService,
+  // Ready-made filters (Filters menu of the search bar); '$uid' is the signed-in user, '$...' dates are today's.
+  searchFilters: [
+    { key: 'my_pipeline', label: 'My Pipeline', group: 'owner',
+      domain: { match: 'all', conditions: [{ field: 'user_id', operator: 'in', value: '$uid' }] } },
+    { key: 'unassigned', label: 'Unassigned', group: 'owner',
+      domain: { match: 'all', conditions: [{ field: 'user_id', operator: 'not set' }] } },
+    { key: 'closing_this_month', label: 'Closing this month', group: 'closing',
+      domain: { match: 'all', conditions: [{ field: 'expected_closing_date', operator: 'between', value: '$month_start', value2: '$month_end' }] } },
+    { key: 'overdue', label: 'Overdue', group: 'closing',
+      domain: { match: 'all', conditions: [{ field: 'expected_closing_date', operator: '<', value: '$today' }] } },
+  ],
   columns: [
     { field: 'id', headerName: 'ID', width: 80, sortable: true },
     { field: 'name', headerName: 'Name', flex: 1.2, sortable: true },
@@ -191,6 +203,11 @@ export default function CRM({ recordType = 'lead' }) {
       ...baseCrmConfig,
       title: typeLabel === 'Opportunity' ? 'Opportunities' : 'Leads',
       createButtonText: `New ${typeLabel}`,
+      // Quick Group By choices (any other field: "Add Custom Group")
+      searchGroupBys: [
+        isOpportunity ? 'opportunity_status' : 'lead_status', 'user_id', 'sales_team', 'partner_id',
+        'expected_closing_date', 'date_conversion', 'created_at',
+      ],
       columns: [
         { field: 'id', headerName: 'ID', width: 80, sortable: true },
         { field: 'name', headerName: 'Name', flex: 1.2, sortable: true },
@@ -320,6 +337,9 @@ export default function CRM({ recordType = 'lead' }) {
       ? (formData.opportunity_status ?? formData.opportunity_status_id ?? null)
       : (formData.lead_status ?? formData.lead_status_id ?? null);
 
+    const text = (value) => (value && String(value).trim() ? String(value).trim() : null);
+    const id = (value) => (value ? Number(value) : null);
+
     // Construct backend payload conforming to CrmLeadCreate / CrmLeadUpdate
     const payload = {
       name: formData.name ? formData.name.trim() : '',
@@ -341,6 +361,19 @@ export default function CRM({ recordType = 'lead' }) {
       expected_closing_date: formData.expected_closing_date || null,
       company_id: formData.company_id ? Number(formData.company_id) : (activeCompanyId || null),
       currency_id: formData.currency_id ? Number(formData.currency_id) : (activeCompany?.currency_id || null),
+      // customer details, contact and sales ownership
+      partner_name: text(formData.partner_name),
+      contact_name: text(formData.contact_name),
+      function: text(formData.function),
+      street: text(formData.street),
+      street2: text(formData.street2),
+      city: text(formData.city),
+      zip: text(formData.zip),
+      state_id: id(formData.state_id),
+      country_id: id(formData.country_id),
+      user_id: id(formData.user_id),
+      sales_team: id(formData.sales_team),
+      tag_ids: (formData.tag_ids || []).map(Number),
     };
 
     try {
@@ -458,7 +491,6 @@ export default function CRM({ recordType = 'lead' }) {
         fieldErrors={fieldErrors}
         onSave={handleSave}
         onBack={handleBackToList}
-        breadcrumbs={breadcrumbs}
         stages={stages}
         onStageUpdated={(newStageId) => {
           setSelectedRecord((prev) =>
@@ -472,8 +504,10 @@ export default function CRM({ recordType = 'lead' }) {
           );
           loadData();
         }}
-        onTypeConverted={() => {
-          loadData();
+        onTypeConverted={(opportunity) => {
+          // Open the resulting opportunity (the converted lead, or the one it was merged into).
+          if (opportunity?.id) navigate(['crm', 'opportunities', String(opportunity.id)]);
+          else loadData();
         }}
       />
     );

@@ -2,29 +2,31 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Box,
   Button,
-  Card,
   Grid,
   TextField,
-  MenuItem,
   Divider,
-  Alert,
   Snackbar,
   InputAdornment,
+  Typography,
 } from '@mui/material';
 import {
   CalendarToday as CalendarTodayIcon,
   DescriptionOutlined as DescriptionOutlinedIcon,
   StarBorder as StarBorderIcon,
 } from '@mui/icons-material';
-import FormViewToolbar from '../common/FormViewToolbar';
-import Chatter from '../common/Chatter';
+import FormView from '../common/FormView';
+import Many2oneField from '../common/Many2oneField';
+import Many2manyField from '../common/Many2manyField';
+import ConvertLeadDialog from './ConvertLeadDialog';
+import { formatDateTime } from '../../utils/dateTime';
 import useUnsavedWarning from '../../navigation/useUnsavedWarning';
 import StatusProgression from './StatusProgression';
 import { contactService } from '../../services/resources/contactService';
 import { crmService } from '../../services/resources/crmService';
-import { opportunityStatusService } from '../../services/resources/opportunityStatusService';
 import { currencyService } from '../../services/resources/currencyService';
+import { relationCacheService } from '../../services/relationCacheService';
 import { useCompany } from '../../context/CompanyContext';
+import { useAuth } from '../../context/AuthContext';
 
 /**
  * CRMFormView
@@ -83,6 +85,18 @@ export default function CRMFormView({
     lead_status_id: '',
     opportunity_status: '',
     opportunity_status_id: '',
+    partner_name: '',
+    street: '',
+    street2: '',
+    city: '',
+    state_id: '',
+    country_id: '',
+    zip: '',
+    contact_name: '',
+    function: '',
+    user_id: '',
+    sales_team: '',
+    tag_ids: [],
   });
 
   const activeCurrency = useMemo(
@@ -90,6 +104,11 @@ export default function CRMFormView({
     [currencies, formData.currency_id]
   );
   const activeCurrencySymbol = activeCurrency?.symbol || activeCurrency?.name || '';
+  const currencyOptions = useMemo(
+    () => currencies.map((c) => ({ value: c.id, label: `${c.name} - ${c.full_name || c.name} (${c.symbol || c.name})` })),
+    [currencies]
+  );
+  const companyOptions = useMemo(() => companies.map((c) => ({ value: c.id, label: c.name })), [companies]);
 
   const [isDirty, setIsDirty] = useState(false);
   useUnsavedWarning(isDirty);
@@ -99,18 +118,76 @@ export default function CRMFormView({
   const [currentStageId, setCurrentStageId] = useState(null);
   const [stageUpdating, setStageUpdating] = useState(false);
   const [stageMessage, setStageMessage] = useState(null);
-  const [converting, setConverting] = useState(false);
+
+  // Countries, each with its states (state_ids), for the customer address
+  const [countries, setCountries] = useState([]);
+  const [loadingCountries, setLoadingCountries] = useState(true);
+  useEffect(() => {
+    let mounted = true;
+    relationCacheService
+      .getRelationRecords('/country/view/all')
+      .then((data) => mounted && setCountries(data))
+      .finally(() => mounted && setLoadingCountries(false));
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  const allStates = useMemo(
+    () => countries
+      .flatMap((c) => (c.state_ids || []).map((s) => ({ ...s, countryName: c.name })))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    [countries]
+  );
+  // With a country chosen, only its states are offered; otherwise every state, with its country's name.
+  const stateOptions = useMemo(
+    () => (formData.country_id
+      ? allStates
+        .filter((s) => Number(s.country_id) === Number(formData.country_id))
+        .map((s) => ({ value: s.id, label: s.name }))
+      : allStates.map((s) => ({ value: s.id, label: `${s.name}, ${s.countryName}` }))),
+    [allStates, formData.country_id]
+  );
+  const countryOptions = useMemo(() => countries.map((c) => ({ value: c.id, label: c.name })), [countries]);
 
   // Customer / Partner dropdown options
   const [partners, setPartners] = useState([]);
   const [loadingPartners, setLoadingPartners] = useState(false);
+  const { user: currentUser } = useAuth();
+  const [users, setUsers] = useState([]);
+  const [salesTeams, setSalesTeams] = useState([]);
+  const [tags, setTags] = useState([]);
+  const [loadingPeople, setLoadingPeople] = useState(true);
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([
+      relationCacheService.getRelationRecords('/view/users'),
+      relationCacheService.getRelationRecords('/sales_team/view/all'),
+      relationCacheService.getRelationRecords('/crm_tag/view/all'),
+    ])
+      .then(([userRecords, teamRecords, tagRecords]) => {
+        if (!mounted) return;
+        setUsers(userRecords);
+        setSalesTeams(teamRecords);
+        setTags(tagRecords);
+      })
+      .finally(() => mounted && setLoadingPeople(false));
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  const userOptions = useMemo(() => users.map((u) => ({ value: u.id, label: u.name })), [users]);
+  const salesTeamOptions = useMemo(() => salesTeams.map((t) => ({ value: t.id, label: t.name })), [salesTeams]);
+  const tagOptions = useMemo(() => tags.map((t) => ({ value: t.id, label: t.name })), [tags]);
+
+  const partnerOptions = useMemo(
+    () => partners.map((p) => ({ value: p.id, label: p.email ? `${p.name} (${p.email})` : p.name })),
+    [partners]
+  );
 
   // Record navigation indices
   const currentIndex = isEditMode
     ? records.findIndex((r) => r.id === initialData.id)
     : -1;
-  const hasPrev = currentIndex > 0;
-  const hasNext = currentIndex !== -1 && currentIndex < records.length - 1;
 
   // Load partners and currencies on mount
   useEffect(() => {
@@ -151,6 +228,14 @@ export default function CRMFormView({
     };
   }, []);
 
+  // Stages a sales team uses: its own plus the shared ones (no team). No team chosen: every stage.
+  const stagesForTeam = (teamId) => {
+    const team = Number(teamId) || null;
+    if (!team) return stages;
+    return stages.filter((s) => !(s.team_ids || []).length || s.team_ids.map(Number).includes(team));
+  };
+  const visibleStages = useMemo(() => stagesForTeam(formData.sales_team), [stages, formData.sales_team]);  // eslint-disable-line react-hooks/exhaustive-deps
+
   // Initialize form data when initialData, stages, or active company changes
   useEffect(() => {
     let initialVals = {};
@@ -165,6 +250,9 @@ export default function CRMFormView({
       const oppStatusId = rawOppStatus !== null && rawOppStatus !== undefined ? Number(rawOppStatus) : null;
 
       const activeStatusId = isOpp ? oppStatusId : leadStatusId;
+      // A new record (no id; CRM passes starter values) gets the first sales team, like Odoo's default team.
+      const teamId = initialData.sales_team || (initialData.id ? '' : salesTeams[0]?.id || '');
+      const teamStages = stagesForTeam(teamId);
 
       // Retain previously selected company or fallback to active company
       const compId = initialData.company_id || activeCompanyId || (companies[0]?.id ?? '');
@@ -188,11 +276,25 @@ export default function CRMFormView({
         lead_status_id: leadStatusId || '',
         opportunity_status: oppStatusId || '',
         opportunity_status_id: oppStatusId || '',
+        partner_name: initialData.partner_name || '',
+        street: initialData.street || '',
+        street2: initialData.street2 || '',
+        city: initialData.city || '',
+        state_id: initialData.state_id || '',
+        country_id: initialData.country_id || '',
+        zip: initialData.zip || '',
+        contact_name: initialData.contact_name || '',
+        function: initialData.function || '',
+        // a new lead (no id yet; CRM passes starter values) belongs to whoever creates it, like Odoo
+        user_id: initialData.user_id || (initialData.id ? '' : currentUser?.id || ''),
+        sales_team: teamId,
+        tag_ids: (initialData.tag_ids || []).map(Number),
       };
       setFormData(initialVals);
-      setCurrentStageId(activeStatusId || (stages[0]?.id ?? null));
+      setCurrentStageId(activeStatusId || (teamStages[0]?.id ?? null));
     } else {
-      const defaultStageId = stages[0]?.id || null;
+      const defaultTeamId = salesTeams[0]?.id || '';
+      const defaultStageId = stagesForTeam(defaultTeamId)[0]?.id || null;
       // Default to active company and its configured currency
       const compId = activeCompanyId || (companies[0]?.id ?? '');
       const compObj = companies.find((c) => Number(c.id) === Number(compId)) || activeCompany;
@@ -215,13 +317,25 @@ export default function CRMFormView({
         lead_status_id: !isOpp ? (defaultStageId || '') : '',
         opportunity_status: isOpp ? (defaultStageId || '') : '',
         opportunity_status_id: isOpp ? (defaultStageId || '') : '',
+        partner_name: '',
+        street: '',
+        street2: '',
+        city: '',
+        state_id: '',
+        country_id: '',
+        zip: '',
+        contact_name: '',
+        function: '',
+        user_id: currentUser?.id || '',
+        sales_team: defaultTeamId,
+        tag_ids: [],
       };
       setFormData(initialVals);
       setCurrentStageId(defaultStageId);
     }
     initialValuesRef.current = { ...initialVals };
     setIsDirty(false);
-  }, [initialData, stages, recordType, activeCompanyId, activeCompany, companies, currencies]);
+  }, [initialData, stages, recordType, activeCompanyId, activeCompany, companies, currencies, currentUser, salesTeams]);
 
   // Automatic currency update when company changes
   const handleCompanyChange = (e) => {
@@ -256,7 +370,12 @@ export default function CRMFormView({
       setFormData((prev) => ({ ...prev, [statusField]: nextId, [statusFieldId]: nextId }));
       try {
         setStageUpdating(true);
-        await crmService.update(initialData.id, { [statusField]: nextId });
+        const teamChanged = String(initialValuesRef.current.sales_team ?? '') !== String(formData.sales_team ?? '');
+        await crmService.update(initialData.id, {
+          [statusField]: nextId,
+          ...(teamChanged ? { sales_team: formData.sales_team || null } : {}),
+        });
+        if (teamChanged) initialValuesRef.current = { ...initialValuesRef.current, sales_team: formData.sales_team };
         setStageMessage(`Advanced to "${stageName}"`);
         if (onStageUpdated) onStageUpdated(nextId);
       } catch (err) {
@@ -281,6 +400,46 @@ export default function CRMFormView({
         return next;
       });
     }
+  };
+
+  // Applies one or more field changes and recomputes the unsaved-changes flag.
+  const updateFields = (changes) => {
+    const newFormData = { ...formData, ...changes };
+    setFormData(newFormData);
+    const dirty = Object.keys(newFormData).some((k) => {
+      const initV = initialValuesRef.current[k] ?? '';
+      const currV = newFormData[k] ?? '';
+      return String(initV).trim() !== String(currV).trim();
+    });
+    setIsDirty(dirty);
+  };
+
+  // A state brings its country; a country that does not contain the chosen state clears it.
+  const handleStateSelect = (stateId) => {
+    const state = allStates.find((s) => Number(s.id) === Number(stateId));
+    updateFields(state ? { state_id: state.id, country_id: state.country_id } : { state_id: '' });
+  };
+  const handleCountrySelect = (countryId) => {
+    const state = allStates.find((s) => Number(s.id) === Number(formData.state_id));
+    const keepState = countryId && state && Number(state.country_id) === Number(countryId);
+    updateFields({ country_id: countryId, state_id: keepState ? formData.state_id : '' });
+  };
+
+  const handleTeamChange = (teamId) => {
+    const changes = { sales_team: teamId };
+    const allowed = stagesForTeam(teamId);
+    if (currentStageId && !allowed.some((s) => Number(s.id) === Number(currentStageId))) {
+      const firstStageId = allowed[0]?.id ?? null;
+      const isOpp = (formData.type || recordType) === 'opportunity';
+      const statusField = isOpp ? 'opportunity_status' : 'lead_status';
+      changes[statusField] = firstStageId || '';
+      changes[`${statusField}_id`] = firstStageId || '';
+      setCurrentStageId(firstStageId);
+      if (firstStageId) {
+        setStageMessage(`Moved to "${allowed[0].name}": the previous stage is not used by this sales team.`);
+      }
+    }
+    updateFields(changes);
   };
 
   const handleChange = (field) => (e) => {
@@ -338,18 +497,6 @@ export default function CRMFormView({
     setIsDirty(false);
   };
 
-  const handlePrev = () => {
-    if (hasPrev && onNavigateRecord) {
-      onNavigateRecord(records[currentIndex - 1]);
-    }
-  };
-
-  const handleNext = () => {
-    if (hasNext && onNavigateRecord) {
-      onNavigateRecord(records[currentIndex + 1]);
-    }
-  };
-
   const handleNew = () => {
     if (onNew) {
       onNew();
@@ -376,55 +523,22 @@ export default function CRMFormView({
     }
   };
 
-  const handleConvertToOpportunity = async () => {
+  // "Convert to Opportunity" opens the wizard: a new opportunity, or merge into an existing one.
+  const [convertOpen, setConvertOpen] = useState(false);
+  const handleConvertToOpportunity = () => {
     if (!isEditMode) return;
-    setConverting(true);
-    setStageMessage(null);
-
-    try {
-      // 1. Fetch available opportunity statuses to find default
-      let defaultOppStageId = null;
-      try {
-        const oppStatuses = await opportunityStatusService.getAll();
-        if (Array.isArray(oppStatuses) && oppStatuses.length > 0) {
-          const sorted = [...oppStatuses].sort((a, b) => (a.sequence ?? 10) - (b.sequence ?? 10));
-          defaultOppStageId = sorted[0]?.id ?? null;
-        }
-      } catch (e) {
-        console.warn('Could not fetch opportunity statuses for conversion:', e);
-      }
-
-      // 2. Prepare payload to convert lead to opportunity, preserving all fields
-      const convertPayload = {
-        type: 'opportunity',
-        lead_status: null,
-        lead_status_id: null,
-        opportunity_status: defaultOppStageId,
-        opportunity_status_id: defaultOppStageId,
-      };
-
-      // 3. Save via backend API
-      await crmService.update(initialData.id, convertPayload);
-
-      // 4. Update local state
-      setFormData((prev) => ({
-        ...prev,
-        ...convertPayload,
-      }));
-      setCurrentStageId(defaultOppStageId);
-      setIsDirty(false);
-      setStageMessage('Successfully converted Lead to Opportunity!');
-
-      // 5. Notify parent to refresh list/Kanban view
-      if (onTypeConverted) {
-        onTypeConverted();
-      }
-    } catch (err) {
-      console.error('Failed to convert to opportunity:', err);
-      setStageMessage(err.message || 'Failed to convert to opportunity.');
-    } finally {
-      setConverting(false);
+    if (isDirty) {
+      setStageMessage('Save the lead before converting it.');
+      return;
     }
+    setConvertOpen(true);
+  };
+  const handleConverted = (opportunity, action) => {
+    setConvertOpen(false);
+    setStageMessage(action === 'merge'
+      ? `Merged into "${opportunity.name}".`
+      : 'Converted to an opportunity.');
+    onTypeConverted?.(opportunity);
   };
 
   const handleNewQuotation = () => {
@@ -503,44 +617,26 @@ export default function CRMFormView({
   );
 
   return (
-    <Box sx={{ width: '100%', maxWidth: '100%', p: 0 }}>
-      {/* 1. Odoo-Style Single-Line Form View Toolbar */}
-      <FormViewToolbar
+    <>
+      <FormView
+        parentLabel={recordType === 'opportunity' ? 'Opportunities' : 'Leads'}
+        onBack={onBack}
+        recordName={formData.name || (initialData?.id ? `${recordType === 'opportunity' ? 'Opportunity' : 'Lead'} #${initialData.id}` : `New ${recordType === 'opportunity' ? 'Opportunity' : 'Lead'}`)}
         onNew={handleNew}
-        hasPrev={hasPrev}
-        hasNext={hasNext}
-        onPrev={handlePrev}
-        onNext={handleNext}
+        records={records}
         currentIndex={currentIndex}
-        totalRecords={records.length}
-        onSave={handleSubmit}
-        onDiscard={handleDiscard}
+        onNavigateRecord={onNavigateRecord}
         isDirty={isDirty}
         saving={loading}
         disabled={stageUpdating}
-        recordName={formData.name || (initialData?.id ? `${recordType === 'opportunity' ? 'Opportunity' : 'Lead'} #${initialData.id}` : `New ${recordType === 'opportunity' ? 'Opportunity' : 'Lead'}`)}
-        parentBreadcrumb={{ label: recordType === 'opportunity' ? 'Opportunities' : 'Leads', onClick: onBack }}
+        onSave={handleSubmit}
+        onDiscard={handleDiscard}
+        error={error}
+        bodyPadding={0}
         statSlot={statSlot}
-      />
-
-      {/* General Error Alert */}
-      {error && (
-        <Alert severity="error" sx={{ mb: 1.5, py: 0.25, fontSize: '0.6875rem' }}>
-          {error}
-        </Alert>
-      )}
-
-      {/* Form Container Card / Sheet */}
-      <Card
-        component="form"
-        onSubmit={handleSubmit}
-        sx={{
-          bgcolor: 'white',
-          border: '1px solid #E2E8F0',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-          borderRadius: '4px',
-          overflow: 'hidden',
-        }}
+        record={isEditMode ? initialData : null}
+        model="crm_lead"
+        chatter={{ model: 'crm_lead', recordId: isEditMode ? initialData.id : null, refreshKey: initialData }}
       >
         {/* Odoo Form Statusbar: Action buttons on left, Status Progression on right */}
         <Box
@@ -636,7 +732,7 @@ export default function CRMFormView({
                 variant="outlined"
                 size="small"
                 onClick={handleConvertToOpportunity}
-                disabled={loading || stageUpdating || converting}
+                disabled={loading || stageUpdating || convertOpen}
                 sx={{
                   bgcolor: '#F8FAFC',
                   color: '#2563EB',
@@ -653,7 +749,7 @@ export default function CRMFormView({
                   },
                 }}
               >
-                {converting ? 'Converting...' : 'Convert to Opportunity'}
+                Convert to Opportunity
               </Button>
             )}
           </Box>
@@ -661,7 +757,7 @@ export default function CRMFormView({
           {/* Status Progression Chevrons on right */}
           <Box sx={{ display: 'flex', alignItems: 'center', ml: 'auto' }}>
             <StatusProgression
-              stages={stages}
+              stages={visibleStages}
               currentStageId={currentStageId}
               onStageChange={handleStageChange}
               loading={stageUpdating}
@@ -673,13 +769,13 @@ export default function CRMFormView({
         {/* Form Body */}
         <Box sx={{ p: 2.5 }}>
           <Grid container spacing={2}>
-          {/* Opportunity / Lead Name (Prominent Header Input) */}
-          <Grid item xs={12} sm={6}>
+          {/* Name and expected revenue: what the deal is and what it is worth */}
+          <Grid item xs={12} md={8}>
             <TextField
               fullWidth
               size="small"
               required
-              label="Opportunity / Lead Name"
+              label={(formData.type || recordType) === 'lead' ? 'Lead Name' : 'Opportunity Name'}
               placeholder="e.g. Enterprise Cloud ERP Implementation"
               value={formData.name}
               onChange={handleChange('name')}
@@ -690,29 +786,7 @@ export default function CRMFormView({
               InputLabelProps={{ style: { fontSize: '0.75rem' } }}
             />
           </Grid>
-
-          {/* Type (Lead / Opportunity) */}
-          <Grid item xs={12} sm={3}>
-            <TextField
-              fullWidth
-              size="small"
-              select
-              label="Type"
-              value={formData.type || recordType || 'lead'}
-              onChange={handleChange('type')}
-              error={Boolean(fieldErrors.type)}
-              helperText={fieldErrors.type}
-              disabled={loading}
-              inputProps={{ style: { fontSize: '0.75rem' } }}
-              InputLabelProps={{ style: { fontSize: '0.75rem' } }}
-            >
-              <MenuItem value="lead" sx={{ fontSize: '0.75rem' }}>Lead</MenuItem>
-              <MenuItem value="opportunity" sx={{ fontSize: '0.75rem' }}>Opportunity</MenuItem>
-            </TextField>
-          </Grid>
-
-          {/* Expected Revenue */}
-          <Grid item xs={12} sm={3}>
+          <Grid item xs={12} md={4}>
             <TextField
               fullWidth
               size="small"
@@ -740,198 +814,299 @@ export default function CRMFormView({
             <Divider sx={{ my: 0.5 }} />
           </Grid>
 
-          {/* Customer / Partner Dropdown */}
-          <Grid item xs={12} sm={6} md={3}>
-            <TextField
-              fullWidth
-              size="small"
-              select
-              label="Customer / Partner"
-              value={formData.partner_id || ''}
-              onChange={handleChange('partner_id')}
-              error={Boolean(fieldErrors.partner_id)}
-              helperText={fieldErrors.partner_id}
-              disabled={loading || loadingPartners}
-              inputProps={{ style: { fontSize: '0.75rem' } }}
-              InputLabelProps={{ style: { fontSize: '0.75rem' } }}
-            >
-              <MenuItem value="" sx={{ fontSize: '0.75rem' }}>
-                <em>None</em>
-              </MenuItem>
-              {partners.map((p) => (
-                <MenuItem key={p.id} value={p.id} sx={{ fontSize: '0.75rem' }}>
-                  {p.name} {p.email ? `(${p.email})` : ''}
-                </MenuItem>
-              ))}
-            </TextField>
-          </Grid>
-
-          {/* Company Dropdown (Multi-company support) */}
-          <Grid item xs={12} sm={6} md={3}>
-            <TextField
-              fullWidth
-              size="small"
-              select
-              label="Company"
-              value={formData.company_id || ''}
-              onChange={handleCompanyChange}
-              error={Boolean(fieldErrors.company_id)}
-              helperText={fieldErrors.company_id}
-              disabled={loading}
-              inputProps={{ style: { fontSize: '0.75rem' } }}
-              InputLabelProps={{ style: { fontSize: '0.75rem' } }}
-            >
-              {companies.map((c) => (
-                <MenuItem key={c.id} value={c.id} sx={{ fontSize: '0.75rem' }}>
-                  {c.name}
-                </MenuItem>
-              ))}
-            </TextField>
-          </Grid>
-
-          {/* Currency Dropdown (Derived from selected company, overrideable) */}
-          <Grid item xs={12} sm={6} md={3}>
-            <TextField
-              fullWidth
-              size="small"
-              select
-              label="Currency"
-              value={formData.currency_id || ''}
-              onChange={handleChange('currency_id')}
-              error={Boolean(fieldErrors.currency_id)}
-              helperText={fieldErrors.currency_id}
-              disabled={loading || loadingCurrencies}
-              inputProps={{ style: { fontSize: '0.75rem' } }}
-              InputLabelProps={{ style: { fontSize: '0.75rem' } }}
-            >
-              {currencies.map((curr) => (
-                <MenuItem key={curr.id} value={curr.id} sx={{ fontSize: '0.75rem' }}>
-                  {curr.name} ({curr.symbol || curr.name})
-                </MenuItem>
-              ))}
-            </TextField>
-          </Grid>
-
-          {/* Conditional Status Dropdown based on CRM Type */}
-          {(formData.type || recordType) === 'lead' ? (
-            <Grid item xs={12} sm={6} md={3}>
-              <TextField
-                fullWidth
-                size="small"
-                select
-                label="Lead Status"
-                value={formData.lead_status || ''}
-                onChange={handleChange('lead_status')}
-                error={Boolean(fieldErrors.lead_status)}
-                helperText={fieldErrors.lead_status}
-                disabled={loading || stageUpdating}
-                inputProps={{ style: { fontSize: '0.75rem' } }}
-                InputLabelProps={{ style: { fontSize: '0.75rem' } }}
-              >
-                <MenuItem value="" sx={{ fontSize: '0.75rem' }}>
-                  <em>None</em>
-                </MenuItem>
-                {stages.map((s) => (
-                  <MenuItem key={s.id} value={s.id} sx={{ fontSize: '0.75rem' }}>
-                    {s.name}
-                  </MenuItem>
-                ))}
-              </TextField>
+          {/* Left: who the deal is with */}
+          <Grid item xs={12} md={6}>
+            <Box sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.06em', mb: 1.25 }}>
+              Customer
+            </Box>
+            <Grid container spacing={2}>
+              <Grid item xs={12}>
+                <Many2oneField
+                  label="Customer / Partner"
+                  value={formData.partner_id}
+                  options={partnerOptions}
+                  onChange={(id) => updateFields({ partner_id: id })}
+                  error={Boolean(fieldErrors.partner_id)}
+                  helperText={fieldErrors.partner_id}
+                  disabled={loading}
+                  loading={loadingPartners}
+                />
+              </Grid>
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Company Name"
+                  placeholder="When the customer is not a contact yet"
+                  value={formData.partner_name}
+                  onChange={handleChange('partner_name')}
+                  error={Boolean(fieldErrors.partner_name)}
+                  helperText={fieldErrors.partner_name}
+                  disabled={loading}
+                  inputProps={{ style: { fontSize: '0.75rem' } }}
+                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Contact Person"
+                  placeholder="Name of the person"
+                  value={formData.contact_name}
+                  onChange={handleChange('contact_name')}
+                  error={Boolean(fieldErrors.contact_name)}
+                  helperText={fieldErrors.contact_name}
+                  disabled={loading}
+                  inputProps={{ style: { fontSize: '0.75rem' } }}
+                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Job Position"
+                  placeholder="e.g. Purchase Manager"
+                  value={formData.function}
+                  onChange={handleChange('function')}
+                  error={Boolean(fieldErrors.function)}
+                  helperText={fieldErrors.function}
+                  disabled={loading}
+                  inputProps={{ style: { fontSize: '0.75rem' } }}
+                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                />
+              </Grid>
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  type="email"
+                  label="Email"
+                  placeholder="client@example.com"
+                  value={formData.email}
+                  onChange={handleChange('email')}
+                  error={Boolean(fieldErrors.email)}
+                  helperText={fieldErrors.email}
+                  disabled={loading}
+                  inputProps={{ style: { fontSize: '0.75rem' } }}
+                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                />
+              </Grid>
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Phone"
+                  placeholder="+1234567890"
+                  value={formData.phone}
+                  onChange={handleChange('phone')}
+                  error={Boolean(fieldErrors.phone)}
+                  helperText={fieldErrors.phone}
+                  disabled={loading}
+                  inputProps={{ style: { fontSize: '0.75rem' } }}
+                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                />
+              </Grid>
             </Grid>
-          ) : (
-            <Grid item xs={12} sm={6} md={3}>
-              <TextField
-                fullWidth
-                size="small"
-                select
-                label="Opportunity Status"
-                value={formData.opportunity_status || ''}
-                onChange={handleChange('opportunity_status')}
-                error={Boolean(fieldErrors.opportunity_status)}
-                helperText={fieldErrors.opportunity_status}
-                disabled={loading || stageUpdating}
-                inputProps={{ style: { fontSize: '0.75rem' } }}
-                InputLabelProps={{ style: { fontSize: '0.75rem' } }}
-              >
-                <MenuItem value="" sx={{ fontSize: '0.75rem' }}>
-                  <em>None</em>
-                </MenuItem>
-                {stages.map((s) => (
-                  <MenuItem key={s.id} value={s.id} sx={{ fontSize: '0.75rem' }}>
-                    {s.name}
-                  </MenuItem>
-                ))}
-              </TextField>
+          </Grid>
+
+          {/* Right: deal details. The status is set with the status steps at the top of the form. */}
+          <Grid item xs={12} md={6}>
+            <Box sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.06em', mb: 1.25 }}>
+              Deal details
+            </Box>
+            <Grid container spacing={2}>
+              {initialData?.date_conversion && (
+                <Grid item xs={12}>
+                  <Typography sx={{ fontSize: '0.72rem', color: '#475569' }}>
+                    Converted from a lead on <b>{formatDateTime(initialData.date_conversion)}</b>
+                  </Typography>
+                </Grid>
+              )}
+              <Grid item xs={12} sm={6}>
+                <Many2oneField
+                  label="Salesperson"
+                  value={formData.user_id}
+                  options={userOptions}
+                  onChange={(id) => updateFields({ user_id: id })}
+                  error={Boolean(fieldErrors.user_id)}
+                  helperText={fieldErrors.user_id}
+                  disabled={loading}
+                  loading={loadingPeople}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <Many2oneField
+                  label="Sales Team"
+                  value={formData.sales_team}
+                  options={salesTeamOptions}
+                  onChange={handleTeamChange}
+                  error={Boolean(fieldErrors.sales_team)}
+                  helperText={fieldErrors.sales_team}
+                  disabled={loading}
+                  loading={loadingPeople}
+                />
+              </Grid>
+              <Grid item xs={12}>
+                <Many2manyField
+                  label="Tags"
+                  value={formData.tag_ids}
+                  options={tagOptions}
+                  onChange={(ids) => updateFields({ tag_ids: ids })}
+                  error={Boolean(fieldErrors.tag_ids)}
+                  helperText={fieldErrors.tag_ids}
+                  disabled={loading}
+                  loading={loadingPeople}
+                />
+              </Grid>
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  type="date"
+                  label="Expected Closing Date"
+                  value={formData.expected_closing_date || ''}
+                  onChange={handleChange('expected_closing_date')}
+                  error={Boolean(fieldErrors.expected_closing_date)}
+                  helperText={fieldErrors.expected_closing_date}
+                  disabled={loading}
+                  InputLabelProps={{ shrink: true, style: { fontSize: '0.75rem' } }}
+                  inputProps={{ style: { fontSize: '0.75rem' } }}
+                />
+              </Grid>
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Reference / Source"
+                  placeholder="e.g. Website, Referral, Cold Call"
+                  value={formData.reference}
+                  onChange={handleChange('reference')}
+                  error={Boolean(fieldErrors.reference)}
+                  helperText={fieldErrors.reference}
+                  disabled={loading}
+                  inputProps={{ style: { fontSize: '0.75rem' } }}
+                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <Many2oneField
+                  label="Company"
+                  value={formData.company_id}
+                  options={companyOptions}
+                  onChange={(id) => handleCompanyChange({ target: { value: id } })}
+                  error={Boolean(fieldErrors.company_id)}
+                  helperText={fieldErrors.company_id}
+                  disabled={loading}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <Many2oneField
+                  label="Currency"
+                  value={formData.currency_id}
+                  options={currencyOptions}
+                  onChange={(id) => updateFields({ currency_id: id })}
+                  error={Boolean(fieldErrors.currency_id)}
+                  helperText={fieldErrors.currency_id}
+                  disabled={loading}
+                  loading={loadingCurrencies}
+                />
+              </Grid>
             </Grid>
-          )}
-
-          {/* Expected Closing Date */}
-          <Grid item xs={12} sm={6} md={3}>
-            <TextField
-              fullWidth
-              size="small"
-              type="date"
-              label="Expected Closing Date"
-              value={formData.expected_closing_date || ''}
-              onChange={handleChange('expected_closing_date')}
-              error={Boolean(fieldErrors.expected_closing_date)}
-              helperText={fieldErrors.expected_closing_date}
-              disabled={loading}
-              InputLabelProps={{ shrink: true, style: { fontSize: '0.75rem' } }}
-              inputProps={{ style: { fontSize: '0.75rem' } }}
-            />
           </Grid>
 
-          {/* Email */}
-          <Grid item xs={12} sm={6} md={3}>
-            <TextField
-              fullWidth
-              size="small"
-              type="email"
-              label="Email"
-              placeholder="client@example.com"
-              value={formData.email}
-              onChange={handleChange('email')}
-              error={Boolean(fieldErrors.email)}
-              helperText={fieldErrors.email}
-              disabled={loading}
-              inputProps={{ style: { fontSize: '0.75rem' } }}
-              InputLabelProps={{ style: { fontSize: '0.75rem' } }}
-            />
-          </Grid>
-
-          {/* Phone */}
-          <Grid item xs={12} sm={6} md={3}>
-            <TextField
-              fullWidth
-              size="small"
-              label="Phone"
-              placeholder="+1234567890"
-              value={formData.phone}
-              onChange={handleChange('phone')}
-              error={Boolean(fieldErrors.phone)}
-              helperText={fieldErrors.phone}
-              disabled={loading}
-              inputProps={{ style: { fontSize: '0.75rem' } }}
-              InputLabelProps={{ style: { fontSize: '0.75rem' } }}
-            />
-          </Grid>
-
-          {/* Reference */}
-          <Grid item xs={12} sm={6} md={3}>
-            <TextField
-              fullWidth
-              size="small"
-              label="Reference / Source"
-              placeholder="e.g. Website, Referral, Cold Call"
-              value={formData.reference}
-              onChange={handleChange('reference')}
-              error={Boolean(fieldErrors.reference)}
-              helperText={fieldErrors.reference}
-              disabled={loading}
-              inputProps={{ style: { fontSize: '0.75rem' } }}
-              InputLabelProps={{ style: { fontSize: '0.75rem' } }}
-            />
+          {/* Customer address (all optional). Choosing a state fills in its country. */}
+          <Grid item xs={12}>
+            <Box sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.06em', mb: 1.25 }}>
+              Address
+            </Box>
+            <Grid container spacing={2}>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Street"
+                  placeholder="Building, street"
+                  value={formData.street}
+                  onChange={handleChange('street')}
+                  error={Boolean(fieldErrors.street)}
+                  helperText={fieldErrors.street}
+                  disabled={loading}
+                  inputProps={{ style: { fontSize: '0.75rem' } }}
+                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Street 2"
+                  placeholder="Area, landmark"
+                  value={formData.street2}
+                  onChange={handleChange('street2')}
+                  error={Boolean(fieldErrors.street2)}
+                  helperText={fieldErrors.street2}
+                  disabled={loading}
+                  inputProps={{ style: { fontSize: '0.75rem' } }}
+                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6} md={3}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="City"
+                  placeholder="City"
+                  value={formData.city}
+                  onChange={handleChange('city')}
+                  error={Boolean(fieldErrors.city)}
+                  helperText={fieldErrors.city}
+                  disabled={loading}
+                  inputProps={{ style: { fontSize: '0.75rem' } }}
+                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6} md={3}>
+                <Many2oneField
+                  label="State"
+                  value={formData.state_id}
+                  options={stateOptions}
+                  onChange={handleStateSelect}
+                  error={Boolean(fieldErrors.state_id)}
+                  helperText={fieldErrors.state_id}
+                  disabled={loading}
+                  loading={loadingCountries}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6} md={3}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Zip Code"
+                  placeholder="Zip / PIN code"
+                  value={formData.zip}
+                  onChange={handleChange('zip')}
+                  error={Boolean(fieldErrors.zip)}
+                  helperText={fieldErrors.zip}
+                  disabled={loading}
+                  inputProps={{ style: { fontSize: '0.75rem' } }}
+                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6} md={3}>
+                <Many2oneField
+                  label="Country"
+                  value={formData.country_id}
+                  options={countryOptions}
+                  onChange={handleCountrySelect}
+                  error={Boolean(fieldErrors.country_id)}
+                  helperText={fieldErrors.country_id}
+                  disabled={loading}
+                  loading={loadingCountries}
+                />
+              </Grid>
+            </Grid>
           </Grid>
 
           {/* Internal Notes */}
@@ -954,9 +1129,15 @@ export default function CRMFormView({
           </Grid>
         </Grid>
         </Box>
-      </Card>
+      </FormView>
 
-      <Chatter model="crm_lead" recordId={isEditMode ? initialData.id : null} refreshKey={initialData} />
+      <ConvertLeadDialog
+        open={convertOpen}
+        lead={initialData}
+        customerName={partners.find((p) => Number(p.id) === Number(formData.partner_id))?.name}
+        onClose={() => setConvertOpen(false)}
+        onDone={handleConverted}
+      />
 
       {/* Snackbar feedback for stage change */}
       <Snackbar
@@ -966,6 +1147,6 @@ export default function CRMFormView({
         message={stageMessage}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       />
-    </Box>
+    </>
   );
 }

@@ -143,7 +143,6 @@ export default function Warehouse() {
         fieldErrors={fieldErrors}
         onSave={handleSave}
         onBack={handleBackToList}
-        breadcrumbs={breadcrumbs}
       />
     );
   }

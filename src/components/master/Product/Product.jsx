@@ -160,7 +160,6 @@ export default function Product() {
         fieldErrors={fieldErrors}
         onSave={handleSave}
         onBack={handleBackToList}
-        breadcrumbs={breadcrumbs}
       />
     );
   }

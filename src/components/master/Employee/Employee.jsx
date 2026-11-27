@@ -150,7 +150,6 @@ export default function Employee() {
         fieldErrors={fieldErrors}
         onSave={handleSave}
         onBack={handleBackToList}
-        breadcrumbs={breadcrumbs}
       />
     );
   }

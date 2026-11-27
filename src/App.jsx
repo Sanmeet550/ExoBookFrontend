@@ -18,6 +18,7 @@ import Employee from './components/master/Employee/Employee';
 import Users from './components/master/Users/Users';
 import FieldTracking from './components/master/FieldTracking/FieldTracking';
 import ModelRegistry from './components/master/ModelRegistry/ModelRegistry';
+import SecurityMaster from './components/settings/SecurityMaster';
 import { Card, Typography, Button, CssBaseline, ThemeProvider } from '@mui/material';
 import { theme } from './theme';
 import { AuthProvider } from './context/AuthContext';
@@ -91,6 +92,11 @@ function ErpApp() {
         return <FieldTracking key="fieldTracking-view" />;
       case 'modelRegistry':
         return <ModelRegistry key="modelRegistry-view" />;
+      // Settings: Odoo-style security (groups, privileges, access rules)
+      case 'groups':
+      case 'privileges':
+      case 'accessRules':
+        return <SecurityMaster key={`security-${activeView.moduleKey}`} screen={activeView.moduleKey} />;
 
       default:
         return (

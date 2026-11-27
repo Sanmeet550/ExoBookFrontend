@@ -148,7 +148,6 @@ export default function Company() {
         fieldErrors={fieldErrors}
         onSave={handleSave}
         onBack={handleBackToList}
-        breadcrumbs={breadcrumbs}
       />
     );
   }

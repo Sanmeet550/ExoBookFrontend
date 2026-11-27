@@ -7,6 +7,7 @@ import {
 } from '../../services/resources/helpdeskService';
 import { hasRole, SLA_CHIP_COLORS, SLA_STATUS_LABELS } from './helpdeskConfig';
 import useRecordRoute from '../../navigation/useRecordRoute';
+import { formatDate } from '../../utils/dateTime';
 import { MESSAGES, useNotify } from '../../context/NotificationContext';
 
 const PAGE_SIZE = 500;
@@ -52,7 +53,7 @@ const toRow = (ticket) => ({
   agent_label: ticket.assigned_user_name || 'Unassigned',
   priority_label: ticket.priority_name || '—',
   sla_label: SLA_STATUS_LABELS[ticket.sla_status] || 'No SLA',
-  created_label: ticket.created_at ? String(ticket.created_at).slice(0, 10) : '—',
+  created_label: formatDate(ticket.created_at, '—'),
   rating_label: ticket.rating ? `${ticket.rating} / 5` : '—',
   kanban_tags: [ticket.priority_name, slaWarning(ticket), ...(ticket.tags || []).map((tag) => tag.name)].filter(Boolean),
 });

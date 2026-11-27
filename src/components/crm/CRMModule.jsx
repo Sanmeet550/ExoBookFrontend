@@ -1,6 +1,7 @@
 import CRM from './CRM';
 import LeadStatus from '../master/LeadStatus/LeadStatus';
 import SalesTeam from '../master/SalesTeam/SalesTeam';
+import CrmTag from '../master/CrmTag/CrmTag';
 
 /**
  * CRMModule
@@ -18,6 +19,8 @@ export default function CRMModule({ crmActiveTab = 'lead' }) {
       return <LeadStatus key="crm-opportunity-status" statusType="opportunity" parentBreadcrumb="CRM" />;
     case 'salesTeam':
       return <SalesTeam key="crm-sales-team" parentBreadcrumb="CRM" />;
+    case 'crmTag':
+      return <CrmTag key="crm-tag" />;
     case 'lead':
     default:
       return <CRM key="crm-lead" recordType="lead" />;

@@ -155,7 +155,6 @@ export default function HelpdeskMaster({ definition }) {
         fieldErrors={fieldErrors}
         onSave={handleSave}
         onBack={backToList}
-        breadcrumbs={breadcrumbs}
       />
     );
   }

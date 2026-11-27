@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 import {
   Box,
   Card,
@@ -37,11 +37,16 @@ import {
   ContentCopy as ContentCopyIcon,
   ArchiveOutlined as ArchiveIcon,
   Settings as SettingsIcon,
+  KeyboardArrowDown as GroupOpenIcon,
+  KeyboardArrowRight as GroupClosedIcon,
 } from '@mui/icons-material';
 import AppBreadcrumbs from './AppBreadcrumbs';
 import SearchFacets from './common/SearchFacets';
 import useFacetSearch from './common/useFacetSearch';
 import { metadataService } from '../services/metadataService';
+import { formatAny } from '../utils/dateTime';
+import { useAuth } from '../context/AuthContext';
+import { registryModelOf } from './common/useFacetSearch';
 
 /**
  * DynamicListView
@@ -70,6 +75,29 @@ export default function DynamicListView({
   breadcrumbs = [],
   viewSwitchControl = null,
 }) {
+  // Sticky header: the rows scroll inside the table, which fills the window down to its bottom edge
+  // (re-measured after every render and on resize, as alerts, facets and the bulk bar move it).
+  const tableBoxRef = useRef(null);
+  const [tableMaxHeight, setTableMaxHeight] = useState(null);
+  const measureTable = useCallback(() => {
+    const box = tableBoxRef.current;
+    if (!box) return;
+    const top = box.getBoundingClientRect().top + window.scrollY;
+    const height = Math.max(240, Math.floor(window.innerHeight - top - 16));
+    setTableMaxHeight((current) => (current === height ? current : height));
+  }, []);
+  useLayoutEffect(measureTable);
+  useEffect(() => {
+    window.addEventListener('resize', measureTable);
+    return () => window.removeEventListener('resize', measureTable);
+  }, [measureTable]);
+
+  // Access rights: New / Duplicate need Create, Archive needs Edit, Delete needs Delete.
+  const { can } = useAuth();
+  const accessModel = registryModelOf(config);
+  const canCreate = can(accessModel, 'create');
+  const canWrite = can(accessModel, 'write');
+  const canDelete = can(accessModel, 'delete');
   if (!config) {
     return (
       <Box sx={{ p: 2, textAlign: 'center' }}>
@@ -386,7 +414,7 @@ export default function DynamicListView({
   };
 
   // Odoo-style field search (fields from the model registry); a new search starts on page 1.
-  const { filteredData, searchProps } = useFacetSearch({ config, data, onFacetsChange: () => setPage(0) });
+  const { filteredData, searchProps, groupBy, groupRows } = useFacetSearch({ config, data, onFacetsChange: () => setPage(0) });
 
   const sortedData = useMemo(() => {
     return [...filteredData].sort((a, b) => {
@@ -413,10 +441,23 @@ export default function DynamicListView({
   const totalPages = Math.max(1, Math.ceil(totalCount / rowsPerPage));
   const currentPageClamped = Math.min(page, totalPages - 1);
 
+  // Group By: rows split into collapsible groups (all rows, no paging), collapsed by default like Odoo.
+  const groups = useMemo(() => (groupBy?.length ? groupRows(sortedData) : null), [groupBy, groupRows, sortedData]);
+  const [openGroups, setOpenGroups] = useState(() => new Set());
+  const groupKey = (groupBy || []).join('|');
+  useEffect(() => setOpenGroups(new Set()), [groupKey]);
+  const toggleGroup = (key) => setOpenGroups((current) => {
+    const next = new Set(current);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    return next;
+  });
+
   const paginatedData = useMemo(() => {
+    if (groups) return sortedData;
     const start = currentPageClamped * rowsPerPage;
     return sortedData.slice(start, start + rowsPerPage);
-  }, [sortedData, currentPageClamped, rowsPerPage]);
+  }, [groups, sortedData, currentPageClamped, rowsPerPage]);
 
   const startRecord = totalCount === 0 ? 0 : currentPageClamped * rowsPerPage + 1;
   const endRecord = Math.min(totalCount, (currentPageClamped + 1) * rowsPerPage);
@@ -665,10 +706,135 @@ export default function DynamicListView({
 
     return (
       <Typography variant="body2" color="text.primary" sx={{ fontSize: '0.6875rem' }}>
-        {value !== undefined && value !== null ? String(value) : '—'}
+        {value !== undefined && value !== null ? String(formatAny(value)) : '—'}
       </Typography>
     );
   };
+
+  // One table row of a record (also used inside Group By groups).
+  const renderRow = (row, index) => {
+    const rowId = row[primaryKey];
+    const isSelected = selectedIds.includes(rowId);
+    const isDraggingThis = draggedRowIndex === index;
+    const isDragOverThis = dragOverRowIndex === index;
+
+    return (
+      <TableRow
+        key={rowId}
+        hover
+        selected={isSelected}
+        onClick={() => onRowClick?.(row)}
+        onDragOver={(e) => handleDragOver(e, index)}
+        onDragLeave={handleDragLeave}
+        onDrop={(e) => handleDrop(e, index)}
+        onDragEnd={handleDragEnd}
+        sx={{
+          cursor: 'pointer',
+          opacity: isDraggingThis ? 0.35 : 1,
+          bgcolor: isDragOverThis ? 'rgba(37, 99, 235, 0.08)' : 'inherit',
+          borderTop: isDragOverThis ? '2px solid #2563EB' : 'none',
+          transition: 'background-color 0.15s ease',
+          '&.Mui-selected': {
+            backgroundColor: 'rgba(38, 39, 85, 0.05)',
+          },
+          '&.Mui-selected:hover': {
+            backgroundColor: 'rgba(38, 39, 85, 0.08)',
+          },
+        }}
+      >
+        {/* Selection Checkbox */}
+        <TableCell
+          padding="checkbox"
+          onClick={(e) => handleSelectRow(e, rowId)}
+          sx={{ pl: 1, pr: 0, width: 34, minWidth: 34 }}
+        >
+          <Checkbox checked={isSelected} />
+        </TableCell>
+
+        {/* Drag Handle Column */}
+        {config.draggableRows && (
+          <TableCell
+            draggable={!groups}
+            onDragStart={(e) => handleDragStart(e, index, row)}
+            onClick={(e) => e.stopPropagation()}
+            sx={{
+              width: 28,
+              minWidth: 28,
+              p: 0,
+              textAlign: 'center',
+              cursor: 'grab',
+              userSelect: 'none',
+              '&:active': { cursor: 'grabbing' },
+            }}
+          >
+            <DragIndicatorIcon
+              sx={{
+                fontSize: '1.05rem',
+                color: '#94A3B8',
+                verticalAlign: 'middle',
+                '&:hover': { color: '#334155' },
+              }}
+            />
+          </TableCell>
+        )}
+
+        {/* Dynamic Columns Data */}
+        {activeColumns.map((col) => (
+          <TableCell key={col.field}>
+            {renderCellContent(row, col)}
+          </TableCell>
+        ))}
+
+        {/* Single Record Row Actions (Delete) */}
+        <TableCell
+          align="right"
+          onClick={(e) => e.stopPropagation()}
+          sx={{ width: 44, minWidth: 44, p: 0, pr: 1, textAlign: 'right' }}
+        >
+          {canDelete && <Tooltip title="Delete record">
+            <IconButton
+              size="small"
+              onClick={() => onDeleteClick?.(rowId)}
+              sx={{
+                color: '#94A3B8',
+                p: 0.25,
+                opacity: 0.6,
+                '&:hover': { color: '#EF4444', opacity: 1, bgcolor: 'rgba(239, 68, 68, 0.08)' },
+              }}
+            >
+              <DeleteIcon sx={{ fontSize: '0.875rem' }} />
+            </IconButton>
+          </Tooltip>}
+        </TableCell>
+      </TableRow>
+    );
+  };
+
+  // Group By rows: a header per group (indented per level, with its record count), then, when open,
+  // its sub-groups (next level) or its records.
+  const renderGroups = (nodes) => nodes.flatMap((group) => {
+    const open = openGroups.has(group.id);
+    return [
+      <TableRow
+        key={`group-${group.id}`}
+        onClick={() => toggleGroup(group.id)}
+        sx={{ cursor: 'pointer', bgcolor: group.level === 0 ? '#F8FAFC' : '#FBFCFE', '&:hover': { bgcolor: '#EEF2F7' } }}
+      >
+        <TableCell colSpan={activeColumns.length + (config.draggableRows ? 3 : 2)} sx={{ py: 0.6, pl: 1 + group.level * 2.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            {open
+              ? <GroupOpenIcon sx={{ fontSize: 18, color: '#475569' }} />
+              : <GroupClosedIcon sx={{ fontSize: 18, color: '#475569' }} />}
+            <Typography sx={{ fontSize: '0.72rem', fontWeight: group.level === 0 ? 700 : 600, color: '#0F172A' }}>{group.label}</Typography>
+            <Typography sx={{ fontSize: '0.68rem', color: '#64748B' }}>({group.rows.length})</Typography>
+          </Box>
+        </TableCell>
+      </TableRow>,
+      ...(open
+        ? (group.children ? renderGroups(group.children) : group.rows.map((row, index) => renderRow(row, index)))
+        : []),
+    ];
+  });
 
   return (
     <Box sx={{ width: '100%', minWidth: 0 }}>
@@ -698,7 +864,7 @@ export default function DynamicListView({
             flexShrink: 0,
           }}
         >
-          {onCreateClick && (
+          {onCreateClick && canCreate && (
             <Button
               variant="outlined"
               size="small"
@@ -954,7 +1120,7 @@ export default function DynamicListView({
 
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             {/* Duplicate Button */}
-            <Button
+            {canCreate && <Button
               size="small"
               variant="outlined"
               startIcon={<ContentCopyIcon sx={{ fontSize: 13 }} />}
@@ -972,10 +1138,10 @@ export default function DynamicListView({
               }}
             >
               Duplicate
-            </Button>
+            </Button>}
 
             {/* Archive Button */}
-            <Button
+            {canWrite && <Button
               size="small"
               variant="outlined"
               startIcon={<ArchiveIcon sx={{ fontSize: 13 }} />}
@@ -993,10 +1159,10 @@ export default function DynamicListView({
               }}
             >
               Archive
-            </Button>
+            </Button>}
 
             {/* Delete Button */}
-            <Button
+            {canDelete && <Button
               size="small"
               variant="contained"
               color="error"
@@ -1013,7 +1179,7 @@ export default function DynamicListView({
               }}
             >
               Delete
-            </Button>
+            </Button>}
           </Box>
         </Box>
       )}
@@ -1048,9 +1214,9 @@ export default function DynamicListView({
           border: '1px solid #E2E8F0',
         }}
       >
-        <TableContainer sx={{ width: '100%', overflowX: 'auto' }}>
-          <Table size="small" sx={{ width: '100%' }}>
-            <TableHead>
+        <TableContainer ref={tableBoxRef} sx={{ width: '100%', overflow: 'auto', maxHeight: tableMaxHeight || undefined }}>
+          <Table size="small" stickyHeader sx={{ width: '100%' }}>
+            <TableHead sx={{ '& .MuiTableCell-head': { bgcolor: '#F8FAFC', zIndex: 2 } }}>
               <TableRow sx={{ bgcolor: '#F8FAFC' }}>
                 {/* Multi-record Selection Master Checkbox */}
                 <TableCell padding="checkbox" sx={{ width: 34, minWidth: 34, pl: 1, pr: 0 }}>
@@ -1171,103 +1337,9 @@ export default function DynamicListView({
                   </TableCell>
                 </TableRow>
               ) : (
-                paginatedData.map((row, index) => {
-                  const rowId = row[primaryKey];
-                  const isSelected = selectedIds.includes(rowId);
-                  const isDraggingThis = draggedRowIndex === index;
-                  const isDragOverThis = dragOverRowIndex === index;
-
-                  return (
-                    <TableRow
-                      key={rowId}
-                      hover
-                      selected={isSelected}
-                      onClick={() => onRowClick?.(row)}
-                      onDragOver={(e) => handleDragOver(e, index)}
-                      onDragLeave={handleDragLeave}
-                      onDrop={(e) => handleDrop(e, index)}
-                      onDragEnd={handleDragEnd}
-                      sx={{
-                        cursor: 'pointer',
-                        opacity: isDraggingThis ? 0.35 : 1,
-                        bgcolor: isDragOverThis ? 'rgba(37, 99, 235, 0.08)' : 'inherit',
-                        borderTop: isDragOverThis ? '2px solid #2563EB' : 'none',
-                        transition: 'background-color 0.15s ease',
-                        '&.Mui-selected': {
-                          backgroundColor: 'rgba(38, 39, 85, 0.05)',
-                        },
-                        '&.Mui-selected:hover': {
-                          backgroundColor: 'rgba(38, 39, 85, 0.08)',
-                        },
-                      }}
-                    >
-                      {/* Selection Checkbox */}
-                      <TableCell
-                        padding="checkbox"
-                        onClick={(e) => handleSelectRow(e, rowId)}
-                        sx={{ pl: 1, pr: 0, width: 34, minWidth: 34 }}
-                      >
-                        <Checkbox checked={isSelected} />
-                      </TableCell>
-
-                      {/* Drag Handle Column */}
-                      {config.draggableRows && (
-                        <TableCell
-                          draggable
-                          onDragStart={(e) => handleDragStart(e, index, row)}
-                          onClick={(e) => e.stopPropagation()}
-                          sx={{
-                            width: 28,
-                            minWidth: 28,
-                            p: 0,
-                            textAlign: 'center',
-                            cursor: 'grab',
-                            userSelect: 'none',
-                            '&:active': { cursor: 'grabbing' },
-                          }}
-                        >
-                          <DragIndicatorIcon
-                            sx={{
-                              fontSize: '1.05rem',
-                              color: '#94A3B8',
-                              verticalAlign: 'middle',
-                              '&:hover': { color: '#334155' },
-                            }}
-                          />
-                        </TableCell>
-                      )}
-
-                      {/* Dynamic Columns Data */}
-                      {activeColumns.map((col) => (
-                        <TableCell key={col.field}>
-                          {renderCellContent(row, col)}
-                        </TableCell>
-                      ))}
-
-                      {/* Single Record Row Actions (Delete) */}
-                      <TableCell
-                        align="right"
-                        onClick={(e) => e.stopPropagation()}
-                        sx={{ width: 44, minWidth: 44, p: 0, pr: 1, textAlign: 'right' }}
-                      >
-                        <Tooltip title="Delete record">
-                          <IconButton
-                            size="small"
-                            onClick={() => onDeleteClick?.(rowId)}
-                            sx={{
-                              color: '#94A3B8',
-                              p: 0.25,
-                              opacity: 0.6,
-                              '&:hover': { color: '#EF4444', opacity: 1, bgcolor: 'rgba(239, 68, 68, 0.08)' },
-                            }}
-                          >
-                            <DeleteIcon sx={{ fontSize: '0.875rem' }} />
-                          </IconButton>
-                        </Tooltip>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })
+                groups
+                  ? renderGroups(groups)
+                  : paginatedData.map((row, index) => renderRow(row, index))
               )}
             </TableBody>
           </Table>

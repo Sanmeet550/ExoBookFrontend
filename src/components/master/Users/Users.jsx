@@ -4,6 +4,7 @@ import { MESSAGES, savedRecordOf, useNotify } from '../../../context/Notificatio
 import { DynamicListView, DynamicFormView } from '../../common';
 import { usersService } from '../../../services/resources/usersService';
 import { MODEL_METADATA } from '../../../config/modelMetadata';
+import { useAuth } from '../../../context/AuthContext';
 import { Button } from '@mui/material';
 import { LockResetOutlined } from '@mui/icons-material';
 import SetPasswordDialog from './SetPasswordDialog';
@@ -38,6 +39,7 @@ export default function Users() {
   const [formError, setFormError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const notify = useNotify();
+  const { user: currentUser, refreshUser, refreshAccess } = useAuth();
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -83,12 +85,18 @@ export default function Users() {
     const payload = {
       name: formData.name?.trim(),
       login: formData.login?.trim(),
+      tz: formData.tz || null,
+      group_ids: (formData.group_ids || []).map(Number),
     };
 
     let savedRecord = null;
     try {
       if (isExisting) {
         savedRecord = await usersService.update(selectedRecord[pKey], payload);
+        if (Number(selectedRecord[pKey]) === Number(currentUser?.id)) {
+          await refreshUser();
+          refreshAccess();
+        }
       } else {
         savedRecord = await usersService.create(payload);
       }
@@ -160,7 +168,6 @@ export default function Users() {
         fieldErrors={fieldErrors}
         onSave={handleSave}
         onBack={handleBackToList}
-        breadcrumbs={breadcrumbs}
       />
       {isExistingUser && (
         <SetPasswordDialog user={selectedRecord} open={passwordDialogOpen} onClose={() => setPasswordDialogOpen(false)} />

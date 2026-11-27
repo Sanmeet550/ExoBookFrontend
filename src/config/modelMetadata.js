@@ -1,3 +1,5 @@
+import { TIME_ZONES } from '../utils/dateTime';
+
 /**
  * Master Metadata Registry
  * 
@@ -8,7 +10,7 @@
  * - label: Field title
  * - type: 'text' | 'number' | 'boolean' | 'date' | 'textarea' | 'many2one' | 'selection'
  * - required: boolean
- * - relation: { model, endpoint, value_field, label_field } (for many2one foreign keys)
+ * - relation: { endpoint, value_field, label_field } (for many2one / many2many fields)
  * - depends_on: { field, filter_field } (for cascading / dependent dropdowns e.g. State depends on Country)
  * - options: [ { label, value } ] (for Enum / selection fields)
  * - cols: Grid span width (1, 2, or 3 per row)
@@ -36,7 +38,6 @@ export const MODEL_METADATA = {
         required: true,
         cols: 3,
         relation: {
-          model: 'Country',
           endpoint: '/country/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -49,7 +50,6 @@ export const MODEL_METADATA = {
         required: true,
         cols: 3,
         relation: {
-          model: 'State',
           endpoint: '/state/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -66,7 +66,6 @@ export const MODEL_METADATA = {
         required: true,
         cols: 3,
         relation: {
-          model: 'Currency',
           endpoint: '/currency/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -93,7 +92,6 @@ export const MODEL_METADATA = {
         type: 'many2one',
         cols: 3,
         relation: {
-          model: 'Country',
           endpoint: '/country/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -105,7 +103,6 @@ export const MODEL_METADATA = {
         type: 'many2one',
         cols: 3,
         relation: {
-          model: 'State',
           endpoint: '/state/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -160,7 +157,6 @@ export const MODEL_METADATA = {
         required: true,
         cols: 3,
         relation: {
-          model: 'ProductCategory',
           endpoint: '/product-category/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -173,7 +169,6 @@ export const MODEL_METADATA = {
         required: true,
         cols: 3,
         relation: {
-          model: 'UOM',
           endpoint: '/uom/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -213,7 +208,6 @@ export const MODEL_METADATA = {
         required: true,
         cols: 2,
         relation: {
-          model: 'Currency',
           endpoint: '/currency/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -236,7 +230,6 @@ export const MODEL_METADATA = {
         required: true,
         cols: 1,
         relation: {
-          model: 'Country',
           endpoint: '/country/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -272,7 +265,6 @@ export const MODEL_METADATA = {
         required: true,
         cols: 1,
         relation: {
-          model: 'Company',
           endpoint: '/company/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -293,7 +285,6 @@ export const MODEL_METADATA = {
         type: 'many2one',
         cols: 2,
         relation: {
-          model: 'ProductCategory',
           endpoint: '/product-category/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -315,7 +306,6 @@ export const MODEL_METADATA = {
         type: 'many2one',
         cols: 1,
         relation: {
-          model: 'UOM',
           endpoint: '/uom/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -337,7 +327,6 @@ export const MODEL_METADATA = {
         required: true,
         cols: 2,
         relation: {
-          model: 'Company',
           endpoint: '/company/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -359,7 +348,6 @@ export const MODEL_METADATA = {
         required: true,
         cols: 2,
         relation: {
-          model: 'Company',
           endpoint: '/company/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -372,7 +360,6 @@ export const MODEL_METADATA = {
         required: true,
         cols: 1,
         relation: {
-          model: 'Department',
           endpoint: '/department/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -397,7 +384,6 @@ export const MODEL_METADATA = {
         type: 'many2one',
         cols: 2,
         relation: {
-          model: 'Company',
           endpoint: '/company/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -409,7 +395,6 @@ export const MODEL_METADATA = {
         type: 'many2one',
         cols: 3,
         relation: {
-          model: 'Department',
           endpoint: '/department/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -425,7 +410,6 @@ export const MODEL_METADATA = {
         type: 'many2one',
         cols: 3,
         relation: {
-          model: 'JobPosition',
           endpoint: '/job_position/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -437,7 +421,6 @@ export const MODEL_METADATA = {
         type: 'many2one',
         cols: 3,
         relation: {
-          model: 'Employee',
           endpoint: '/employee/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -492,6 +475,17 @@ export const MODEL_METADATA = {
     fields: [
       { name: 'name', label: 'User Full Name', type: 'text', required: true, cols: 2 },
       { name: 'login', label: 'Login Username / Identifier', type: 'text', required: true, cols: 2 },
+      {
+        name: 'tz',
+        label: 'Time Zone',
+        type: 'selection',
+        searchable: true,
+        cols: 2,
+        options: TIME_ZONES.map((zone) => ({ value: zone, label: zone.replace(/_/g, ' ') })),
+        helperText: "Dates and times are shown in this time zone. Empty: the browser's time zone.",
+      },
+      // Odoo's "Access Rights" tab: one level per privilege, other groups, groups added automatically
+      { name: 'group_ids', label: 'Access Rights', type: 'access_groups', cols: 1 },
     ],
   },
 
@@ -521,7 +515,6 @@ export const MODEL_METADATA = {
         required: true,
         cols: 3,
         relation: {
-          model: 'Company',
           endpoint: '/company/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -534,7 +527,6 @@ export const MODEL_METADATA = {
         required: true,
         cols: 3,
         relation: {
-          model: 'Currency',
           endpoint: '/currency/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -546,7 +538,6 @@ export const MODEL_METADATA = {
         type: 'many2one',
         cols: 3,
         relation: {
-          model: 'Partner',
           endpoint: '/partner/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -558,7 +549,6 @@ export const MODEL_METADATA = {
         type: 'many2one',
         cols: 3,
         relation: {
-          model: 'LeadStatus',
           endpoint: '/lead_status/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -570,7 +560,6 @@ export const MODEL_METADATA = {
         type: 'many2one',
         cols: 3,
         relation: {
-          model: 'OpportunityStatus',
           endpoint: '/opportunity_status/view/all',
           value_field: 'id',
           label_field: 'name',
@@ -594,6 +583,13 @@ export const MODEL_METADATA = {
       { name: 'sequence', label: 'Sequence / Order', type: 'number', cols: 2 },
       { name: 'fold', label: 'Folded in Kanban', type: 'boolean', cols: 2 },
       { name: 'is_won', label: 'Won Stage', type: 'boolean', cols: 2 },
+      {
+        name: 'team_ids',
+        label: 'Sales Teams',
+        type: 'many2many',
+        cols: 1,
+        relation: { endpoint: '/sales_team/view/all', value_field: 'id', label_field: 'name' },
+      },
     ],
   },
 
@@ -606,7 +602,21 @@ export const MODEL_METADATA = {
       { name: 'sequence', label: 'Sequence / Order', type: 'number', cols: 2 },
       { name: 'fold', label: 'Folded in Kanban', type: 'boolean', cols: 2 },
       { name: 'is_won', label: 'Won Stage', type: 'boolean', cols: 2 },
+      {
+        name: 'team_ids',
+        label: 'Sales Teams',
+        type: 'many2many',
+        cols: 1,
+        relation: { endpoint: '/sales_team/view/all', value_field: 'id', label_field: 'name' },
+      },
     ],
+  },
+
+  crmTag: {
+    model: 'crm_tag',
+    title: 'Tags',
+    endpoint: '/crm_tag',
+    fields: [{ name: 'name', label: 'Tag Name', type: 'text', required: true, cols: 2 }],
   },
 
   salesTeam: {
@@ -621,7 +631,6 @@ export const MODEL_METADATA = {
         type: 'many2one',
         cols: 2,
         relation: {
-          model: 'Users',
           endpoint: '/view/users',
           value_field: 'id',
           label_field: 'name',

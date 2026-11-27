@@ -10,7 +10,9 @@ export default defineConfig({
     // server (no cross-origin requests). Use VITE_API_BASE_URL=/api in .env to go through it.
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        // 127.0.0.1, not "localhost": Node resolves localhost to IPv6 (::1), where `fastapi dev`
+        // does not listen, and the proxy then fails with a 500.
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },

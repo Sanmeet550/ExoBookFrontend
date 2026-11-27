@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { DynamicListView } from '../common';
 import { helpdeskService } from '../../services/resources/helpdeskService';
 import { SLA_CHIP_COLORS, SLA_STATUS_LABELS } from './helpdeskConfig';
+import { formatDateTime as formatInZone } from '../../utils/dateTime';
 
-const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
+const formatDateTime = (value) => formatInZone(value, '—');
 
 const slaStatusConfig = {
   title: 'SLA Status',

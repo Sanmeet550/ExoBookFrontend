@@ -12,6 +12,11 @@ import {
  * - tabPaths:  for modules with top-nav tabs, the URL segment of each tab id, after `path`
  *              (e.g. CRM tab "lead" -> /crm/leads); defaultTab opens when the URL names none.
  * A record id follows the screen's URL: /crm/leads/28, /contacts/12, /helpdesk/tickets/42.
+ *
+ * Access rights (MainLayout hides what the user may not open):
+ * - accessModel: backend model whose right shows the entry (accessOp, default 'read'; 'write' for
+ *                screens meant for the people who manage that data, like Odoo's settings menus)
+ * - adminOnly:   only for Administration / Settings users (and superusers)
  */
 export const menuConfig = [
   {
@@ -20,6 +25,7 @@ export const menuConfig = [
     icon: 'MonetizationOnOutlined',
     hasSubmenu: false,
     viewKey: 'salesOrders',
+    accessModel: 'sales_order',
     path: ['sales', 'orders'],
   },
   {
@@ -28,6 +34,7 @@ export const menuConfig = [
     icon: 'TrendingUpOutlined',
     hasSubmenu: false,
     viewKey: 'crm',
+    accessModel: 'crm_lead',
     path: ['crm'],
     defaultTab: 'lead',
     tabPaths: {
@@ -36,6 +43,7 @@ export const menuConfig = [
       leadStatus: 'lead-statuses',
       opportunityStatus: 'opportunity-statuses',
       salesTeam: 'sales-teams',
+      crmTag: 'tags',
     },
   },
   {
@@ -69,21 +77,33 @@ export const menuConfig = [
     icon: 'FolderSpecialOutlined',
     hasSubmenu: true,
     submenus: [
-      { id: 'company', label: 'Company', moduleKey: 'company', path: ['companies'] },
-      { id: 'contacts', label: 'Contacts', moduleKey: 'contacts', path: ['contacts'] },
-      { id: 'currencies', label: 'Currencies', moduleKey: 'currencies', path: ['currencies'] },
-      { id: 'product', label: 'Product', moduleKey: 'product', path: ['products'] },
-      { id: 'country', label: 'Country', moduleKey: 'country', path: ['countries'] },
-      { id: 'state', label: 'State', moduleKey: 'state', path: ['states'] },
-      { id: 'warehouse', label: 'Warehouse', moduleKey: 'warehouse', path: ['warehouses'] },
-      { id: 'productCategory', label: 'Product Category', moduleKey: 'productCategory', path: ['product-categories'] },
-      { id: 'uom', label: 'UOM', moduleKey: 'uom', path: ['uoms'] },
-      { id: 'department', label: 'Department', moduleKey: 'department', path: ['departments'] },
-      { id: 'jobPosition', label: 'Job Position', moduleKey: 'jobPosition', path: ['job-positions'] },
-      { id: 'employee', label: 'Employee', moduleKey: 'employee', path: ['employees'] },
-      { id: 'users', label: 'Users', moduleKey: 'users', path: ['users'] },
-      { id: 'fieldTracking', label: 'Field Tracking', moduleKey: 'fieldTracking', path: ['field-tracking'] },
-      { id: 'models', label: 'Models', moduleKey: 'modelRegistry', path: ['models'] },
+      { id: 'company', label: 'Company', moduleKey: 'company', path: ['companies'], accessModel: 'company' },
+      { id: 'contacts', label: 'Contacts', moduleKey: 'contacts', path: ['contacts'], accessModel: 'partner' },
+      { id: 'currencies', label: 'Currencies', moduleKey: 'currencies', path: ['currencies'], accessModel: 'currency' },
+      { id: 'product', label: 'Product', moduleKey: 'product', path: ['products'], accessModel: 'product' },
+      { id: 'country', label: 'Country', moduleKey: 'country', path: ['countries'], accessModel: 'country' },
+      { id: 'state', label: 'State', moduleKey: 'state', path: ['states'], accessModel: 'state' },
+      { id: 'warehouse', label: 'Warehouse', moduleKey: 'warehouse', path: ['warehouses'], accessModel: 'warehouse' },
+      { id: 'productCategory', label: 'Product Category', moduleKey: 'productCategory', path: ['product-categories'], accessModel: 'product_category' },
+      { id: 'uom', label: 'UOM', moduleKey: 'uom', path: ['uoms'], accessModel: 'uom' },
+      { id: 'department', label: 'Department', moduleKey: 'department', path: ['departments'], accessModel: 'department' },
+      { id: 'jobPosition', label: 'Job Position', moduleKey: 'jobPosition', path: ['job-positions'], accessModel: 'job_position' },
+      { id: 'employee', label: 'Employee', moduleKey: 'employee', path: ['employees'], accessModel: 'employee' },
+      { id: 'users', label: 'Users', moduleKey: 'users', path: ['users'], accessModel: 'users', accessOp: 'write' },
+      { id: 'fieldTracking', label: 'Field Tracking', moduleKey: 'fieldTracking', path: ['field-tracking'], adminOnly: true },
+      { id: 'models', label: 'Models', moduleKey: 'modelRegistry', path: ['models'], adminOnly: true },
+    ],
+  },
+  {
+    // Access rights, as in Odoo: groups (by privilege) and access rules (permissions and restrictions)
+    id: 'settings',
+    label: 'Settings',
+    icon: 'AdminPanelSettingsOutlined',
+    hasSubmenu: true,
+    submenus: [
+      { id: 'groups', label: 'Groups', moduleKey: 'groups', path: ['settings', 'groups'], accessModel: 'res_groups', accessOp: 'write' },
+      { id: 'privileges', label: 'Privileges', moduleKey: 'privileges', path: ['settings', 'privileges'], accessModel: 'res_groups_privilege', accessOp: 'write' },
+      { id: 'accessRules', label: 'Access Rules', moduleKey: 'accessRules', path: ['settings', 'access-rules'], accessModel: 'ir_access', accessOp: 'write' },
     ],
   },
 ];

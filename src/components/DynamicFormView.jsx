@@ -1,17 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
+import { registryModelOf } from './common/useFacetSearch';
 import {
   Box,
-  Card,
   Grid,
-  Button,
   Typography,
-  Divider,
-  Alert,
   CircularProgress,
 } from '@mui/material';
 import FormField from './common/FormField';
-import FormViewToolbar from './common/FormViewToolbar';
-import Chatter from './common/Chatter';
+import FormView from './common/FormView';
 import { toChatterModel } from '../services/chatterService';
 import useUnsavedWarning from '../navigation/useUnsavedWarning';
 import { metadataService } from '../services/metadataService';
@@ -19,15 +15,11 @@ import { useCompany } from '../context/CompanyContext';
 
 /**
  * DynamicFormView
- * 
- * Reusable compact full-page FormView component for ERP records:
- * - Odoo-Style Single-Line Form View Header:
- *     Left side: [New] Button + Breadcrumb (immediately to right of New)
- *     Right side: Page Counter (1/80) -> Previous (<) -> Next (>) -> Save (dirty only) -> Discard (dirty only)
- * - Record Navigation (< >) between existing records without returning to List View
- * - Form dirty-state tracking: Save & Discard buttons appear only when modifications are made
- * - Compact typography and high-density spacing
- * - Automatically defaults company_id to activeCompanyId for new records
+ *
+ * The form of any table described by metadata (config.formFields, or the model's fields from the
+ * backend), on the standard FormView: header with New, breadcrumb, Save/Discard (when changed) and
+ * record navigation, then the fields and the chatter. New records default company_id to the
+ * active company.
  */
 export default function DynamicFormView({
   config,
@@ -40,7 +32,6 @@ export default function DynamicFormView({
   fieldErrors = {},
   onSave,
   onBack,
-  breadcrumbs = [],
   statusBarSlot = null,
 }) {
   const {
@@ -75,8 +66,6 @@ export default function DynamicFormView({
   const currentIndex = isEditMode && records.length > 0
     ? records.findIndex((r) => r[primaryKey] === initialData[primaryKey])
     : -1;
-  const hasPrev = currentIndex > 0;
-  const hasNext = currentIndex !== -1 && currentIndex < records.length - 1;
 
   useEffect(() => {
     let isMounted = true;
@@ -150,8 +139,7 @@ export default function DynamicFormView({
     return { xs: 12, md: 6 };
   };
 
-  const handleSubmit = (e) => {
-    if (e) e.preventDefault();
+  const handleSubmit = () => {
     // The form only becomes "clean" when the save succeeds: the parent then passes the saved
     // record as initialData, which resets the form below. A failed save stays dirty, so the
     // user can correct it and save again.
@@ -163,136 +151,64 @@ export default function DynamicFormView({
     setIsDirty(false);
   };
 
-  const handlePrev = () => {
-    if (hasPrev && onNavigateRecord) {
-      onNavigateRecord(records[currentIndex - 1]);
-    }
-  };
-
-  const handleNext = () => {
-    if (hasNext && onNavigateRecord) {
-      onNavigateRecord(records[currentIndex + 1]);
-    }
-  };
-
-  const handleNew = () => {
-    if (onNew) {
-      onNew();
-    }
-  };
-
   // Compute record display name without any 'Edit' prefix
   const recordName = isEditMode
     ? formData.name || formData.display_name || formData.title || formData.code || `${title?.slice(0, -1) || 'Record'} #${formData[primaryKey]}`
     : `New ${title?.slice(0, -1) || 'Record'}`;
 
   return (
-    <Box sx={{ width: '100%', minWidth: 0 }}>
-      {/* Odoo-Style Single-Line Form View Header:
-          Left: [New] Button + Breadcrumb (immediately to right)
-          Right: Page Counter -> [<] -> [>] -> [Save] (dirty only) -> [Discard] (dirty only)
-      */}
-      <FormViewToolbar
-        onNew={handleNew}
-        hasPrev={hasPrev}
-        hasNext={hasNext}
-        onPrev={handlePrev}
-        onNext={handleNext}
-        currentIndex={currentIndex}
-        totalRecords={records.length}
-        onSave={handleSubmit}
-        onDiscard={handleDiscard}
-        isDirty={isDirty}
-        saving={loading}
-        recordName={recordName}
-        parentBreadcrumb={{ label: title || 'Records', onClick: onBack }}
-        extraRightSlot={statusBarSlot}
-      />
-
-      {/* General Error Alert */}
-      {error && (
-        <Alert severity="error" sx={{ mb: 1.5, py: 0.25, fontSize: '0.6875rem' }}>
-          {error}
-        </Alert>
-      )}
-
-      {/* Form Container */}
-      <Card
-        component="form"
-        onSubmit={handleSubmit}
-        sx={{ bgcolor: 'white', p: 2, border: '1px solid #E2E8F0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}
-      >
-        {loadingMetadata ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-            <CircularProgress size={24} sx={{ color: '#262755' }} />
-            <Typography variant="body2" color="text.secondary" sx={{ ml: 1.5, fontSize: '0.6875rem' }}>
-              Loading model form metadata...
-            </Typography>
-          </Box>
-        ) : (
-          <Grid container spacing={2}>
-            {formFields.map((field) => {
-              const span = getGridSpan(field.cols || field.colSpan || 2);
-              const hasError = Boolean(fieldErrors[field.name]);
-              const helperText = fieldErrors[field.name] || field.helperText;
-
-              return (
-                <Grid item {...span} key={field.name}>
-                  <FormField
-                    field={field}
-                    value={formData[field.name]}
-                    formData={formData}
-                    onChange={handleChange}
-                    error={hasError}
-                    helperText={helperText}
-                    disabled={loading}
-                  />
-                </Grid>
-              );
-            })}
-          </Grid>
-        )}
-
-        <Divider sx={{ my: 2 }} />
-
-        {/* Bottom Actions */}
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-          <Button
-            variant="text"
-            color="inherit"
-            onClick={isDirty ? handleDiscard : onBack}
-            disabled={loading}
-            sx={{ fontSize: '0.6875rem', height: 28, color: '#64748B' }}
-          >
-            {isDirty ? 'Discard' : 'Cancel'}
-          </Button>
-          <Button
-            variant="contained"
-            type="submit"
-            disabled={loading || !isDirty}
-            startIcon={loading ? <CircularProgress size={14} color="inherit" /> : null}
-            sx={{
-              backgroundColor: '#262755',
-              color: '#FFFFFF',
-              height: 28,
-              fontSize: '0.6875rem',
-              '&:hover': { backgroundColor: '#1B1C3D' },
-              '&.Mui-disabled': { bgcolor: '#94A3B8', color: '#FFFFFF' },
-            }}
-          >
-            {loading ? 'Saving...' : isEditMode ? 'Save Changes' : 'Create Record'}
-          </Button>
+    <FormView
+      parentLabel={title || 'Records'}
+      onBack={onBack}
+      recordName={recordName}
+      onNew={onNew}
+      records={records}
+      currentIndex={currentIndex}
+      onNavigateRecord={onNavigateRecord}
+      isDirty={isDirty}
+      saving={loading}
+      onSave={handleSubmit}
+      onDiscard={handleDiscard}
+      error={error}
+      extraRightSlot={statusBarSlot}
+      record={isEditMode ? initialData : null}
+      model={registryModelOf(config)}
+      chatter={isEditMode ? {
+        model: config.chatterModel || toChatterModel(model),
+        recordId: initialData[primaryKey],
+        refreshKey: savedCount,
+      } : null}
+    >
+      {loadingMetadata ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+          <CircularProgress size={24} sx={{ color: '#262755' }} />
+          <Typography variant="body2" color="text.secondary" sx={{ ml: 1.5, fontSize: '0.6875rem' }}>
+            Loading model form metadata...
+          </Typography>
         </Box>
-      </Card>
+      ) : (
+        <Grid container spacing={2}>
+          {formFields.map((field) => {
+            const span = getGridSpan(field.cols || field.colSpan || 2);
+            const hasError = Boolean(fieldErrors[field.name]);
+            const helperText = fieldErrors[field.name] || field.helperText;
 
-      {/* Communication timeline and field-change history (existing records only) */}
-      {isEditMode && (
-        <Chatter
-          model={config.chatterModel || toChatterModel(model)}
-          recordId={initialData[primaryKey]}
-          refreshKey={savedCount}
-        />
+            return (
+              <Grid item {...span} key={field.name}>
+                <FormField
+                  field={field}
+                  value={formData[field.name]}
+                  formData={formData}
+                  onChange={handleChange}
+                  error={hasError}
+                  helperText={helperText}
+                  disabled={loading}
+                />
+              </Grid>
+            );
+          })}
+        </Grid>
       )}
-    </Box>
+    </FormView>
   );
 }

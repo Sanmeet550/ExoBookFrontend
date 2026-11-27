@@ -248,7 +248,7 @@ export default function DynamicKanbanView({
             width: { xs: '100%', md: 'auto' },
           }}
         >
-          <SearchFacets {...searchProps} placeholder="Search..." />
+          <SearchFacets {...searchProps} allowGroupBy={false} placeholder="Search..." />
         </Box>
 
         {/* Right: Actions, Group By Selector, and View Switcher */}

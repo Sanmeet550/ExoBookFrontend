@@ -241,7 +241,6 @@ export default function SaleOrder() {
         onNew={() => handleOpenForm(null)}
         onSave={handleSave}
         onBack={handleBackToList}
-        breadcrumbs={breadcrumbs}
       />
     );
   }

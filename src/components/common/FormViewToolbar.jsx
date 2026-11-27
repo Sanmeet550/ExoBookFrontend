@@ -51,6 +51,11 @@ export default function FormViewToolbar({
   return (
     <Box
       sx={{
+        // Sticky under the top bar (42px), on the page background so the form scrolls beneath it
+        position: 'sticky',
+        top: 42,
+        zIndex: (theme) => theme.zIndex.appBar - 1,
+        bgcolor: 'background.default',
         width: '100%',
         minHeight: 36,
         display: 'flex',
@@ -73,8 +78,8 @@ export default function FormViewToolbar({
           flexShrink: 1,
         }}
       >
-        {/* New Button */}
-        <Button
+        {/* New Button (hidden without the Create right) */}
+        {onNew && <Button
           variant="outlined"
           size="small"
           onClick={onNew}
@@ -100,7 +105,7 @@ export default function FormViewToolbar({
           }}
         >
           New
-        </Button>
+        </Button>}
 
         {/* Breadcrumb immediately to the right of New button */}
         <Box

@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatAny } from '../../utils/dateTime';
 import {
   Box,
   Typography,
@@ -83,7 +84,7 @@ export default function KanbanCard({
     : null;
 
   const monetaryValue = monetaryField ? record[monetaryField] : null;
-  const dateValue = dateField ? record[dateField] : null;
+  const dateValue = dateField && record[dateField] ? formatAny(record[dateField]) : null;
   const tags = tagsField && Array.isArray(record[tagsField]) ? record[tagsField] : null;
 
   // Format monetary value

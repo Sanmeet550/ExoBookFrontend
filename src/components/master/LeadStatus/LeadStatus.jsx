@@ -111,6 +111,7 @@ export default function LeadStatus({ parentBreadcrumb = 'Master', statusType = '
       sequence: formData.sequence !== '' && formData.sequence !== null && formData.sequence !== undefined ? Number(formData.sequence) : 10,
       fold: Boolean(formData.fold),
       is_won: Boolean(formData.is_won),
+      team_ids: Array.isArray(formData.team_ids) ? formData.team_ids.map(Number) : [],
     };
 
     let savedRecord = null;
@@ -220,7 +221,6 @@ export default function LeadStatus({ parentBreadcrumb = 'Master', statusType = '
         fieldErrors={fieldErrors}
         onSave={handleSave}
         onBack={handleBackToList}
-        breadcrumbs={breadcrumbs}
       />
     );
   }

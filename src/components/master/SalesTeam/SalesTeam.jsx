@@ -11,7 +11,6 @@ import {
   CircularProgress,
   Alert,
   TextField,
-  MenuItem,
   Button,
   Snackbar,
 } from '@mui/material';
@@ -20,7 +19,7 @@ import {
   Groups as GroupsIcon,
   PersonOutline as PersonIcon,
 } from '@mui/icons-material';
-import { DynamicListView, ViewSwitcher, FormViewToolbar } from '../../common';
+import { DynamicListView, ViewSwitcher, FormView, Many2oneField } from '../../common';
 import { salesTeamService } from '../../../services/resources/salesTeamService';
 import { usersService } from '../../../services/resources/usersService';
 import { MODEL_METADATA } from '../../../config/modelMetadata';
@@ -71,8 +70,6 @@ function SalesTeamFormView({
   const initialRef = React.useRef({});
 
   const currentIndex = isEditMode ? records.findIndex((r) => r.id === initialData.id) : -1;
-  const hasPrev = currentIndex > 0;
-  const hasNext = currentIndex !== -1 && currentIndex < records.length - 1;
 
   useEffect(() => {
     const vals = {
@@ -114,40 +111,24 @@ function SalesTeamFormView({
     : 'New Team';
 
   return (
-    <Box sx={{ width: '100%', p: 0 }}>
-      <FormViewToolbar
-        onNew={onNew}
-        hasPrev={hasPrev}
-        hasNext={hasNext}
-        onPrev={() => hasPrev && onNavigateRecord && onNavigateRecord(records[currentIndex - 1])}
-        onNext={() => hasNext && onNavigateRecord && onNavigateRecord(records[currentIndex + 1])}
-        currentIndex={currentIndex}
-        totalRecords={records.length}
-        onSave={handleSubmit}
-        onDiscard={handleDiscard}
-        isDirty={isDirty}
-        saving={loading}
-        recordName={breadcrumbLabel}
-        parentBreadcrumb={{ label: 'Sales Teams', onClick: onBack }}
-      />
-
-      {error && (
-        <Alert severity="error" sx={{ mb: 1.5, py: 0.25, fontSize: '0.6875rem' }}>
-          {error}
-        </Alert>
-      )}
-
-      <Card
-        component="form"
-        onSubmit={handleSubmit}
-        sx={{
-          bgcolor: 'white',
-          p: 2.5,
-          border: '1px solid #E2E8F0',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-          borderRadius: '4px',
-        }}
-      >
+    <FormView
+      parentLabel="Sales Teams"
+      onBack={onBack}
+      recordName={breadcrumbLabel}
+      onNew={onNew}
+      records={records}
+      currentIndex={currentIndex}
+      onNavigateRecord={onNavigateRecord}
+      isDirty={isDirty}
+      saving={loading}
+      onSave={handleSubmit}
+      onDiscard={handleDiscard}
+      error={error}
+      bodyPadding={2.5}
+      record={isEditMode ? initialData : null}
+      model="sales_team"
+      chatter={isEditMode ? { model: 'sales_team', recordId: initialData.id, refreshKey: initialData } : null}
+    >
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
           {/* Team Name */}
           <TextField
@@ -166,31 +147,18 @@ function SalesTeamFormView({
           />
 
           {/* Team Member (many-to-one → Users) */}
-          <TextField
-            fullWidth
-            size="small"
-            select
+          <Many2oneField
             label="Team Member"
             value={formData.team_member_id ?? ''}
-            onChange={handleChange('team_member_id')}
+            options={users.map((u) => ({ value: u.id, label: u.login ? `${u.name} (${u.login})` : u.name }))}
+            onChange={(id) => handleChange('team_member_id')({ target: { value: id } })}
             error={Boolean(fieldErrors.team_member_id)}
             helperText={fieldErrors.team_member_id}
-            disabled={loading || loadingUsers}
-            inputProps={{ style: { fontSize: '0.75rem' } }}
-            InputLabelProps={{ style: { fontSize: '0.75rem' } }}
-          >
-            <MenuItem value="" sx={{ fontSize: '0.75rem' }}>
-              <em>— None —</em>
-            </MenuItem>
-            {users.map((u) => (
-              <MenuItem key={u.id} value={u.id} sx={{ fontSize: '0.75rem' }}>
-                {u.name} {u.login ? `(${u.login})` : ''}
-              </MenuItem>
-            ))}
-          </TextField>
+            disabled={loading}
+            loading={loadingUsers}
+          />
         </Box>
-      </Card>
-    </Box>
+    </FormView>
   );
 }
 
