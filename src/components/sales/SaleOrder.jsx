@@ -190,7 +190,7 @@ export default function SaleOrder() {
       const payload = {
         partner_id: Number(record.partner_id),
         currency_id: Number(record.currency_id),
-        warehouse_id: record.warehouse_id ? Number(record.warehouse_id) : 1,
+        warehouse_id: record.warehouse_id ? Number(record.warehouse_id) : undefined,
         company_id: Number(record.company_id),
         validity_date: record.validity_date !== '—' ? record.validity_date : undefined,
         client_order_ref: targetValue,

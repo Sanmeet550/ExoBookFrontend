@@ -142,8 +142,7 @@ export default function SaleOrderFormView({
     apiClient.get('/warehouse/view/all')
       .then((data) => setWarehouses(Array.isArray(data) ? data : []))
       .catch(() => {
-        // Fallback default warehouse options if endpoint not populated
-        setWarehouses([{ id: 1, name: 'Main Warehouse' }]);
+        setWarehouses([]);
       });
   }, []);
 
@@ -246,7 +245,8 @@ export default function SaleOrderFormView({
     const payload = {
       partner_id: Number(orderHeader.partner_id),
       currency_id: Number(orderHeader.currency_id),
-      warehouse_id: orderHeader.warehouse_id ? Number(orderHeader.warehouse_id) : 1,
+      // The warehouse shown in the dropdown; left out when none, so the backend uses the company's warehouse.
+      warehouse_id: Number(orderHeader.warehouse_id || warehouses[0]?.id) || undefined,
       company_id: Number(orderHeader.company_id),
       validity_date: orderHeader.validity_date || undefined,
       client_order_ref: orderHeader.client_order_ref || undefined,

@@ -17,6 +17,7 @@ import {
   TrendingUpOutlined,
   SupportAgentOutlined,
   AdminPanelSettingsOutlined,
+  ShoppingCartOutlined,
   ExpandLess,
   ExpandMore,
   FiberManualRecord,
@@ -29,6 +30,7 @@ const iconMap = {
   TrendingUpOutlined: <TrendingUpOutlined sx={{ fontSize: 18 }} />,
   SupportAgentOutlined: <SupportAgentOutlined sx={{ fontSize: 18 }} />,
   AdminPanelSettingsOutlined: <AdminPanelSettingsOutlined sx={{ fontSize: 18 }} />,
+  ShoppingCartOutlined: <ShoppingCartOutlined sx={{ fontSize: 18 }} />,
 };
 
 export const SIDEBAR_EXPANDED_WIDTH = 220;
@@ -185,11 +187,24 @@ export default function Sidebar({
               {hasChildren && isSidebarOpen && (
                 <Collapse in={isExpanded} timeout="auto" unmountOnExit>
                   <List component="div" disablePadding sx={{ pl: 2, pb: 0.3 }}>
-                    {item.submenus.map((sub) => {
+                    {item.submenus.map((sub, index) => {
                       const isSubSelected = activeSubmenuId === sub.id;
+                      // Optional group heading (menuConfig `group`), shown above the first entry of each group,
+                      // e.g. "Technical · Email" in Settings.
+                      const showGroup = sub.group && sub.group !== item.submenus[index - 1]?.group;
 
                       return (
-                        <ListItem key={sub.id} disablePadding sx={{ mb: 0.2 }}>
+                        <React.Fragment key={sub.id}>
+                        {showGroup && (
+                          <Typography
+                            component="div"
+                            sx={{ px: 1, pt: 1, pb: 0.4, fontSize: '0.5625rem', fontWeight: 700, letterSpacing: '0.06em',
+                              textTransform: 'uppercase', color: '#64748B' }}
+                          >
+                            {sub.group}
+                          </Typography>
+                        )}
+                        <ListItem disablePadding sx={{ mb: 0.2 }}>
                           <ListItemButton
                             onClick={() => onSelectSubmenu(item, sub)}
                             sx={{
@@ -217,6 +232,7 @@ export default function Sidebar({
                             />
                           </ListItemButton>
                         </ListItem>
+                        </React.Fragment>
                       );
                     })}
                   </List>

@@ -29,6 +29,16 @@ export const menuConfig = [
     path: ['sales', 'orders'],
   },
   {
+    // Requests for quotation and purchase orders to vendors (components/purchase)
+    id: 'purchase',
+    label: 'Purchase',
+    icon: 'ShoppingCartOutlined',
+    hasSubmenu: false,
+    viewKey: 'purchaseOrders',
+    accessModel: 'purchase_order',
+    path: ['purchase', 'orders'],
+  },
+  {
     id: 'crm',
     label: 'CRM',
     icon: 'TrendingUpOutlined',
@@ -104,6 +114,23 @@ export const menuConfig = [
       { id: 'groups', label: 'Groups', moduleKey: 'groups', path: ['settings', 'groups'], accessModel: 'res_groups', accessOp: 'write' },
       { id: 'privileges', label: 'Privileges', moduleKey: 'privileges', path: ['settings', 'privileges'], accessModel: 'res_groups_privilege', accessOp: 'write' },
       { id: 'accessRules', label: 'Access Rules', moduleKey: 'accessRules', path: ['settings', 'access-rules'], accessModel: 'ir_access', accessOp: 'write' },
+      // Settings > Technical > Email (EMAIL.md). `group` shows the "Technical · Email" heading in the sidebar.
+      { id: 'incomingMailServers', label: 'Incoming Mail Servers', moduleKey: 'incomingMailServers', group: 'Technical · Email',
+        path: ['settings', 'email', 'incoming-servers'], accessModel: 'incoming_mail_server', accessOp: 'write' },
+      { id: 'outgoingMailServers', label: 'Outgoing Mail Servers', moduleKey: 'outgoingMailServers', group: 'Technical · Email',
+        path: ['settings', 'email', 'outgoing-servers'], accessModel: 'outgoing_mail_server', accessOp: 'write' },
+      // Administrators only (the backend checks Administration / Settings).
+      { id: 'emailLogs', label: 'Email Logs', moduleKey: 'emailLogs', group: 'Technical · Email',
+        path: ['settings', 'email', 'logs'], adminOnly: true },
+      { id: 'emailAliases', label: 'Email Aliases', moduleKey: 'emailAliases', group: 'Technical · Email',
+        path: ['settings', 'email', 'aliases'], accessModel: 'mail_alias', accessOp: 'write' },
+      { id: 'emailProcessingLogs', label: 'Email Processing Logs', moduleKey: 'emailProcessingLogs', group: 'Technical · Email',
+        path: ['settings', 'email', 'processing-logs'], adminOnly: true },
+      // Settings > Technical > Automation (SCHEDULER.md): administrators only.
+      { id: 'scheduledActions', label: 'Scheduled Actions', moduleKey: 'scheduledActions', group: 'Technical · Automation',
+        path: ['settings', 'automation', 'scheduled-actions'], adminOnly: true },
+      { id: 'scheduledActionLogs', label: 'Execution Logs', moduleKey: 'scheduledActionLogs', group: 'Technical · Automation',
+        path: ['settings', 'automation', 'execution-logs'], adminOnly: true },
     ],
   },
 ];

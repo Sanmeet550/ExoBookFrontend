@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import MainLayout from './layouts/MainLayout';
 import SaleOrder from './components/sales/SaleOrder';
+import PurchaseOrder from './components/purchase/PurchaseOrder';
 import CRMModule from './components/crm/CRMModule';
 import HelpdeskModule from './components/helpdesk/HelpdeskModule';
 import Company from './components/master/Company/Company';
@@ -19,6 +20,13 @@ import Users from './components/master/Users/Users';
 import FieldTracking from './components/master/FieldTracking/FieldTracking';
 import ModelRegistry from './components/master/ModelRegistry/ModelRegistry';
 import SecurityMaster from './components/settings/SecurityMaster';
+import IncomingMailServers from './components/settings/email/IncomingMailServers';
+import OutgoingMailServers from './components/settings/email/OutgoingMailServers';
+import EmailLogs from './components/settings/email/EmailLogs';
+import EmailAliases from './components/settings/email/EmailAliases';
+import EmailProcessingLogs from './components/settings/email/EmailProcessingLogs';
+import ScheduledActions from './components/settings/automation/ScheduledActions';
+import ScheduledActionLogs from './components/settings/automation/ScheduledActionLogs';
 import { Card, Typography, Button, CssBaseline, ThemeProvider } from '@mui/material';
 import { theme } from './theme';
 import { AuthProvider } from './context/AuthContext';
@@ -46,6 +54,8 @@ function ErpApp() {
     switch (activeView.moduleKey) {
       case 'salesOrders':
         return <SaleOrder key="sale-order-view" />;
+      case 'purchaseOrders':
+        return <PurchaseOrder key="purchase-order-view" />;
 
       // CRM module — single entry point with top nav for Lead / Opportunity / Settings
       case 'crm':
@@ -97,6 +107,20 @@ function ErpApp() {
       case 'privileges':
       case 'accessRules':
         return <SecurityMaster key={`security-${activeView.moduleKey}`} screen={activeView.moduleKey} />;
+      case 'incomingMailServers':
+        return <IncomingMailServers key="incoming-mail-servers-view" />;
+      case 'outgoingMailServers':
+        return <OutgoingMailServers key="outgoing-mail-servers-view" />;
+      case 'emailLogs':
+        return <EmailLogs key="email-logs-view" />;
+      case 'emailAliases':
+        return <EmailAliases key="email-aliases-view" />;
+      case 'emailProcessingLogs':
+        return <EmailProcessingLogs key="email-processing-logs-view" />;
+      case 'scheduledActions':
+        return <ScheduledActions key="scheduled-actions-view" />;
+      case 'scheduledActionLogs':
+        return <ScheduledActionLogs key="scheduled-action-logs-view" />;
 
       default:
         return (

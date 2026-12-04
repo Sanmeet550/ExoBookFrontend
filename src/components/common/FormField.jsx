@@ -11,10 +11,16 @@ import { relationCacheService } from '../../services/relationCacheService';
 import Many2oneField from './Many2oneField';
 import Many2manyField from './Many2manyField';
 import AccessGroupsField from './AccessGroupsField';
+import { formatDateTime } from '../../utils/dateTime';
 
 /**
  * FormField Component
  * Compact enterprise input field supporting many2one, selection, boolean, number, textarea, and date.
+ * Also:
+ *   type 'section'   a heading that starts a group of fields (use cols: 1 for a full row)
+ *   type 'password'  masked input, never pre-filled; field.placeholder explains "blank = keep"
+ *   readOnly: true   shown, not editable (e.g. status written by the server); with type 'datetime'
+ *                    the timestamp is shown in the user's time zone
  */
 export default function FormField({
   field,
@@ -95,6 +101,57 @@ export default function FormField({
 
     return [];
   }, [type, relation, filteredRelationRecords, rawOptions]);
+
+  // 0a. Section heading (not an input)
+  if (type === 'section') {
+    return (
+      <Typography sx={{ mt: 1, pb: 0.5, fontSize: '0.75rem', fontWeight: 700, color: '#262755', borderBottom: '1px solid #E2E8F0' }}>
+        {label}
+      </Typography>
+    );
+  }
+
+  // 0b. Read-only value (written by the server, e.g. last fetch status)
+  if (field.readOnly) {
+    let shown = value;
+    if (type === 'datetime') shown = formatDateTime(value, '—');
+    else if (type === 'selection') shown = dropdownOptions.find((o) => String(o.value) === String(value))?.label ?? value;
+    return (
+      <TextField
+        fullWidth
+        size="small"
+        label={label}
+        value={shown === undefined || shown === null || shown === '' ? '—' : String(shown)}
+        multiline={type === 'textarea'}
+        minRows={type === 'textarea' ? rows : undefined}
+        helperText={helperText}
+        InputProps={{ readOnly: true, sx: { fontSize: '0.6875rem', bgcolor: '#F8FAFC' } }}
+        InputLabelProps={{ shrink: true, sx: { fontSize: '0.6875rem' } }}
+      />
+    );
+  }
+
+  // 0c. Password: masked, never shows a saved value (the API never returns it)
+  if (type === 'password') {
+    return (
+      <TextField
+        fullWidth
+        size="small"
+        type="password"
+        label={label}
+        value={value || ''}
+        placeholder={field.placeholder}
+        autoComplete="new-password"
+        onChange={(e) => onChange(name, e.target.value)}
+        required={required}
+        disabled={disabled}
+        error={error}
+        helperText={helperText}
+        InputProps={{ sx: { fontSize: '0.6875rem' } }}
+        InputLabelProps={{ shrink: Boolean(field.placeholder) || undefined, sx: { fontSize: '0.6875rem' } }}
+      />
+    );
+  }
 
   // 1. Relational Many2One: searchable (type to filter), like every many2one in the app
   if (type === 'many2one') {

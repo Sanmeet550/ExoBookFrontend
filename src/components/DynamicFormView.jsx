@@ -20,6 +20,10 @@ import { useCompany } from '../context/CompanyContext';
  * backend), on the standard FormView: header with New, breadcrumb, Save/Discard (when changed) and
  * record navigation, then the fields and the chatter. New records default company_id to the
  * active company.
+ *
+ * Field options beyond FormField's: invisible(formData) hides a field; type 'custom' renders
+ * field.render({ value, formData, onChange(name, value), setValues({...}), error, helperText, disabled }).
+ * children: shown below the fields.
  */
 export default function DynamicFormView({
   config,
@@ -33,6 +37,7 @@ export default function DynamicFormView({
   onSave,
   onBack,
   statusBarSlot = null,
+  children = null, // shown below the fields (e.g. a history table)
 }) {
   const {
     title,
@@ -116,21 +121,22 @@ export default function DynamicFormView({
     setIsDirty(false);
   }, [initialData, formFields, isEditMode, activeCompanyId, primaryKey]);
 
-  const handleChange = (name, value) => {
-    const newFormData = {
-      ...formData,
-      [name]: value,
-    };
-    setFormData(newFormData);
-
-    // Check if form has unsaved modifications compared to initial values
-    const dirty = Object.keys(newFormData).some((key) => {
-      const initialVal = initialValuesRef.current[key] ?? '';
-      const currentVal = newFormData[key] ?? '';
-      return String(initialVal).trim() !== String(currentVal).trim();
+  // Several fields at once (a custom field may set more than its own, e.g. a schedule picker).
+  const handleChanges = (changes) => {
+    setFormData((current) => {
+      const newFormData = { ...current, ...changes };
+      // Check if form has unsaved modifications compared to initial values
+      const dirty = Object.keys(newFormData).some((key) => {
+        const initialVal = initialValuesRef.current[key] ?? '';
+        const currentVal = newFormData[key] ?? '';
+        return String(initialVal).trim() !== String(currentVal).trim();
+      });
+      setIsDirty(dirty);
+      return newFormData;
     });
-    setIsDirty(dirty);
   };
+
+  const handleChange = (name, value) => handleChanges({ [name]: value });
 
   const getGridSpan = (cols) => {
     if (cols === 1) return { xs: 12 };
@@ -189,10 +195,21 @@ export default function DynamicFormView({
       ) : (
         <Grid container spacing={2}>
           {formFields.map((field) => {
+            if (field.invisible?.(formData)) return null;
             const span = getGridSpan(field.cols || field.colSpan || 2);
             const hasError = Boolean(fieldErrors[field.name]);
             const helperText = fieldErrors[field.name] || field.helperText;
 
+            if (field.type === 'custom') {
+              return (
+                <Grid item {...span} key={field.name}>
+                  {field.render({
+                    value: formData[field.name], formData, onChange: handleChange, setValues: handleChanges,
+                    error: hasError, helperText, fieldErrors, disabled: loading || field.readOnly,
+                  })}
+                </Grid>
+              );
+            }
             return (
               <Grid item {...span} key={field.name}>
                 <FormField
@@ -209,6 +226,7 @@ export default function DynamicFormView({
           })}
         </Grid>
       )}
+      {children}
     </FormView>
   );
 }

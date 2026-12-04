@@ -192,6 +192,62 @@ class ApiClient {
   delete(endpoint, options = {}) {
     return this.request(endpoint, { ...options, method: 'DELETE' });
   }
+
+  /**
+   * Downloads a file from the backend (with the access token, which a plain link cannot send) and
+   * hands it to the browser as a download. The file is never opened inside ExoBook.
+   */
+  async download(endpoint, fallbackName = 'download') {
+    const activeCompanyId = localStorage.getItem('exobook_active_company_id');
+    const accessToken = localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
+    const response = await fetch(`${this.getBaseUrl()}${endpoint}`, {
+      headers: {
+        ...(activeCompanyId ? { 'X-Company-Id': activeCompanyId } : {}),
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+    });
+    if (!response.ok) {
+      let data = {};
+      try { data = await response.json(); } catch { /* not JSON */ }
+      const err = new Error(normalizeApiError({ status: response.status }, data).message);
+      err.status = response.status;
+      throw err;
+    }
+    const disposition = response.headers.get('content-disposition') || '';
+    const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+    const plain = /filename="([^"]+)"/i.exec(disposition);
+    const name = utf8 ? decodeURIComponent(utf8[1]) : (plain ? plain[1] : fallbackName);
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  /** GET that also returns the response headers (e.g. X-Total-Count): { data, headers }. */
+  async getWithHeaders(endpoint, params = {}) {
+    const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+    const activeCompanyId = localStorage.getItem('exobook_active_company_id');
+    const accessToken = localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
+    const response = await fetch(`${this.getBaseUrl()}${endpoint}${query.toString() ? `?${query}` : ''}`, {
+      headers: {
+        Accept: 'application/json',
+        ...(activeCompanyId ? { 'X-Company-Id': activeCompanyId } : {}),
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401 && accessToken) window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT));
+    if (!response.ok) {
+      const err = new Error(normalizeApiError({ status: response.status }, data).message);
+      err.status = response.status;
+      throw err;
+    }
+    return { data, headers: response.headers };
+  }
 }
 
 export const apiClient = new ApiClient(API_BASE_URL);

@@ -95,9 +95,11 @@ export default function DynamicListView({
   // Access rights: New / Duplicate need Create, Archive needs Edit, Delete needs Delete.
   const { can } = useAuth();
   const accessModel = registryModelOf(config);
-  const canCreate = can(accessModel, 'create');
-  const canWrite = can(accessModel, 'write');
-  const canDelete = can(accessModel, 'delete');
+  // config.readOnly: a log-style list (e.g. Email Logs) with no New / Archive / Delete, whatever the rights.
+  // config.allowCreate: such a list may still offer New (onCreateClick), e.g. Email Logs > New email.
+  const canCreate = config?.allowCreate || (!config?.readOnly && can(accessModel, 'create'));
+  const canWrite = !config?.readOnly && can(accessModel, 'write');
+  const canDelete = !config?.readOnly && can(accessModel, 'delete');
   if (!config) {
     return (
       <Box sx={{ p: 2, textAlign: 'center' }}>
@@ -137,13 +139,12 @@ export default function DynamicListView({
       return {};
     }
   });
+  // Initial sort: config.defaultOrderBy / defaultOrder ('asc' | 'desc'), e.g. newest first for logs.
   const [orderBy, setOrderBy] = useState(
     savedListState.orderBy ??
-    (config.draggableRows
-      ? config.defaultOrderBy || 'sequence'
-      : initialConfigColumns[0]?.field || 'id')
+    (config.defaultOrderBy || (config.draggableRows ? 'sequence' : initialConfigColumns[0]?.field || 'id'))
   );
-  const [order, setOrder] = useState(savedListState.order ?? 'asc');
+  const [order, setOrder] = useState(savedListState.order ?? config.defaultOrder ?? 'asc');
   const [page, setPage] = useState(savedListState.page ?? 0);
   const [rowsPerPage, setRowsPerPage] = useState(savedListState.rowsPerPage ?? (config.draggableRows ? 50 : 10));
 
@@ -656,6 +657,9 @@ export default function DynamicListView({
   // Render Cell Content
   // ---------------------------------------------------------
   const renderCellContent = (row, col) => {
+    // col.render(row): a cell of its own (e.g. a status with an icon, or a row button: stop the click
+    // there with event.stopPropagation(), or the row opens).
+    if (col.render) return col.render(row);
     let value = row[col.field];
 
     // Handle nested relation objects (e.g. partner.name or partner_name)
@@ -890,7 +894,7 @@ export default function DynamicListView({
                 },
               }}
             >
-              {'New'}
+              {config?.createLabel || 'New'}
               {/* {createButtonText === 'New Record' ? 'New' : createButtonText} */}
             </Button>
           )}
