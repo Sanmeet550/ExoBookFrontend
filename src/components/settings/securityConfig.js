@@ -33,6 +33,14 @@ const nameOf = (rows, id, field = 'name') => rows.find((row) => row.id === id)?.
 const PERM_COLUMNS = [
   ['perm_create', 'Create'], ['perm_read', 'Read'], ['perm_write', 'Update'], ['perm_unlink', 'Delete'],
 ].map(([field, headerName]) => ({ field, headerName, width: 76, renderCell: yesNo }));
+// Operations beyond CRUD (hidden columns by default; they follow Read / Create / Update unless set).
+const EXTENDED_PERMS = [
+  ['perm_export', 'Export'], ['perm_import', 'Import'], ['perm_approve', 'Approve'], ['perm_validate', 'Validate'],
+  ['perm_cancel', 'Cancel'],
+];
+const EXTENDED_PERM_COLUMNS = EXTENDED_PERMS.map(([field, headerName]) => ({
+  field, headerName, width: 76, renderCell: yesNo, visible: false,
+}));
 
 const MODEL = { name: 'model_id', label: 'Model', type: 'many2one', required: true, cols: 2,
   relation: { endpoint: LOOKUP_ENDPOINTS.models, value_field: 'id', label_field: 'label' } };
@@ -110,6 +118,7 @@ export const SECURITY_SCREENS = {
       { field: 'model_label', headerName: 'Model', flex: 1, sortable: true },
       { field: 'group_name', headerName: 'Group', flex: 1.3, sortable: true },
       ...PERM_COLUMNS,
+      ...EXTENDED_PERM_COLUMNS,
       { field: 'domain', headerName: 'Domain', flex: 1.8 },
       { field: 'type_label', headerName: 'Type', width: 110, sortable: true, type: 'chip',
         chipColors: { Permission: 'success', Restriction: 'error' } },
@@ -124,6 +133,11 @@ export const SECURITY_SCREENS = {
       { name: 'perm_read', label: 'Read', type: 'boolean', cols: 3, default: true },
       { name: 'perm_write', label: 'Update', type: 'boolean', cols: 3 },
       { name: 'perm_unlink', label: 'Delete', type: 'boolean', cols: 3 },
+      { name: 'perm_export', label: 'Export', type: 'boolean', cols: 3, default: true },
+      { name: 'perm_import', label: 'Import', type: 'boolean', cols: 3 },
+      { name: 'perm_approve', label: 'Approve', type: 'boolean', cols: 3 },
+      { name: 'perm_validate', label: 'Validate', type: 'boolean', cols: 3 },
+      { name: 'perm_cancel', label: 'Cancel', type: 'boolean', cols: 3 },
       { name: 'domain', label: 'Domain', type: 'textarea', rows: 3, cols: 1,
         helperText: "Which records, e.g. [('user_id', '=', user.id)]. Empty: every record. "
           + 'Values: user.id, user.login, company_id, company_ids. '
@@ -139,6 +153,7 @@ export const SECURITY_SCREENS = {
       name: text(f.name), model_id: idOrNull(f.model_id), group_id: idOrNull(f.group_id),
       perm_create: Boolean(f.perm_create), perm_read: Boolean(f.perm_read),
       perm_write: Boolean(f.perm_write), perm_unlink: Boolean(f.perm_unlink),
+      ...Object.fromEntries(EXTENDED_PERMS.map(([field]) => [field, Boolean(f[field])])),
       domain: text(f.domain), notes: text(f.notes),
     }),
   },

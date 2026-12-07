@@ -27,6 +27,7 @@ import EmailAliases from './components/settings/email/EmailAliases';
 import EmailProcessingLogs from './components/settings/email/EmailProcessingLogs';
 import ScheduledActions from './components/settings/automation/ScheduledActions';
 import ScheduledActionLogs from './components/settings/automation/ScheduledActionLogs';
+import Applications from './components/settings/applications/Applications';
 import { Card, Typography, Button, CssBaseline, ThemeProvider } from '@mui/material';
 import { theme } from './theme';
 import { AuthProvider } from './context/AuthContext';
@@ -121,6 +122,8 @@ function ErpApp() {
         return <ScheduledActions key="scheduled-actions-view" />;
       case 'scheduledActionLogs':
         return <ScheduledActionLogs key="scheduled-action-logs-view" />;
+      case 'applications':
+        return <Applications key="applications-view" />;
 
       default:
         return (

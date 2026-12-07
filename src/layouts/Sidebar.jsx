@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Box,
   Drawer,
@@ -22,6 +22,13 @@ import {
   ExpandMore,
   FiberManualRecord,
   CorporateFare,
+  WarehouseOutlined,
+  BadgeOutlined,
+  ContactsOutlined,
+  AccountBalanceOutlined,
+  PrecisionManufacturingOutlined,
+  AccountTreeOutlined,
+  AppsOutlined,
 } from '@mui/icons-material';
 
 const iconMap = {
@@ -31,15 +38,31 @@ const iconMap = {
   SupportAgentOutlined: <SupportAgentOutlined sx={{ fontSize: 18 }} />,
   AdminPanelSettingsOutlined: <AdminPanelSettingsOutlined sx={{ fontSize: 18 }} />,
   ShoppingCartOutlined: <ShoppingCartOutlined sx={{ fontSize: 18 }} />,
+  // Icons the application registry may give to menus (backend manifests)
+  WarehouseOutlined: <WarehouseOutlined sx={{ fontSize: 18 }} />,
+  BadgeOutlined: <BadgeOutlined sx={{ fontSize: 18 }} />,
+  ContactsOutlined: <ContactsOutlined sx={{ fontSize: 18 }} />,
+  AccountBalanceOutlined: <AccountBalanceOutlined sx={{ fontSize: 18 }} />,
+  PrecisionManufacturingOutlined: <PrecisionManufacturingOutlined sx={{ fontSize: 18 }} />,
+  AccountTreeOutlined: <AccountTreeOutlined sx={{ fontSize: 18 }} />,
+  AppsOutlined: <AppsOutlined sx={{ fontSize: 18 }} />,
 };
 
 export const SIDEBAR_EXPANDED_WIDTH = 220;
 export const SIDEBAR_COLLAPSED_WIDTH = 56;
 
+// Hover intent: a short delay before expanding (passing over the sidebar does not open it) and before
+// collapsing (a brief slip off the edge does not close it).
+const HOVER_EXPAND_DELAY = 120;
+const HOVER_COLLAPSE_DELAY = 180;
+
 /**
  * Sidebar Component
  * - Collapsible state: Keeps visible with icons only when collapsed
  * - Expanded state: Displays icons with labels and accordion submenus
+ * - Hover: a collapsed sidebar expands while the pointer is over it, as an overlay above the page
+ *   (the space it takes in the layout stays the collapsed width, so the content never shifts), and
+ *   collapses again when the pointer leaves. Expanded with the toggle button, it stays expanded.
  * - Smooth transition between states
  * - Brand styling (#262755, #fdd53d)
  */
@@ -52,19 +75,43 @@ export default function Sidebar({
   onToggleMenu,
   onSelectSubmenu,
 }) {
-  const currentWidth = isSidebarOpen ? SIDEBAR_EXPANDED_WIDTH : SIDEBAR_COLLAPSED_WIDTH;
+  const [isHovered, setIsHovered] = useState(false);
+  const hoverTimer = useRef(null);
+  // Shown expanded: pinned open with the toggle button, or hovered while collapsed.
+  const expanded = isSidebarOpen || isHovered;
+  const isOverlay = !isSidebarOpen && isHovered;
+  // Space in the layout: only the pinned state counts, so hovering never moves the main content.
+  const layoutWidth = isSidebarOpen ? SIDEBAR_EXPANDED_WIDTH : SIDEBAR_COLLAPSED_WIDTH;
+  const currentWidth = expanded ? SIDEBAR_EXPANDED_WIDTH : SIDEBAR_COLLAPSED_WIDTH;
+
+  const scheduleHover = (value, delay) => {
+    clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => setIsHovered(value), delay);
+  };
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
+  // Pinned or unpinned with the toggle button: the hover state starts over.
+  useEffect(() => {
+    clearTimeout(hoverTimer.current);
+    setIsHovered(false);
+  }, [isSidebarOpen]);
 
   return (
     <Drawer
       variant="permanent"
+      PaperProps={{
+        onMouseEnter: () => !isSidebarOpen && scheduleHover(true, HOVER_EXPAND_DELAY),
+        onMouseLeave: () => scheduleHover(false, HOVER_COLLAPSE_DELAY),
+      }}
       sx={{
-        width: currentWidth,
+        width: layoutWidth,
+        transition: 'width 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
         flexShrink: 0,
         whiteSpace: 'nowrap',
         boxSizing: 'border-box',
         '& .MuiDrawer-paper': {
           width: currentWidth,
-          transition: 'width 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
+          transition: 'width 0.22s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.22s ease',
+          boxShadow: isOverlay ? '4px 0 18px rgba(15, 23, 42, 0.28)' : 'none',
           boxSizing: 'border-box',
           backgroundColor: '#262755', // Brand Navy
           color: '#F8FAFC',
@@ -78,17 +125,17 @@ export default function Sidebar({
       <Box
         sx={{
           height: 42,
-          px: isSidebarOpen ? 1.5 : 0.8,
+          px: expanded ? 1.5 : 0.8,
           display: 'flex',
           alignItems: 'center',
-          justifyContent: isSidebarOpen ? 'flex-start' : 'center',
+          justifyContent: expanded ? 'flex-start' : 'center',
           gap: 1.2,
           bgcolor: '#1B1C3D',
           borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
         }}
       >
         <CorporateFare sx={{ color: '#fdd53d', fontSize: 20 }} />
-        {isSidebarOpen && (
+        {expanded && (
           <Box sx={{ overflow: 'hidden' }}>
             <Typography
               sx={{
@@ -112,18 +159,18 @@ export default function Sidebar({
       <List sx={{ px: 0.8, py: 1 }}>
         {menuConfig.map((item) => {
           const isSelected = activeMenuId === item.id;
-          const isExpanded = Boolean(expandedMenus[item.id]) && isSidebarOpen;
+          const isExpanded = Boolean(expandedMenus[item.id]) && expanded;
           const hasChildren = item.hasSubmenu && item.submenus?.length > 0;
 
           const buttonContent = (
             <ListItemButton
-              onClick={() => onToggleMenu(item)}
+              onClick={() => onToggleMenu(item, { expanded })}
               sx={{
                 borderRadius: '5px',
                 py: 0.6,
-                px: isSidebarOpen ? 1 : 0.8,
+                px: expanded ? 1 : 0.8,
                 minHeight: 32,
-                justifyContent: isSidebarOpen ? 'initial' : 'center',
+                justifyContent: expanded ? 'initial' : 'center',
                 backgroundColor:
                   isSelected && !hasChildren
                     ? '#fdd53d'
@@ -143,7 +190,7 @@ export default function Sidebar({
               <ListItemIcon
                 sx={{
                   minWidth: 0,
-                  mr: isSidebarOpen ? 1.2 : 'auto',
+                  mr: expanded ? 1.2 : 'auto',
                   justifyContent: 'center',
                   color: isSelected && !hasChildren ? '#262755' : isSelected ? '#fdd53d' : '#CBD5E1',
                 }}
@@ -151,7 +198,7 @@ export default function Sidebar({
                 {iconMap[item.icon] || <FolderSpecialOutlined sx={{ fontSize: 18 }} />}
               </ListItemIcon>
 
-              {isSidebarOpen && (
+              {expanded && (
                 <>
                   <ListItemText
                     primary={item.label}
@@ -174,7 +221,7 @@ export default function Sidebar({
           return (
             <React.Fragment key={item.id}>
               <ListItem disablePadding sx={{ mb: 0.3 }}>
-                {!isSidebarOpen ? (
+                {!expanded ? (
                   <Tooltip title={item.label} placement="right">
                     {buttonContent}
                   </Tooltip>
@@ -184,7 +231,7 @@ export default function Sidebar({
               </ListItem>
 
               {/* Submenus (Accordion) */}
-              {hasChildren && isSidebarOpen && (
+              {hasChildren && expanded && (
                 <Collapse in={isExpanded} timeout="auto" unmountOnExit>
                   <List component="div" disablePadding sx={{ pl: 2, pb: 0.3 }}>
                     {item.submenus.map((sub, index) => {

@@ -17,6 +17,11 @@ import {
  * - accessModel: backend model whose right shows the entry (accessOp, default 'read'; 'write' for
  *                screens meant for the people who manage that data, like Odoo's settings menus)
  * - adminOnly:   only for Administration / Settings users (and superusers)
+ *
+ * Which entries are shown, their order and names come from the backend menu registry (GET /auth/menus:
+ * installed applications the user's roles may use, see APPLICATIONS.md). An `id` here is the registry's
+ * menu key; this file only maps keys to screens. A new screen needs both: its entry here and its Menu in
+ * the application's manifest (backend services/applications/manifests.py).
  */
 export const menuConfig = [
   {
@@ -111,6 +116,8 @@ export const menuConfig = [
     icon: 'AdminPanelSettingsOutlined',
     hasSubmenu: true,
     submenus: [
+      // The application store (APPLICATIONS.md): install / uninstall / upgrade, role access, activity.
+      { id: 'applications', label: 'Applications', moduleKey: 'applications', path: ['settings', 'applications'], adminOnly: true },
       { id: 'groups', label: 'Groups', moduleKey: 'groups', path: ['settings', 'groups'], accessModel: 'res_groups', accessOp: 'write' },
       { id: 'privileges', label: 'Privileges', moduleKey: 'privileges', path: ['settings', 'privileges'], accessModel: 'res_groups_privilege', accessOp: 'write' },
       { id: 'accessRules', label: 'Access Rules', moduleKey: 'accessRules', path: ['settings', 'access-rules'], accessModel: 'ir_access', accessOp: 'write' },

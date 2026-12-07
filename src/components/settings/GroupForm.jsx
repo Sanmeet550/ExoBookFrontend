@@ -11,14 +11,22 @@ import { useNotify, MESSAGES, savedRecordOf } from '../../context/NotificationCo
 import { relationCacheService } from '../../services/relationCacheService';
 import { securityServices } from './securityConfig';
 
-const PERMS = [['perm_create', 'Create'], ['perm_read', 'Read'], ['perm_write', 'Update'], ['perm_unlink', 'Delete']];
+// Create / Read / Update / Delete, then the operations that follow one of them unless ticked otherwise
+// (Export: Read, Import: Create, Approve / Validate / Cancel: Update), as the backend does.
+const PERMS = [
+  ['perm_create', 'Create'], ['perm_read', 'Read'], ['perm_write', 'Update'], ['perm_unlink', 'Delete'],
+  ['perm_export', 'Export'], ['perm_import', 'Import'], ['perm_approve', 'Approve'], ['perm_validate', 'Validate'],
+  ['perm_cancel', 'Cancel'],
+];
+const FOLLOWS = { perm_export: 'perm_read', perm_import: 'perm_create', perm_approve: 'perm_write',
+  perm_validate: 'perm_write', perm_cancel: 'perm_write' };
 const inputSx = { style: { fontSize: '0.75rem' } };
 const cellSx = { fontSize: '0.6875rem', py: 0.25, px: 0.75 };
 const headSx = { fontSize: '0.625rem', fontWeight: 700, color: '#64748B', py: 0.5, px: 0.75 };
 
 const toLine = (line) => ({
   id: line.id, name: line.name || '', model_id: line.model_id || '', domain: line.domain || '',
-  ...Object.fromEntries(PERMS.map(([perm]) => [perm, Boolean(line[perm])])),
+  ...Object.fromEntries(PERMS.map(([perm]) => [perm, Boolean(line[perm] ?? (FOLLOWS[perm] && line[FOLLOWS[perm]]))])),
 });
 const toForm = (record) => ({
   name: record?.name || '',

@@ -17,6 +17,9 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   // What the user may do per model (their groups' access rights). null until loaded; the backend enforces it anyway.
   const [access, setAccess] = useState(null);
+  // Navigation from the backend menu registry (installed applications the user may use). null until loaded;
+  // { menus: null } when it could not be loaded (older backend): the static menu is used then.
+  const [navigation, setNavigation] = useState(null);
   const [checking, setChecking] = useState(() => Boolean(localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY)));
 
   const logout = useCallback(() => {
@@ -25,6 +28,7 @@ export function AuthProvider({ children }) {
     searchService.clear();
     setUser(null);
     setAccess(null);
+    setNavigation(null);
   }, []);
 
   // Restore the session from a stored token (an expired or revoked token leads to the login page).
@@ -57,10 +61,31 @@ export function AuthProvider({ children }) {
     () => authService.access().then(setAccess).catch(() => setAccess({ full_access: false, models: {} })),
     []
   );
+  const refreshNavigation = useCallback(
+    () => authService.menus().then(setNavigation).catch(() => setNavigation({ applications: null, menus: null })),
+    []
+  );
+  /** After installing / uninstalling an application or changing roles: rights and menus again. */
+  const refreshApplications = useCallback(
+    () => Promise.all([refreshAccess(), refreshNavigation()]),
+    [refreshAccess, refreshNavigation]
+  );
   const userId = user?.id;
   useEffect(() => {
-    if (userId) refreshAccess();
-  }, [userId, refreshAccess]);
+    if (userId) refreshApplications();
+  }, [userId, refreshApplications]);
+  // Roles or applications changed by an administrator elsewhere: picked up when the user returns to the tab.
+  useEffect(() => {
+    if (!userId) return undefined;
+    let last = Date.now();
+    const onFocus = () => {
+      if (Date.now() - last < 30000) return;
+      last = Date.now();
+      refreshApplications();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [userId, refreshApplications]);
 
   /** can('crm_lead', 'create'): may the user view / create / write / delete records of that model? */
   const can = useCallback((model, operation = 'read') => {
@@ -81,8 +106,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, checking, login, logout, refreshUser, access, can, isAdmin, refreshAccess }),
-    [user, checking, login, logout, refreshUser, access, can, isAdmin, refreshAccess]
+    () => ({ user, checking, login, logout, refreshUser, access, can, isAdmin, refreshAccess,
+      navigation, refreshNavigation, refreshApplications }),
+    [user, checking, login, logout, refreshUser, access, can, isAdmin, refreshAccess,
+      navigation, refreshNavigation, refreshApplications]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -31,30 +31,55 @@ const CRM_TOP_NAV_DROPDOWNS = [
   },
 ];
 
+const SUBMENUS = new Map(menuConfig.flatMap((menu) => (menu.submenus || []).map((sub) => [sub.id, sub])));
+
+/** Sidebar entries from the backend registry tree: keys without a screen in menuConfig are skipped. */
+function menusFromRegistry(nodes, allowed) {
+  return nodes
+    .map((node) => {
+      const screen = menuConfig.find((item) => item.id === node.key);
+      if (!screen) return null;
+      const entry = { ...screen, label: node.name || screen.label, icon: node.icon || screen.icon };
+      if (!screen.hasSubmenu) return allowed(entry) ? entry : null;
+      const submenus = node.children
+        .map((child) => {
+          const sub = SUBMENUS.get(child.key);
+          return sub && { ...sub, label: child.name || sub.label, group: child.group ?? sub.group };
+        })
+        .filter((sub) => sub && allowed(sub));
+      return submenus.length ? { ...entry, submenus } : null;
+    })
+    .filter(Boolean);
+}
+
 export default function MainLayout({ activeView, moduleTopNav = null, children }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [expandedMenus, setExpandedMenus] = useState({ master: true });
 
   // Menus the user may open (access rights): accessModel needs its accessOp right (default read), adminOnly an admin.
-  const { can, isAdmin, access } = useAuth();
+  const { can, isAdmin, access, navigation } = useAuth();
   const allowed = useMemo(
     () => (item) => (item.adminOnly ? isAdmin : !item.accessModel || can(item.accessModel, item.accessOp || 'read')),
     [can, isAdmin]
   );
-  const visibleMenu = useMemo(
-    () => menuConfig
+  // The sidebar follows the backend menu registry (installed applications the user may use, in the
+  // registry's order and names); menuConfig only says which screen each menu key opens.
+  const visibleMenu = useMemo(() => {
+    if (navigation?.menus) return menusFromRegistry(navigation.menus, allowed);
+    if (!navigation) return []; // still loading
+    return menuConfig // the registry could not be loaded: the static menu, filtered by rights
       .map((item) => (item.hasSubmenu ? { ...item, submenus: item.submenus.filter(allowed) } : item))
-      .filter((item) => allowed(item) && (!item.hasSubmenu || item.submenus.length > 0)),
-    [allowed]
-  );
-  // A screen the user may not open (e.g. the start page) leads to the first one they may.
+      .filter((item) => allowed(item) && (!item.hasSubmenu || item.submenus.length > 0));
+  }, [navigation, allowed]);
+  // A screen the user may not open (e.g. the start page, or one of an uninstalled application) leads to
+  // the first one they may.
   useEffect(() => {
-    if (!access || visibleMenu.length === 0) return;
+    if (!access || !navigation || visibleMenu.length === 0) return;
     const menu = visibleMenu.find((item) => item.id === activeView.menuId);
     if (menu && (!activeView.subId || menu.submenus?.some((sub) => sub.id === activeView.subId))) return;
     const first = visibleMenu[0];
     navigate(first.hasSubmenu ? menuPath(first, first.submenus[0].id) : menuPath(first), { replace: true });
-  }, [access, visibleMenu, activeView.menuId, activeView.subId]);
+  }, [access, navigation, visibleMenu, activeView.menuId, activeView.subId]);
 
   // The active menu, submenu and top-nav tab all come from the URL (see navigation/appRoutes.js).
   const activeMenu = menuConfig.find((item) => item.id === activeView.menuId);
@@ -73,13 +98,16 @@ export default function MainLayout({ activeView, moduleTopNav = null, children }
     }
     : moduleTopNav;
 
-  const handleToggleMenu = (menuItem) => {
+  // `expanded`: the sidebar is already shown expanded (pinned, or hover-expanded over the page).
+  const handleToggleMenu = (menuItem, { expanded = isSidebarOpen } = {}) => {
     if (!menuItem.hasSubmenu) {
       // Re-entering a module with tabs opens its default tab.
       navigate(menuPath(menuItem));
       return;
     }
-    if (!isSidebarOpen) {
+    // A click on an icon of the collapsed sidebar (no hover, e.g. touch) pins it open; while hover-expanded
+    // the submenu just opens and the sidebar collapses again when the pointer leaves.
+    if (!expanded) {
       setIsSidebarOpen(true);
     }
     setExpandedMenus((prev) => ({ ...prev, [menuItem.id]: !prev[menuItem.id] }));
