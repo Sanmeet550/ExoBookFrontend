@@ -15,14 +15,22 @@ import {
   TableHead,
   TableRow,
   IconButton,
+  Chip,
 } from '@mui/material';
 import {
   Add as AddIcon,
   DeleteOutline as DeleteIcon,
+  CheckCircleOutline,
+  CancelOutlined,
+  RestartAlt,
+  LockOutlined,
+  LocalShippingOutlined,
 } from '@mui/icons-material';
 import FormView from '../common/FormView';
 import Many2oneField from '../common/Many2oneField';
 import useUnsavedWarning from '../../navigation/useUnsavedWarning';
+import { openTransfers } from '../../navigation/recordLinks';
+import { useAuth } from '../../context/AuthContext';
 import { todayInUserZone } from '../../utils/dateTime';
 import { contactService } from '../../services/resources/contactService';
 import { currencyService } from '../../services/resources/currencyService';
@@ -38,17 +46,45 @@ import { useCompany } from '../../context/CompanyContext';
  * - SaleOrderCreate: { partner_id, currency_id, warehouse_id, company_id, name, validity_date, client_order_ref, order_lines }
  * - SaleOrderLineCreate: { product_id, description, quantity, price_unit }
  * - Multi-Company: Automatically preselects globally active company on new orders, while strictly preserving existing order company.
+ * - Currency: follows the company (a new order takes its company's currency; changing the company takes the new
+ *   company's currency). It can still be changed by hand afterwards.
+ * - Deliveries: confirming the order creates its delivery (Inventory > Transfers). The Delivery smart button opens
+ *   it (or the list of the order's deliveries, backorders and returns), like the Receipt button of purchase orders.
  */
+export const DELIVERY_STATUS_LABELS = {
+  no: 'Nothing to deliver', pending: 'Not delivered', partial: 'Partially delivered', full: 'Fully delivered',
+};
+const DELIVERY_STATUS_COLORS = { pending: '#B45309', partial: '#1D4ED8', full: '#15803D' };
+export const SALE_STATE_LABELS = {
+  draft: 'Quotation', sent: 'Quotation Sent', sale: 'Sales Order', done: 'Locked', cancel: 'Cancelled',
+};
+const SALE_STEPS = ['draft', 'sent', 'sale'];
+
+function SaleStateBar({ state }) {
+  const steps = state === 'cancel' ? [...SALE_STEPS, 'cancel'] : state === 'done' ? [...SALE_STEPS, 'done'] : SALE_STEPS;
+  return (
+    <Box sx={{ display: 'flex', gap: 0.5 }}>
+      {steps.map((step) => (
+        <Chip key={step} size="small" label={SALE_STATE_LABELS[step]}
+          sx={{ height: 22, fontSize: '0.625rem', fontWeight: 700,
+            bgcolor: step === state ? '#262755' : '#F1F5F9', color: step === state ? '#FFFFFF' : '#64748B' }} />
+      ))}
+    </Box>
+  );
+}
+
 export default function SaleOrderFormView({
   initialData = null,
   records = [],
   onNavigateRecord,
   onNew,
   onSave,
+  onStateChange,
   onBack,
 }) {
   const isEditMode = Boolean(initialData && initialData.id);
   const { activeCompanyId } = useCompany();
+  const { can } = useAuth();
 
   // Record Navigation Indices
   const currentIndex = isEditMode && records.length > 0
@@ -146,10 +182,31 @@ export default function SaleOrderFormView({
       });
   }, []);
 
+  const companyCurrency = (companyId) => companies.find((c) => Number(c.id) === Number(companyId))?.currency_id || '';
+
   const handleHeaderChange = (field, value) => {
-    setOrderHeader((prev) => ({ ...prev, [field]: value }));
+    setOrderHeader((prev) => {
+      const next = { ...prev, [field]: value };
+      // The currency follows the company: a new company brings its own currency.
+      if (field === 'company_id' && Number(value) !== Number(prev.company_id)) {
+        next.currency_id = companyCurrency(value) || prev.currency_id;
+      }
+      return next;
+    });
     setIsDirty(true);
   };
+
+  // A new order without a currency takes its company's currency once the companies are loaded.
+  useEffect(() => {
+    if (isEditMode || !companies.length) return;
+    setOrderHeader((prev) => {
+      if (prev.currency_id || !prev.company_id) return prev;
+      const currencyId = companyCurrency(prev.company_id);
+      if (!currencyId) return prev;
+      initialHeaderRef.current = { ...initialHeaderRef.current, currency_id: currencyId };
+      return { ...prev, currency_id: currencyId };
+    });
+  }, [companies, isEditMode, initialData, activeCompanyId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleLineChange = (index, field, value) => {
     setIsDirty(true);
@@ -202,6 +259,9 @@ export default function SaleOrderFormView({
     const price = Number(line.price_unit) || 0;
     return acc + qty * price;
   }, 0);
+
+  const symbol = currencies.find((c) => Number(c.id) === Number(orderHeader.currency_id))?.symbol || '';
+  const money = (value) => `${symbol ? `${symbol} ` : ''}${Number(value || 0).toFixed(2)}`;
 
   const totalTaxes = (untaxedAmount * 15) / 100;
   const grandTotal = untaxedAmount + totalTaxes;
@@ -276,6 +336,61 @@ export default function SaleOrderFormView({
     }
   };
 
+  const state = initialData?.state || 'draft';
+  const [busy, setBusy] = useState(false);
+  const changeState = async (next, message) => {
+    setBusy(true);
+    setFormError(null);
+    try {
+      await onStateChange?.(next, message);
+    } catch (err) {
+      setFormError(err.message || 'The status could not be changed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const actionSx = { height: 28, fontSize: '0.6875rem', textTransform: 'none' };
+  // Workflow buttons act on the saved order: hidden while there are unsaved changes.
+  const actions = isEditMode && !isDirty && onStateChange ? (
+    <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}>
+      {(state === 'draft' || state === 'sent') && (
+        <Button size="small" variant="contained" disabled={busy} startIcon={<CheckCircleOutline sx={{ fontSize: 15 }} />}
+          onClick={() => changeState('sale', 'Order confirmed.')} sx={{ ...actionSx, bgcolor: '#262755' }}>
+          Confirm
+        </Button>
+      )}
+      {state === 'sale' && (
+        <Button size="small" variant="outlined" disabled={busy} startIcon={<LockOutlined sx={{ fontSize: 15 }} />}
+          onClick={() => changeState('done', 'Order locked.')} sx={{ ...actionSx, color: '#262755', borderColor: '#CBD5E1' }}>
+          Lock
+        </Button>
+      )}
+      {['draft', 'sent', 'sale'].includes(state) && (
+        <Button size="small" variant="outlined" disabled={busy} startIcon={<CancelOutlined sx={{ fontSize: 15 }} />}
+          onClick={() => window.confirm('Cancel this order?') && changeState('cancel', 'Order cancelled.')}
+          sx={{ ...actionSx, color: '#475569', borderColor: '#CBD5E1' }}>
+          Cancel
+        </Button>
+      )}
+      {state === 'cancel' && (
+        <Button size="small" variant="outlined" disabled={busy} startIcon={<RestartAlt sx={{ fontSize: 15 }} />}
+          onClick={() => changeState('draft', 'Order set back to Quotation.')}
+          sx={{ ...actionSx, color: '#262755', borderColor: '#CBD5E1' }}>
+          Set to Quotation
+        </Button>
+      )}
+      <SaleStateBar state={state} />
+    </Box>
+  ) : null;
+
+  // Smart button: one delivery opens it; several open the order's transfers (deliveries, backorders, returns).
+  const deliveryIds = initialData?.picking_ids || [];
+  const openDeliveries = () => {
+    if (isDirty && !window.confirm('Leave the order without saving your changes?')) return;
+    openTransfers({ sales_order_id: initialData.id, label: initialData.name },
+      deliveryIds.length === 1 ? deliveryIds[0] : null, 'outgoing');
+  };
+
   return (
     <FormView
       parentLabel="Sale Orders"
@@ -290,10 +405,33 @@ export default function SaleOrderFormView({
       onSave={handleSubmit}
       onDiscard={handleDiscard}
       error={formError}
+      extraRightSlot={actions}
       record={isEditMode ? initialData : null}
       model="sales_order"
       chatter={{ model: 'sales_order', recordId: isEditMode ? initialData.id : null, refreshKey: initialData }}
     >
+        {isEditMode && (['sale', 'done'].includes(state) || deliveryIds.length > 0) && (
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
+            {initialData.delivery_status && initialData.delivery_status !== 'no' && (
+              <Chip size="small" label={DELIVERY_STATUS_LABELS[initialData.delivery_status] || initialData.delivery_status}
+                sx={{ height: 22, fontSize: '0.65rem', fontWeight: 700, bgcolor: '#F8FAFC',
+                  color: DELIVERY_STATUS_COLORS[initialData.delivery_status] || '#475569', border: '1px solid #E2E8F0' }} />
+            )}
+            {can('stock_picking', 'read') && (
+              <Button variant="outlined" onClick={openDeliveries} disabled={deliveryIds.length === 0}
+                startIcon={<LocalShippingOutlined sx={{ fontSize: 18 }} />}
+                sx={{ textTransform: 'none', borderColor: '#E2E8F0', color: '#0F172A', py: 0.25, px: 1.5, lineHeight: 1.1,
+                  display: 'flex', alignItems: 'center' }}>
+                <Box sx={{ textAlign: 'left' }}>
+                  <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, lineHeight: 1.1 }}>{deliveryIds.length}</Typography>
+                  <Typography sx={{ fontSize: '0.65rem', color: '#64748B', lineHeight: 1.1 }}>
+                    {deliveryIds.length === 1 ? 'Delivery' : 'Deliveries'}
+                  </Typography>
+                </Box>
+              </Button>
+            )}
+          </Box>
+        )}
         <Grid container spacing={2.5} sx={{ mb: 3 }}>
           {/* Row 1: Customer (Partner) & Order Number / Reference */}
           <Grid item xs={12} md={6}>
@@ -465,7 +603,7 @@ export default function SaleOrderFormView({
 
                           {/* Amount */}
                           <TableCell align="right" sx={{ py: 1, fontWeight: 600 }}>
-                            ${lineTotal.toFixed(2)}
+                            {money(lineTotal)}
                           </TableCell>
 
                           {/* Delete Action */}
@@ -506,17 +644,17 @@ export default function SaleOrderFormView({
               <Box sx={{ minWidth: 220, border: '1px solid #E2E8F0', borderRadius: 1.5, p: 1.5, bgcolor: '#F8FAFC' }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                   <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.6875rem' }}>Untaxed Amount:</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.6875rem' }}>${untaxedAmount.toFixed(2)}</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.6875rem' }}>{money(untaxedAmount)}</Typography>
                 </Box>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                   <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.6875rem' }}>Estimated Taxes (15%):</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.6875rem' }}>${totalTaxes.toFixed(2)}</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.6875rem' }}>{money(totalTaxes)}</Typography>
                 </Box>
                 <Divider sx={{ my: 0.5 }} />
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Typography sx={{ fontWeight: 700, color: '#0F172A', fontSize: '0.75rem' }}>Total:</Typography>
                   <Typography sx={{ fontWeight: 700, color: '#262755', fontSize: '0.85rem' }}>
-                    ${grandTotal.toFixed(2)}
+                    {money(grandTotal)}
                   </Typography>
                 </Box>
               </Box>

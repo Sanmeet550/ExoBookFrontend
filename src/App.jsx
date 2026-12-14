@@ -4,6 +4,18 @@ import SaleOrder from './components/sales/SaleOrder';
 import PurchaseOrder from './components/purchase/PurchaseOrder';
 import CRMModule from './components/crm/CRMModule';
 import HelpdeskModule from './components/helpdesk/HelpdeskModule';
+import Transfers from './components/inventory/Transfers';
+import StockOnHand from './components/inventory/StockOnHand';
+import StockMoves from './components/inventory/StockMoves';
+import Adjustments from './components/inventory/Adjustments';
+import Scrap from './components/inventory/Scrap';
+import { Lots, OperationTypes, StockReasons } from './components/inventory/StockConfiguration';
+import { InventoryPeriods, StockValuation, ValuationLayers } from './components/inventory/Valuation';
+import LandedCosts from './components/inventory/LandedCosts';
+import InventorySettings from './components/inventory/InventorySettings';
+import JournalEntries from './components/accounting/JournalEntries';
+import { JournalItems, TrialBalance } from './components/accounting/AccountingReports';
+import { ChartOfAccounts, Journals, StockAccounts } from './components/accounting/AccountConfiguration';
 import Company from './components/master/Company/Company';
 import Contacts from './components/master/Contacts/Contacts';
 import Currencies from './components/master/Currencies/Currencies';
@@ -57,6 +69,54 @@ function ErpApp() {
         return <SaleOrder key="sale-order-view" />;
       case 'purchaseOrders':
         return <PurchaseOrder key="purchase-order-view" />;
+
+      // Inventory (components/inventory)
+      case 'stockReceipts':
+        return <Transfers key="stock-receipts-view" operation="incoming" />;
+      case 'stockDeliveries':
+        return <Transfers key="stock-deliveries-view" operation="outgoing" />;
+      case 'stockInternal':
+        return <Transfers key="stock-internal-view" operation="internal" />;
+      case 'stockTransfers':
+        return <Transfers key="stock-transfers-view" />;
+      case 'stockOnHand':
+        return <StockOnHand key="stock-on-hand-view" />;
+      case 'stockMoves':
+        return <StockMoves key="stock-moves-view" />;
+      case 'stockAdjustments':
+        return <Adjustments key="stock-adjustments-view" />;
+      case 'stockScrap':
+        return <Scrap key="stock-scrap-view" />;
+      case 'stockValuation':
+        return <StockValuation key="stock-valuation-view" />;
+      case 'stockValuationLayers':
+        return <ValuationLayers key="stock-valuation-layers-view" />;
+      case 'stockLandedCosts':
+        return <LandedCosts key="stock-landed-costs-view" />;
+      case 'stockPeriods':
+        return <InventoryPeriods key="stock-periods-view" />;
+      case 'stockLots':
+        return <Lots key="stock-lots-view" />;
+      case 'stockOperationTypes':
+        return <OperationTypes key="stock-operation-types-view" />;
+      case 'stockReasons':
+        return <StockReasons key="stock-reasons-view" />;
+      case 'stockSettings':
+        return <InventorySettings key="stock-settings-view" />;
+
+      // Accounting (components/accounting)
+      case 'accountEntries':
+        return <JournalEntries key="account-entries-view" />;
+      case 'accountItems':
+        return <JournalItems key="account-items-view" />;
+      case 'accountTrialBalance':
+        return <TrialBalance key="account-trial-balance-view" />;
+      case 'accountChart':
+        return <ChartOfAccounts key="account-chart-view" />;
+      case 'accountJournals':
+        return <Journals key="account-journals-view" />;
+      case 'accountStockMapping':
+        return <StockAccounts key="account-stock-mapping-view" />;
 
       // CRM module — single entry point with top nav for Lead / Opportunity / Settings
       case 'crm':

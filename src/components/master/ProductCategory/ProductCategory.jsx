@@ -4,6 +4,7 @@ import { MESSAGES, savedRecordOf, useNotify } from '../../../context/Notificatio
 import { DynamicListView, DynamicFormView } from '../../common';
 import { productCategoryService } from '../../../services/resources/productService';
 import { MODEL_METADATA } from '../../../config/modelMetadata';
+import { CategoryValuation } from '../../inventory/InventorySettings';
 
 /**
  * ProductCategory Master Component
@@ -11,6 +12,7 @@ import { MODEL_METADATA } from '../../../config/modelMetadata';
  * Configured with dynamic model metadata:
  * - Foreign Keys (many2one): parent_id (Self-referencing Category)
  * - Endpoints: GET /product-category/view/all, POST /product-category/create, PATCH /product-category/update/{id}, DELETE /product-category/delete/{id}
+ * - Inventory Valuation section (costing method, inventory valuation): components/inventory/InventorySettings.jsx
  */
 export const productCategoryConfig = {
   title: 'Product Categories',
@@ -141,7 +143,9 @@ export default function ProductCategory() {
         fieldErrors={fieldErrors}
         onSave={handleSave}
         onBack={handleBackToList}
-      />
+      >
+        <CategoryValuation categId={selectedRecord?.id || null} categories={data} />
+      </DynamicFormView>
     );
   }
 

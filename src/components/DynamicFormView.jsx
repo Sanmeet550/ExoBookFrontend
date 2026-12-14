@@ -19,7 +19,8 @@ import { useCompany } from '../context/CompanyContext';
  * The form of any table described by metadata (config.formFields, or the model's fields from the
  * backend), on the standard FormView: header with New, breadcrumb, Save/Discard (when changed) and
  * record navigation, then the fields and the chatter. New records default company_id to the
- * active company.
+ * active company. A form with both a Company and a Currency field takes the company's currency (on a new
+ * record, and whenever the company changes).
  *
  * Field options beyond FormField's: invisible(formData) hides a field; type 'custom' renders
  * field.render({ value, formData, onChange(name, value), setValues({...}), error, helperText, disabled }).
@@ -47,7 +48,7 @@ export default function DynamicFormView({
   } = config;
 
   const isEditMode = Boolean(initialData && initialData[primaryKey]);
-  const { activeCompanyId } = useCompany();
+  const { activeCompanyId, companies = [] } = useCompany() || {};
 
   // Dynamic fields array
   const [formFields, setFormFields] = useState(initialFormFields);
@@ -95,6 +96,10 @@ export default function DynamicFormView({
     };
   }, [model, initialFormFields]);
 
+  const hasCompanyCurrency = formFields.some((f) => f.name === 'company_id')
+    && formFields.some((f) => f.name === 'currency_id');
+  const companyCurrency = (companyId) => companies.find((c) => Number(c.id) === Number(companyId))?.currency_id || '';
+
   useEffect(() => {
     const vals = {};
     formFields.forEach((field) => {
@@ -115,11 +120,13 @@ export default function DynamicFormView({
 
     if (isEditMode) {
       vals[primaryKey] = initialData[primaryKey];
+    } else if (hasCompanyCurrency && !vals.currency_id && vals.company_id) {
+      vals.currency_id = companyCurrency(vals.company_id) || '';
     }
     setFormData(vals);
     initialValuesRef.current = { ...vals };
     setIsDirty(false);
-  }, [initialData, formFields, isEditMode, activeCompanyId, primaryKey]);
+  }, [initialData, formFields, isEditMode, activeCompanyId, primaryKey, companies]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Several fields at once (a custom field may set more than its own, e.g. a schedule picker).
   const handleChanges = (changes) => {
@@ -136,7 +143,14 @@ export default function DynamicFormView({
     });
   };
 
-  const handleChange = (name, value) => handleChanges({ [name]: value });
+  // The currency follows the company: a new company brings its own currency.
+  const handleChange = (name, value) => {
+    if (name === 'company_id' && hasCompanyCurrency && Number(value) !== Number(formData.company_id)) {
+      const currencyId = companyCurrency(value);
+      if (currencyId) return handleChanges({ company_id: value, currency_id: currencyId });
+    }
+    return handleChanges({ [name]: value });
+  };
 
   const getGridSpan = (cols) => {
     if (cols === 1) return { xs: 12 };

@@ -81,6 +81,8 @@ export default function Warehouse() {
       name: formData.name?.trim(),
       code: formData.code?.trim().toUpperCase(),
       company_id: formData.company_id ? Number(formData.company_id) : undefined,
+      reception_steps: formData.reception_steps || undefined,
+      delivery_steps: formData.delivery_steps || undefined,
     };
 
     let savedRecord = null;

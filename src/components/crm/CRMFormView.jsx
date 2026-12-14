@@ -257,7 +257,7 @@ export default function CRMFormView({
       // Retain previously selected company or fallback to active company
       const compId = initialData.company_id || activeCompanyId || (companies[0]?.id ?? '');
       const compObj = companies.find((c) => Number(c.id) === Number(compId)) || activeCompany;
-      const currId = initialData.currency_id || compObj?.currency_id || (currencies[0]?.id ?? '');
+      const currId = initialData.currency_id || compObj?.currency_id || ''; // the company's currency, never a guess
 
       initialVals = {
         name: initialData.name || '',
@@ -298,7 +298,7 @@ export default function CRMFormView({
       // Default to active company and its configured currency
       const compId = activeCompanyId || (companies[0]?.id ?? '');
       const compObj = companies.find((c) => Number(c.id) === Number(compId)) || activeCompany;
-      const currId = compObj?.currency_id || (currencies[0]?.id ?? '');
+      const currId = compObj?.currency_id || ''; // the company's currency, never a guess
 
       initialVals = {
         name: '',

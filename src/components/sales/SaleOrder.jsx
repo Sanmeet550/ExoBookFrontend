@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import useRecordRoute from '../../navigation/useRecordRoute';
 import { MESSAGES, savedRecordOf, useNotify } from '../../context/NotificationContext';
 import { DynamicListView, DynamicKanbanView, ViewSwitcher } from '../common';
-import SaleOrderFormView from './SaleOrderFormView';
+import SaleOrderFormView, { SALE_STATE_LABELS } from './SaleOrderFormView';
 import { saleOrderService } from '../../services/resources/saleOrderService';
 import { contactService } from '../../services/resources/contactService';
 
@@ -27,21 +27,23 @@ export const saleOrderConfig = {
     { field: 'name', headerName: 'Order Number', width: 150, sortable: true },
     { field: 'customer_name', headerName: 'Customer / Partner', flex: 1, sortable: true },
     { field: 'validity_date', headerName: 'Order Date', width: 130, sortable: true },
+    { field: 'state_label', headerName: 'Status', width: 130, sortable: true },
     { field: 'totalAmount', headerName: 'Total Amount', width: 140, sortable: true, type: 'currency' },
   ],
 
   // Kanban View Configuration
   kanban: {
-    defaultGroupField: 'client_order_ref',
+    defaultGroupField: 'state',
     groupingOptions: [
       {
-        field: 'client_order_ref',
-        label: 'Status / Stage',
+        field: 'state',
+        label: 'Status',
         columns: [
-          { value: 'Quotation', label: 'Quotation', color: '#3B82F6' },
-          { value: 'Quotation Sent', label: 'Quotation Sent', color: '#EAB308' },
-          { value: 'Sales Order', label: 'Sales Order', color: '#10B981' },
-          { value: 'Cancelled', label: 'Cancelled', color: '#94A3B8' },
+          { value: 'draft', label: 'Quotation', color: '#3B82F6' },
+          { value: 'sent', label: 'Quotation Sent', color: '#EAB308' },
+          { value: 'sale', label: 'Sales Order', color: '#10B981' },
+          { value: 'done', label: 'Locked', color: '#475569' },
+          { value: 'cancel', label: 'Cancelled', color: '#94A3B8' },
         ],
       },
     ],
@@ -88,10 +90,8 @@ export default function SaleOrder() {
       if (Array.isArray(records)) {
         const formatted = records.map((r, index) => {
           const lines = Array.isArray(r.order_lines) ? r.order_lines : [];
-          const calculatedTotal = lines.reduce(
-            (acc, l) => acc + (Number(l.quantity) || 0) * (Number(l.price_unit) || 0),
-            0
-          );
+          // The server computes subtotals (discounts included); amount_untaxed is their sum.
+          const calculatedTotal = r.amount_untaxed ?? lines.reduce((acc, l) => acc + (Number(l.subtotal) || 0), 0);
 
           return {
             ...r,
@@ -100,6 +100,7 @@ export default function SaleOrder() {
             customer_name: partnerMap[r.partner_id] || (r.partner_id ? `Partner #${r.partner_id}` : '—'),
             totalAmount: calculatedTotal,
             validity_date: r.validity_date || '—',
+            state_label: SALE_STATE_LABELS[r.state] || r.state || '—',
           };
         });
 
@@ -159,6 +160,13 @@ export default function SaleOrder() {
     else handleBackToList();
   };
 
+  const handleStateChange = async (state, message) => {
+    const saved = await saleOrderService.setState(selectedRecord.id, state);
+    setSelectedRecord(saved);
+    await loadData();
+    notify.success(message);
+  };
+
   const handleDelete = async (id) => {
     if (!window.confirm('Are you sure you want to delete this sales order?')) return;
     try {
@@ -186,28 +194,9 @@ export default function SaleOrder() {
     );
 
     try {
-      // Build update payload for FastAPI
-      const payload = {
-        partner_id: Number(record.partner_id),
-        currency_id: Number(record.currency_id),
-        warehouse_id: record.warehouse_id ? Number(record.warehouse_id) : undefined,
-        company_id: Number(record.company_id),
-        validity_date: record.validity_date !== '—' ? record.validity_date : undefined,
-        client_order_ref: targetValue,
-        order_lines: Array.isArray(record.order_lines)
-          ? record.order_lines
-              .filter((l) => typeof l.id === 'number')
-              .map((l) => ({
-                id: l.id,
-                product_id: Number(l.product_id),
-                description: l.description || '',
-                quantity: Number(l.quantity) || 0,
-                price_unit: Number(l.price_unit) || 0,
-              }))
-          : [],
-      };
-
-      await saleOrderService.update(recordId, payload);
+      // Moving a card changes the status (the server checks the workflow and the user's rights).
+      await saleOrderService.setState(recordId, targetValue);
+      await loadData();
     } catch (err) {
       // Revert local state on failure
       setData((prev) =>
@@ -240,6 +229,7 @@ export default function SaleOrder() {
         onNavigateRecord={(rec) => handleOpenForm(rec)}
         onNew={() => handleOpenForm(null)}
         onSave={handleSave}
+        onStateChange={handleStateChange}
         onBack={handleBackToList}
       />
     );

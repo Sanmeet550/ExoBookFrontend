@@ -53,6 +53,8 @@ function RecordStamp({ record }) {
  *
  * Props
  *   parentLabel, onBack           breadcrumb ("Leads / Acme")    recordName   current record title
+ *   breadcrumbs                   crumbs before the parent: [{ label, onClick }] (e.g. the sales order a
+ *                                 delivery was opened from: "Sales Orders / S00012 / Deliveries / WH/OUT/00003")
  *   onNew                         "New" button
  *   records, currentIndex, onNavigateRecord    record counter and < > (records = the list behind the form)
  *   isDirty, saving, disabled, onSave, onDiscard
@@ -67,6 +69,7 @@ function RecordStamp({ record }) {
 export default function FormView({
   parentLabel,
   onBack,
+  breadcrumbs = [],
   recordName,
   onNew,
   records = [],
@@ -114,6 +117,7 @@ export default function FormView({
         disabled={disabled}
         recordName={recordName}
         parentBreadcrumb={{ label: parentLabel, onClick: onBack }}
+        ancestors={breadcrumbs}
         statSlot={statSlot}
         extraRightSlot={extraRightSlot}
       />

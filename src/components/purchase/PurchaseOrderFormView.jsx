@@ -4,11 +4,13 @@ import {
   TableRow, Tabs, TextField, Typography,
 } from '@mui/material';
 import {
-  Add as AddIcon, DeleteOutline as DeleteIcon, CheckCircleOutline, CancelOutlined, RestartAlt,
+  Add as AddIcon, DeleteOutline as DeleteIcon, CheckCircleOutline, CancelOutlined, RestartAlt, LocalShippingOutlined,
 } from '@mui/icons-material';
 import FormView from '../common/FormView';
 import Many2oneField from '../common/Many2oneField';
 import useUnsavedWarning from '../../navigation/useUnsavedWarning';
+import { openTransfers } from '../../navigation/recordLinks';
+import { useAuth } from '../../context/AuthContext';
 import { todayInUserZone } from '../../utils/dateTime';
 import { useCompany } from '../../context/CompanyContext';
 import { contactService } from '../../services/resources/contactService';
@@ -25,7 +27,15 @@ import { productService } from '../../services/resources/productService';
  *
  * Lines are saved with the order. The subtotals shown while editing are a preview: the server computes
  * the stored subtotals and the total (quantity x unit price x (1 - discount)).
+ *
+ * Receipts: confirming the order creates its receipt (Inventory > Transfers). The Receipts smart button opens
+ * it (or the list of the order's receipts, backorders and returns); the Received column and the receipt status
+ * follow the validated receipts.
  */
+export const RECEIPT_STATUS_LABELS = {
+  no: 'Nothing to receive', pending: 'Not received', partial: 'Partially received', full: 'Fully received',
+};
+const RECEIPT_STATUS_COLORS = { pending: '#B45309', partial: '#1D4ED8', full: '#15803D' };
 export const STATE_LABELS = { draft: 'Request for Quotation', purchase: 'Purchase Order', cancel: 'Cancelled' };
 const STEPS = ['draft', 'purchase'];
 
@@ -50,6 +60,7 @@ const linesFrom = (data) => (Array.isArray(data?.order_lines) ? data.order_lines
     quantity: line.quantity ?? 1,
     price_unit: line.price_unit ?? 0,
     discount: line.discount ?? 0,
+    qty_received: line.qty_received ?? 0,
   }));
 
 const preview = (line) => {
@@ -76,6 +87,7 @@ function StateBar({ state }) {
 export default function PurchaseOrderFormView({ initialData = null, records = [], onNavigateRecord, onNew, onSave, onStateChange, onBack }) {
   const isEditMode = Boolean(initialData?.id);
   const { activeCompanyId } = useCompany();
+  const { can } = useAuth();
   const [tab, setTab] = useState(0);
   const [partners, setPartners] = useState([]);
   const [currencies, setCurrencies] = useState([]);
@@ -111,10 +123,29 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
   const money = (value) => `${symbol ? `${symbol} ` : ''}${Number(value || 0).toFixed(2)}`;
   const total = lines.reduce((sum, line) => sum + preview(line), 0);
 
+  const companyCurrency = (companyId) => companies.find((c) => Number(c.id) === Number(companyId))?.currency_id || '';
+
   const changeHeader = (field, value) => {
-    setHeader((prev) => ({ ...prev, [field]: value }));
+    setHeader((prev) => {
+      const next = { ...prev, [field]: value };
+      // The currency follows the company: a new company brings its own currency.
+      if (field === 'company_id' && Number(value) !== Number(prev.company_id)) {
+        next.currency_id = companyCurrency(value) || prev.currency_id;
+      }
+      return next;
+    });
     setIsDirty(true);
   };
+
+  // A new order without a currency takes its company's currency once the companies are loaded.
+  useEffect(() => {
+    if (isEditMode || !companies.length) return;
+    setHeader((prev) => {
+      if (prev.currency_id || !prev.company_id) return prev;
+      const currencyId = companyCurrency(prev.company_id);
+      return currencyId ? { ...prev, currency_id: currencyId } : prev;
+    });
+  }, [companies, isEditMode, initialData, activeCompanyId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const changeLine = (index, field, value) => {
     setIsDirty(true);
@@ -143,7 +174,9 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
   };
 
   const discard = () => {
-    setHeader(headerFrom(initialData, activeCompanyId));
+    const restored = headerFrom(initialData, activeCompanyId);
+    if (!restored.currency_id && restored.company_id) restored.currency_id = companyCurrency(restored.company_id);
+    setHeader(restored);
     setLines(linesFrom(initialData));
     setIsDirty(false);
   };
@@ -229,6 +262,14 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
     </Box>
   ) : null;
 
+  // Smart button: one receipt opens it; several open the order's transfers (receipts, backorders, returns).
+  const receiptIds = initialData?.picking_ids || [];
+  const openReceipts = () => {
+    if (isDirty && !window.confirm('Leave the order without saving your changes?')) return;
+    openTransfers({ purchase_order_id: initialData.id, label: initialData.name }, receiptIds.length === 1 ? receiptIds[0] : null, 'incoming');
+  };
+  const showReceived = state === 'purchase' || lines.some((line) => Number(line.qty_received) > 0);
+
   const currentIndex = isEditMode ? records.findIndex((r) => r.id === initialData.id) : -1;
   return (
     <FormView
@@ -249,6 +290,28 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
       model="purchase_order"
       chatter={isEditMode ? { model: 'purchase_order', recordId: initialData.id, refreshKey: initialData } : null}
     >
+      {isEditMode && (state === 'purchase' || receiptIds.length > 0) && (
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
+          {initialData.receipt_status && initialData.receipt_status !== 'no' && (
+            <Chip size="small" label={RECEIPT_STATUS_LABELS[initialData.receipt_status] || initialData.receipt_status}
+              sx={{ height: 22, fontSize: '0.65rem', fontWeight: 700, bgcolor: '#F8FAFC',
+                color: RECEIPT_STATUS_COLORS[initialData.receipt_status] || '#475569', border: '1px solid #E2E8F0' }} />
+          )}
+          {can('stock_picking', 'read') && (
+            <Button variant="outlined" onClick={openReceipts} disabled={receiptIds.length === 0}
+              startIcon={<LocalShippingOutlined sx={{ fontSize: 18 }} />}
+              sx={{ textTransform: 'none', borderColor: '#E2E8F0', color: '#0F172A', py: 0.25, px: 1.5, lineHeight: 1.1,
+                display: 'flex', alignItems: 'center' }}>
+              <Box sx={{ textAlign: 'left' }}>
+                <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, lineHeight: 1.1 }}>{receiptIds.length}</Typography>
+                <Typography sx={{ fontSize: '0.65rem', color: '#64748B', lineHeight: 1.1 }}>
+                  {receiptIds.length === 1 ? 'Receipt' : 'Receipts'}
+                </Typography>
+              </Box>
+            </Button>
+          )}
+        </Box>
+      )}
       <Grid container spacing={2} sx={{ mb: 2 }}>
         <Grid item xs={12} md={6}>
           <Many2oneField label="Vendor" required value={header.partner_id} disabled={locked}
@@ -293,9 +356,10 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
             <Table size="small">
               <TableHead sx={{ bgcolor: '#F8FAFC' }}>
                 <TableRow>
-                  {[['Product', 220], ['Description', 220], ['Quantity', 90], ['Unit Price', 110], ['Disc. %', 80], ['Subtotal', 110], ['', 40]]
-                    .map(([label, width], i) => (
-                      <TableCell key={label || i} align={i >= 2 && i <= 5 ? 'right' : 'left'}
+                  {[['Product', 220], ['Description', 220], ['Quantity', 90], ...(showReceived ? [['Received', 90]] : []),
+                    ['Unit Price', 110], ['Disc. %', 80], ['Subtotal', 110], ['', 40]]
+                    .map(([label, width], i, all) => (
+                      <TableCell key={label || i} align={i >= 2 && i <= all.length - 2 ? 'right' : 'left'}
                         sx={{ fontWeight: 600, color: '#475569', fontSize: '0.7rem', minWidth: width }}>{label}</TableCell>
                     ))}
                 </TableRow>
@@ -303,7 +367,7 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
               <TableBody>
                 {lines.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} align="center" sx={{ py: 3, color: '#64748B', fontSize: '0.75rem' }}>
+                    <TableCell colSpan={showReceived ? 8 : 7} align="center" sx={{ py: 3, color: '#64748B', fontSize: '0.75rem' }}>
                       No products yet. Click "Add a product" below.
                     </TableCell>
                   </TableRow>
@@ -318,13 +382,18 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
                       <TextField fullWidth size="small" variant="standard" value={line.description} disabled={locked}
                         onChange={(e) => changeLine(index, 'description', e.target.value)} InputProps={cellInput} />
                     </TableCell>
-                    {['quantity', 'price_unit', 'discount'].map((field) => (
+                    {['quantity', ...(showReceived ? ['qty_received'] : []), 'price_unit', 'discount'].map((field) => (field === 'qty_received' ? (
+                      <TableCell key={field} align="right" sx={{ py: 0.75, fontSize: '0.8rem',
+                        color: Number(line.qty_received) >= Number(line.quantity) && Number(line.quantity) > 0 ? '#15803D' : '#475569' }}>
+                        {Number(line.qty_received || 0)}
+                      </TableCell>
+                    ) : (
                       <TableCell key={field} align="right" sx={{ py: 0.75 }}>
                         <TextField type="number" size="small" variant="standard" value={line[field]} disabled={locked}
                           inputProps={{ min: 0, max: field === 'discount' ? 100 : undefined, step: 'any' }}
                           onChange={(e) => changeLine(index, field, e.target.value)} InputProps={numberInput} />
                       </TableCell>
-                    ))}
+                    )))}
                     <TableCell align="right" sx={{ py: 0.75, fontWeight: 600, fontSize: '0.8rem' }}>{money(preview(line))}</TableCell>
                     <TableCell align="center" sx={{ py: 0.75 }}>
                       {!locked && (

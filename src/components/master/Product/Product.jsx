@@ -98,6 +98,11 @@ export default function Product() {
       is_purchasable: Boolean(formData.is_purchasable),
       sales_description: formData.sales_description || '',
       purchase_description: formData.purchase_description || '',
+      uom_po_id: formData.uom_po_id ? Number(formData.uom_po_id) : undefined,
+      tracking: formData.tracking || undefined,
+      barcode: formData.barcode?.trim() || undefined,
+      weight: formData.weight !== undefined && formData.weight !== '' ? Number(formData.weight) : undefined,
+      volume: formData.volume !== undefined && formData.volume !== '' ? Number(formData.volume) : undefined,
     };
 
     let savedRecord = null;

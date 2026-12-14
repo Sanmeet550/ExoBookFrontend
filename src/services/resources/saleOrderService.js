@@ -24,6 +24,9 @@ export const saleOrderService = {
   // PATCH /sales/update/{id} — backend endpoint is registered as PATCH
   update: (id, data) => apiClient.patch(`/sales/update/${id}`, data),
 
+  // PATCH /sales/update/{id} with only the status: draft -> sent -> sale (Confirm) -> done (Lock); cancel
+  setState: (id, state) => apiClient.patch(`/sales/update/${id}`, { state }),
+
   // DELETE /sales/delete/{id}
   delete: (id) => apiClient.delete(`/sales/delete/${id}`),
 

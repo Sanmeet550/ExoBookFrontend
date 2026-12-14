@@ -45,6 +45,7 @@ export default function FormViewToolbar({
   disabled = false,
   recordName = '',
   parentBreadcrumb = null,
+  ancestors = [],
   statSlot = null,
   extraRightSlot = null,
 }) {
@@ -117,6 +118,23 @@ export default function FormViewToolbar({
             overflow: 'hidden',
           }}
         >
+          {ancestors.map((crumb, index) => (
+            <Box key={`${crumb.label}-${index}`} component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0 }}>
+              <Typography
+                component="span"
+                onClick={crumb.onClick}
+                sx={{
+                  fontSize: '0.75rem', fontWeight: 600, color: '#0D9488', whiteSpace: 'nowrap', userSelect: 'none',
+                  cursor: crumb.onClick ? 'pointer' : 'default',
+                  '&:hover': crumb.onClick ? { textDecoration: 'underline' } : {},
+                }}
+              >
+                {crumb.label}
+              </Typography>
+              <Typography component="span" sx={{ color: '#94A3B8', fontSize: '0.75rem', userSelect: 'none' }}>/</Typography>
+            </Box>
+          ))}
+
           {parentBreadcrumb && (
             <Typography
               component="span"

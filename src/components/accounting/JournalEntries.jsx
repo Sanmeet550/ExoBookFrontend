@@ -1,0 +1,467 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Alert, Autocomplete, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid,
+  IconButton, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
+} from '@mui/material';
+import { AddOutlined, DeleteOutline, PublishOutlined, UndoOutlined } from '@mui/icons-material';
+import { DynamicListView, FormView } from '../common';
+import useRecordRoute from '../../navigation/useRecordRoute';
+import { useAuth } from '../../context/AuthContext';
+import { useCompany } from '../../context/CompanyContext';
+import { useNotify } from '../../context/NotificationContext';
+import { entryService } from '../../services/resources/accountService';
+import { StateBar, actionSx, cellSx, errorText, fmtQty, headCellSx, sumQty } from '../inventory/stockShared';
+import { ENTRY_STATES, ENTRY_STATE_COLORS, LINE_TYPES, amountOf, today, useAccountLookups } from './accountShared';
+
+/**
+ * Accounting > Journal Entries (backend: api/account.py /accounting/move/*, services/account/moves.py).
+ * ACCOUNTING.md "Journal entries".
+ *
+ *   Draft     a manual entry: journal, date, lines (account, label, debit or credit); saved even when not balanced
+ *   Post      checks the balance and the lock date, numbers it from the journal (CODE/year/number), freezes it
+ *   Reverse   a posted manual entry: a new posted entry with debit and credit swapped (once, with a reason)
+ *
+ * Stock entries (made from the valuation layers) are read-only here: correct the stock instead.
+ */
+const listConfig = {
+  title: 'Journal Entries',
+  registryModel: 'account_move',
+  subtitle: 'Manual entries and the entries of the stock valuation',
+  primaryKey: 'id',
+  createButtonText: 'New Entry',
+  searchFilters: [
+    { key: 'draft', label: 'Draft', group: 'state', domain: { match: 'all', conditions: [{ field: 'state', operator: '=', value: 'draft' }] } },
+    { key: 'posted', label: 'Posted', group: 'state', domain: { match: 'all', conditions: [{ field: 'state', operator: '=', value: 'posted' }] } },
+    { key: 'manual', label: 'Manual Entries', group: 'origin', domain: { match: 'all', conditions: [{ field: 'is_manual', operator: '=', value: true }] } },
+    { key: 'stock', label: 'Stock Entries', group: 'origin', domain: { match: 'all', conditions: [{ field: 'is_manual', operator: '=', value: false }] } },
+  ],
+  columns: [
+    { field: 'date', headerName: 'Date', width: 110, sortable: true },
+    { field: 'number', headerName: 'Number', width: 160, sortable: true },
+    { field: 'journal_label', headerName: 'Journal', width: 160, sortable: true },
+    { field: 'ref', headerName: 'Reference', flex: 1.4 },
+    { field: 'origin_label', headerName: 'Origin', width: 110 },
+    { field: 'amount_label', headerName: 'Total', width: 130, align: 'right' },
+    { field: 'state_label', headerName: 'Status', width: 100, type: 'chip', chipColors: ENTRY_STATE_COLORS },
+  ],
+};
+
+const fieldSx = { InputProps: { sx: { fontSize: '0.75rem' } }, InputLabelProps: { shrink: true, sx: { fontSize: '0.75rem' } } };
+const emptyLine = () => ({ account_id: null, name: '', debit: '', credit: '' });
+const plain = (value) => fmtQty(value).replace(/,/g, '');
+const headerOf = (r, defaultJournal) => ({
+  journal_id: r?.journal_id || defaultJournal || '', date: r?.date || today(), ref: r?.ref || '',
+  narration: r?.narration || '', partner_id: r?.partner_id || null,
+});
+const linesOf = (r) => (r?.line_ids || []).map((l) => ({
+  ...l, debit: Number(l.debit) ? plain(l.debit) : '', credit: Number(l.credit) ? plain(l.credit) : '',
+}));
+
+function ReverseDialog({ open, entry, onClose, onDone }) {
+  const [day, setDay] = useState(today());
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    if (open) {
+      setDay(today() < entry.date ? entry.date : today());
+      setReason('');
+      setError(null);
+    }
+  }, [open, entry]);
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      onDone(await entryService.reverse(entry.id, { date: day, reason }));
+    } catch (err) {
+      setError(errorText(err, 'The entry could not be reversed.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="xs" fullWidth>
+      <DialogTitle sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>Reverse {entry?.name}</DialogTitle>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
+        {error && <Alert severity="error" sx={{ fontSize: '0.75rem' }}>{error}</Alert>}
+        <Typography sx={{ fontSize: '0.75rem', color: '#475569' }}>
+          A new posted entry swaps every debit and credit. The original entry stays as it is.
+        </Typography>
+        <TextField label="Reversal Date" type="date" size="small" value={day} onChange={(e) => setDay(e.target.value)} {...fieldSx} />
+        <TextField label="Reason" size="small" required multiline value={reason} onChange={(e) => setReason(e.target.value)} {...fieldSx} />
+      </DialogContent>
+      <DialogActions>
+        <Button size="small" sx={actionSx} onClick={onClose} disabled={busy}>Cancel</Button>
+        <Button size="small" variant="contained" sx={actionSx} onClick={submit} disabled={busy || !reason.trim()}
+          startIcon={busy ? <CircularProgress size={12} /> : null}>
+          Reverse
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, onSaved, onDeleted, onOpenEntry }) {
+  const notify = useNotify();
+  const { can } = useAuth();
+  const isNew = !record?.id;
+  const state = record?.state || 'draft';
+  const manual = isNew || record.is_manual;
+  const editable = state === 'draft' && manual;
+  const defaultJournal = (lookups.journals || []).find((j) => j.journal_type === 'general' && j.active !== false)?.id;
+  const [header, setHeader] = useState(headerOf(record, defaultJournal));
+  const [lines, setLines] = useState(linesOf(record));
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState(null);
+  const [reversing, setReversing] = useState(false);
+
+  useEffect(() => {
+    setHeader(headerOf(record, defaultJournal));
+    setLines(isNew ? [emptyLine(), emptyLine()] : linesOf(record));
+    setDirty(false);
+    setError(null);
+  }, [record]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (defaultJournal) setHeader((h) => (h.journal_id ? h : { ...h, journal_id: defaultJournal }));
+  }, [defaultJournal]);
+
+  const canWrite = can('account_move', isNew ? 'create' : 'write') && editable;
+  const change = (key, value) => { setHeader((h) => ({ ...h, [key]: value })); setDirty(true); };
+  const changeLine = (index, key, value) => {
+    setLines((prev) => prev.map((l, i) => {
+      if (i !== index) return l;
+      const next = { ...l, [key]: value };
+      if (key === 'debit' && value !== '') next.credit = '';      // a line is a debit or a credit
+      if (key === 'credit' && value !== '') next.debit = '';
+      return next;
+    }));
+    setDirty(true);
+  };
+  const totalDebit = sumQty(lines.map((l) => amountOf(l.debit)));
+  const totalCredit = sumQty(lines.map((l) => amountOf(l.credit)));
+  const difference = sumQty([totalDebit, `-${totalCredit}`]);
+  const balanced = Number(difference) === 0;
+
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const payload = {
+        journal_id: header.journal_id ? Number(header.journal_id) : null, date: header.date || null,
+        ref: header.ref?.trim() || null, narration: header.narration?.trim() || null, partner_id: header.partner_id || null,
+        line_ids: lines.filter((l) => l.account_id).map((l) => ({
+          account_id: l.account_id, name: l.name?.trim() || null, debit: amountOf(l.debit), credit: amountOf(l.credit),
+        })),
+      };
+      const saved = isNew ? await entryService.create(payload) : await entryService.update(record.id, payload);
+      setDirty(false);
+      onSaved(saved, isNew);
+      return saved;
+    } catch (err) {
+      setError(errorText(err, 'The entry could not be saved.'));
+      throw err;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const post = async () => {
+    setBusy('post');
+    setError(null);
+    try {
+      const current = dirty || isNew ? await save() : record;
+      onSaved(await entryService.post(current.id), false);
+      notify.success('Entry posted.');
+    } catch (err) {
+      if (err?.message) setError(errorText(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const remove = async () => {
+    if (!window.confirm('Delete this draft entry?')) return;
+    try {
+      await entryService.delete(record.id);
+      notify.success('Entry deleted.');
+      onDeleted();
+    } catch (err) {
+      setError(errorText(err, 'The entry could not be deleted.'));
+    }
+  };
+
+  const canReverse = !isNew && state === 'posted' && record.is_manual && !record.reversal_id && !record.reversed_entry_id
+    && can('account_move', 'cancel');
+  const buttons = (
+    <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', alignItems: 'center' }}>
+      {editable && can('account_move', 'validate') && (
+        <Button size="small" variant="contained" sx={actionSx} disabled={Boolean(busy)}
+          startIcon={busy === 'post' ? <CircularProgress size={12} /> : <PublishOutlined sx={{ fontSize: 15 }} />}
+          onClick={() => window.confirm('Post this entry? A posted entry cannot be changed: it can only be reversed.') && post()}>
+          Post
+        </Button>
+      )}
+      {canReverse && (
+        <Button size="small" variant="outlined" color="inherit" sx={actionSx} onClick={() => setReversing(true)}
+          startIcon={<UndoOutlined sx={{ fontSize: 15 }} />}>
+          Reverse
+        </Button>
+      )}
+      {!isNew && editable && can('account_move', 'delete') && (
+        <Button size="small" color="error" sx={actionSx} onClick={remove} startIcon={<DeleteOutline sx={{ fontSize: 15 }} />}>
+          Delete
+        </Button>
+      )}
+      <StateBar steps={['draft', 'posted']} labels={ENTRY_STATES} state={state} />
+    </Box>
+  );
+
+  const accountOptions = lookups.options.activeAccounts;
+  const accountOf = (id) => accountOptions.find((o) => o.value === id) || (id ? { value: id, label: lookups.name.account(id) } : null);
+  const partnerOf = (id) => lookups.options.partners.find((o) => o.value === id) || null;
+  const link = (id, text) => (
+    <Button size="small" sx={{ ...actionSx, height: 22, px: 0.5, minWidth: 0 }} onClick={() => onOpenEntry(id)}>{text}</Button>
+  );
+
+  return (
+    <FormView
+      parentLabel="Journal Entries"
+      onBack={onBack}
+      recordName={isNew ? 'New Entry' : (record.name || 'Draft Entry')}
+      onNew={onNew}
+      records={records}
+      currentIndex={isNew ? -1 : records.findIndex((r) => r.id === record.id)}
+      onNavigateRecord={onNavigateRecord}
+      isDirty={dirty}
+      saving={saving}
+      disabled={!canWrite}
+      onSave={() => save().catch(() => {})}
+      onDiscard={() => { setHeader(headerOf(record, defaultJournal)); setLines(isNew ? [emptyLine(), emptyLine()] : linesOf(record)); setDirty(false); }}
+      error={error}
+      extraRightSlot={buttons}
+      record={isNew ? null : record}
+      model="account_move"
+    >
+      {!manual && (
+        <Alert severity="info" sx={{ mb: 2, fontSize: '0.7rem' }}>
+          Stock entry, made from the stock valuation{record.stock_move_id ? ` (stock move #${record.stock_move_id})` : ''}
+          {record.landed_cost_id ? ` (landed cost #${record.landed_cost_id})` : ''}. It is not edited or reversed by hand:
+          correct the stock (return, adjustment, revaluation), which posts its own entry.
+        </Alert>
+      )}
+      {record?.reversed_entry_id && (
+        <Alert severity="warning" sx={{ mb: 2, fontSize: '0.7rem' }}>
+          Reversal of {link(record.reversed_entry_id, 'the original entry')}{record.reversal_reason ? `: ${record.reversal_reason}` : ''}
+        </Alert>
+      )}
+      {record?.reversal_id && (
+        <Alert severity="warning" sx={{ mb: 2, fontSize: '0.7rem' }}>
+          This entry is reversed by {link(record.reversal_id, 'its reversal')}.
+        </Alert>
+      )}
+      <Grid container spacing={2}>
+        <Grid item xs={12} md={4}>
+          <TextField select label="Journal" size="small" fullWidth value={header.journal_id} disabled={!canWrite}
+            onChange={(e) => change('journal_id', e.target.value)} {...fieldSx}>
+            {lookups.options.journals.map((o) => <MenuItem key={o.value} value={o.value} sx={{ fontSize: '0.75rem' }}>{o.label}</MenuItem>)}
+            {header.journal_id && !lookups.options.journals.some((o) => o.value === header.journal_id) && (
+              <MenuItem value={header.journal_id} sx={{ fontSize: '0.75rem' }}>{lookups.name.journal(header.journal_id)}</MenuItem>
+            )}
+          </TextField>
+        </Grid>
+        <Grid item xs={12} md={2}>
+          <TextField label="Accounting Date" type="date" size="small" fullWidth value={header.date} disabled={!canWrite}
+            onChange={(e) => change('date', e.target.value)} {...fieldSx} />
+        </Grid>
+        <Grid item xs={12} md={3}>
+          <TextField label="Reference" size="small" fullWidth value={header.ref} disabled={!canWrite}
+            onChange={(e) => change('ref', e.target.value)} {...fieldSx} />
+        </Grid>
+        <Grid item xs={12} md={3}>
+          <Autocomplete size="small" disabled={!canWrite} options={lookups.options.partners} value={partnerOf(header.partner_id)}
+            isOptionEqualToValue={(a, b) => a.value === b.value} onChange={(_, v) => change('partner_id', v?.value || null)}
+            renderInput={(params) => <TextField {...params} label="Partner" InputLabelProps={{ shrink: true, sx: { fontSize: '0.75rem' } }} />} />
+        </Grid>
+      </Grid>
+
+      <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0F172A', mt: 2.5, mb: 1 }}>Journal Items</Typography>
+      <TableContainer sx={{ border: '1px solid #E2E8F0', borderRadius: 1.5 }}>
+        <Table size="small">
+          <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+            <TableRow>
+              <TableCell sx={{ ...headCellSx, minWidth: 240 }}>Account</TableCell>
+              <TableCell sx={{ ...headCellSx, minWidth: 180 }}>Label</TableCell>
+              {!manual && <TableCell sx={headCellSx}>Product</TableCell>}
+              {!manual && <TableCell sx={{ ...headCellSx, width: 130 }}>Type</TableCell>}
+              <TableCell sx={{ ...headCellSx, width: 130 }} align="right">Debit</TableCell>
+              <TableCell sx={{ ...headCellSx, width: 130 }} align="right">Credit</TableCell>
+              {canWrite && <TableCell sx={{ width: 40 }} />}
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {lines.map((line, index) => (
+              <TableRow key={line.id || `new-${index}`} hover>
+                <TableCell sx={cellSx}>
+                  {canWrite ? (
+                    <Autocomplete size="small" options={accountOptions} value={accountOf(line.account_id)}
+                      isOptionEqualToValue={(a, b) => a.value === b.value}
+                      onChange={(_, v) => changeLine(index, 'account_id', v?.value || null)}
+                      renderInput={(params) => <TextField {...params} variant="standard" placeholder="Account" />} />
+                  ) : lookups.name.account(line.account_id)}
+                </TableCell>
+                <TableCell sx={cellSx}>
+                  {canWrite ? (
+                    <TextField variant="standard" fullWidth value={line.name || ''} onChange={(e) => changeLine(index, 'name', e.target.value)}
+                      InputProps={{ sx: { fontSize: '0.75rem' } }} />
+                  ) : line.name}
+                </TableCell>
+                {!manual && <TableCell sx={cellSx}>{lookups.name.product(line.product_id)}</TableCell>}
+                {!manual && <TableCell sx={cellSx}>{LINE_TYPES[line.line_type] || line.line_type}</TableCell>}
+                {['debit', 'credit'].map((side) => (
+                  <TableCell key={side} sx={cellSx} align="right">
+                    {canWrite ? (
+                      <TextField variant="standard" value={line[side]} onChange={(e) => changeLine(index, side, e.target.value)}
+                        inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }} InputProps={{ sx: { fontSize: '0.75rem' } }} />
+                    ) : fmtQty(line[side])}
+                  </TableCell>
+                ))}
+                {canWrite && (
+                  <TableCell sx={cellSx}>
+                    <IconButton size="small" onClick={() => { setLines((prev) => prev.filter((_, i) => i !== index)); setDirty(true); }}>
+                      <DeleteOutline sx={{ fontSize: 16 }} />
+                    </IconButton>
+                  </TableCell>
+                )}
+              </TableRow>
+            ))}
+            <TableRow sx={{ bgcolor: '#F8FAFC' }}>
+              <TableCell sx={{ ...cellSx, fontWeight: 600 }} colSpan={manual ? 2 : 4}>Total</TableCell>
+              <TableCell sx={{ ...cellSx, fontWeight: 600 }} align="right">{fmtQty(totalDebit)}</TableCell>
+              <TableCell sx={{ ...cellSx, fontWeight: 600 }} align="right">{fmtQty(totalCredit)}</TableCell>
+              {canWrite && <TableCell sx={cellSx} />}
+            </TableRow>
+          </TableBody>
+        </Table>
+      </TableContainer>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1 }}>
+        {canWrite ? (
+          <Button size="small" sx={actionSx} startIcon={<AddOutlined sx={{ fontSize: 15 }} />}
+            onClick={() => {
+              // A new line proposes the amount that balances the entry.
+              const line = emptyLine();
+              if (!balanced) line[Number(difference) > 0 ? 'credit' : 'debit'] = plain(difference.replace('-', ''));
+              setLines((prev) => [...prev, line]);
+              setDirty(true);
+            }}>
+            Add a line
+          </Button>
+        ) : <span />}
+        {!balanced && (
+          <Typography sx={{ fontSize: '0.75rem', color: '#B91C1C' }}>
+            Not balanced: the difference is <strong>{fmtQty(difference)}</strong>. Only a balanced entry can be posted.
+          </Typography>
+        )}
+      </Box>
+      <TextField label="Internal Note" size="small" fullWidth multiline minRows={2} sx={{ mt: 2 }} value={header.narration}
+        disabled={!canWrite} onChange={(e) => change('narration', e.target.value)} {...fieldSx} />
+      {record?.id && (
+        <ReverseDialog open={reversing} entry={record} onClose={() => setReversing(false)}
+          onDone={(reversal) => { setReversing(false); notify.success(`Reversed by ${reversal.name}.`); onOpenEntry(reversal.id); }} />
+      )}
+    </FormView>
+  );
+}
+
+export default function JournalEntries() {
+  const notify = useNotify();
+  const { activeCompanyId } = useCompany();
+  const lookups = useAccountLookups();
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [listError, setListError] = useState(null);
+  const [viewMode, setViewMode] = useState('list');
+  const [selected, setSelected] = useState(null);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setListError(null);
+    try {
+      setRows(await entryService.getAll());
+    } catch (err) {
+      setListError(errorText(err, 'Failed to load the journal entries.'));
+    } finally {
+      setLoading(false);
+    }
+  }, [activeCompanyId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const data = rows.map((m) => ({
+    ...m,
+    number: m.name || '(draft)',
+    journal_label: lookups.name.journal(m.journal_id),
+    origin_label: m.is_manual ? 'Manual' : 'Stock',
+    amount_label: fmtQty(m.amount_total),
+    state_label: ENTRY_STATES[m.state] || m.state,
+  }));
+
+  const open = (row) => {
+    setSelected(row ? rows.find((r) => r.id === row.id) || row : null);
+    setViewMode('form');
+  };
+  const close = () => {
+    setSelected(null);
+    setViewMode('list');
+    loadData();
+  };
+  const openEntry = async (id) => {
+    try {
+      const entry = await entryService.getById(id);
+      setRows((prev) => (prev.some((r) => r.id === entry.id) ? prev.map((r) => (r.id === entry.id ? entry : r)) : [entry, ...prev]));
+      setSelected(entry);
+      setViewMode('form');
+    } catch (err) {
+      notify.error(errorText(err, 'The entry could not be opened.'));
+    }
+  };
+  useRecordRoute({ viewMode, selectedRecord: selected, data, loading, onOpen: open, onClose: close });
+
+  if (viewMode === 'form') {
+    return (
+      <EntryForm
+        record={selected}
+        lookups={lookups}
+        records={data}
+        onNavigateRecord={open}
+        onNew={() => open(null)}
+        onBack={close}
+        onDeleted={close}
+        onOpenEntry={openEntry}
+        onSaved={(saved, created) => {
+          setSelected(saved);
+          if (created) notify.success('Entry created.');
+          setRows((prev) => (prev.some((r) => r.id === saved.id) ? prev.map((r) => (r.id === saved.id ? saved : r)) : [saved, ...prev]));
+        }}
+      />
+    );
+  }
+
+  return (
+    <DynamicListView
+      config={listConfig}
+      data={data}
+      loading={loading || !lookups.ready}
+      error={listError}
+      onRowClick={open}
+      onCreateClick={() => open(null)}
+      onRefresh={loadData}
+      breadcrumbs={[{ label: 'Accounting' }, { label: 'Journal Entries' }]}
+    />
+  );
+}

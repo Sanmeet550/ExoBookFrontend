@@ -21,6 +21,7 @@ export const uomConfig = {
     { field: 'id', headerName: 'ID', width: 80, sortable: true },
     { field: 'name', headerName: 'UOM Name', flex: 1, sortable: true },
     { field: 'quantity', headerName: 'Ratio Quantity', width: 130, sortable: true },
+    { field: 'rounding', headerName: 'Rounding', width: 110, sortable: true },
     { field: 'reference_unit_id', headerName: 'Reference Unit ID', width: 160 },
   ],
   formFields: MODEL_METADATA.uom.fields,
@@ -81,6 +82,8 @@ export default function UOM() {
       name: formData.name?.trim(),
       quantity: formData.quantity ? Number(formData.quantity) : 1,
       reference_unit_id: formData.reference_unit_id ? Number(formData.reference_unit_id) : undefined,
+      category_id: formData.category_id ? Number(formData.category_id) : undefined,
+      rounding: formData.rounding ? Number(formData.rounding) : undefined,
     };
 
     let savedRecord = null;
