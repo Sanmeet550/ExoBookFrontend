@@ -4,6 +4,8 @@ import { accountService, journalService, stockMappingService } from '../../servi
 import { formatDateTime } from '../../utils/dateTime';
 import { ACCOUNT_TYPES, JOURNAL_TYPES, MAPPING_FIELDS, labelOf, options, today, useAccountLookups } from './accountShared';
 
+
+/**test */
 /**
  * Accounting > Configuration: Chart of Accounts, Journals and Stock Accounts (the versioned mapping of the
  * stock valuation to accounts). Backend: api/account.py. ACCOUNTING.md.
