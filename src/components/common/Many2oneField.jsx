@@ -1,5 +1,11 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Autocomplete, CircularProgress, TextField } from '@mui/material';
+import { searchService } from '../../services/searchService';
+import SearchMoreDialog from './SearchMoreDialog';
+
+const SUGGESTIONS = 8;           // records suggested while typing (Odoo shows 8)
+const TYPING_PAUSE_MS = 250;     // wait this long after the last key before asking the server
+const SEARCH_MORE = '__search_more__';
 
 const normalize = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -31,11 +37,17 @@ export const rankedFilter = (limit) => (options, { inputValue }) => {
  * Props
  *   options   [{ value, label }]  value = the record id, label = what is shown and searched
  *   value     the selected id ('' or null when empty)
- *   onChange  (id) => void         receives '' when cleared
+ *   onChange  (id, option) => void receives '' (and null) when cleared
  *   limit     matches listed while typing (default 100), so long lists such as states stay fast
  *   inline    true inside a line table (one2many lines): no box and no label, underlined like the
  *             line's other cells (the standard look of a many2one in a line)
  *   variant / InputProps           passed to the text field
+ *
+ * Server mode (big tables such as contacts): give `model` instead of `options`
+ *   model         the related table, e.g. 'res_partner': suggestions come from the server as you type
+ *                 (POST /records/{model}/name_search), 8 at a time, best matches first, then "Search More…"
+ *   domain        extra filter for the suggestions, e.g. [['is_customer', '=', true]]
+ *   selectedLabel name of the selected record when the caller already has it (else it is fetched)
  */
 export default function Many2oneField({
   label,
@@ -55,35 +67,105 @@ export default function Many2oneField({
   inline = false,
   InputProps: extraInputProps = {},
   sx,
+  model,
+  domain,
+  selectedLabel,
 }) {
-  const filterOptions = useMemo(() => rankedFilter(limit), [limit]);
-  const selected = useMemo(
-    () => (value === '' || value === null || value === undefined
-      ? null
-      : options.find((option) => String(option.value) === String(value)) || null),
-    [options, value]
-  );
+  const remote = Boolean(model);
+  const filterOptions = useMemo(() => (remote ? (list) => list : rankedFilter(limit)), [remote, limit]);
+  const domainKey = JSON.stringify(domain || []);
 
-  return (
+  // --- server mode: suggestions for the typed text, and the selected record's name -----------------
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [fetchedLabel, setFetchedLabel] = useState(null);
+  const [searchMoreOpen, setSearchMoreOpen] = useState(false);
+  const [searchMoreText, setSearchMoreText] = useState('');
+  const request = useRef(0);
+
+  useEffect(() => {
+    if (!remote || !open) return undefined;
+    const id = ++request.current;            // answers to older searches are ignored
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const rows = await searchService.nameSearch(model, typed.trim(), SUGGESTIONS + 1, domain || []);
+        if (id !== request.current) return;
+        setHasMore(rows.length > SUGGESTIONS);
+        setSuggestions(rows.slice(0, SUGGESTIONS).map((row) => ({ value: row.id, label: row.display_name })));
+      } catch {
+        if (id === request.current) { setSuggestions([]); setHasMore(false); }
+      } finally {
+        if (id === request.current) setSearching(false);
+      }
+    }, TYPING_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [remote, open, model, typed, domainKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const empty = value === '' || value === null || value === undefined;
+  useEffect(() => {
+    // the selected record is usually not among the suggestions: show its name all the same
+    if (!remote || empty || selectedLabel) return undefined;
+    let cancelled = false;
+    setFetchedLabel(null);
+    searchService.names(model, [Number(value)])
+      .then((names) => { if (!cancelled) setFetchedLabel(names.get(Number(value)) ?? `#${value}`); })
+      .catch(() => { if (!cancelled) setFetchedLabel(`#${value}`); });
+    return () => { cancelled = true; };
+  }, [remote, model, value, empty, selectedLabel]);
+
+  const selected = useMemo(() => {
+    if (empty) return null;
+    if (remote) return { value, label: selectedLabel || fetchedLabel || '' };
+    return options.find((option) => String(option.value) === String(value)) || null;
+  }, [empty, remote, value, selectedLabel, fetchedLabel, options]);
+
+  const shownOptions = remote
+    ? (hasMore ? [...suggestions, { value: SEARCH_MORE, label: 'Search More…' }] : suggestions)
+    : options;
+
+  const pick = (option) => {
+    if (option?.value === SEARCH_MORE) {
+      setSearchMoreText(typed); // the dialog starts with what was typed
+      setSearchMoreOpen(true);
+      return;
+    }
+    if (remote && option) setFetchedLabel(option.label);
+    onChange(option ? option.value : '', option || null); // the option too, for its label
+  };
+
+  const field = (
     <Autocomplete
       fullWidth
       size="small"
-      options={options}
+      options={shownOptions}
       value={selected}
-      onChange={(_, option) => onChange(option ? option.value : '')}
+      onChange={(_, option) => pick(option)}
+      open={remote ? open : undefined}
+      onOpen={remote ? () => setOpen(true) : undefined}
+      onClose={remote ? () => { setOpen(false); setTyped(''); } : undefined}
+      onInputChange={remote ? (_, text, reason) => { if (reason === 'input') setTyped(text); } : undefined}
       getOptionLabel={(option) => option?.label ?? ''}
       isOptionEqualToValue={(option, current) => String(option.value) === String(current.value)}
       filterOptions={filterOptions}
       disabled={disabled}
-      loading={loading}
+      loading={loading || (remote && searching && suggestions.length === 0)}
       loadingText="Loading…"
       noOptionsText={noOptionsText}
       sx={sx}
       ListboxProps={{ style: { fontSize } }}
       renderOption={(props, option) => {
         const { key, ...rest } = props;  // records can share a label: key by id
+        const more = option.value === SEARCH_MORE;
         return (
-          <li key={`${key}-${option.value}`} {...rest}>
+          <li
+            key={`${key}-${option.value}`}
+            {...rest}
+            style={more ? { color: '#4F46E5', fontWeight: 600, borderTop: '1px solid #E2E8F0' } : undefined}
+          >
             {option.label}
           </li>
         );
@@ -104,7 +186,7 @@ export default function Many2oneField({
             sx: { fontSize, ...(extraInputProps.sx || {}) },
             endAdornment: (
               <>
-                {loading ? <CircularProgress size={14} sx={{ color: 'text.secondary' }} /> : null}
+                {loading || (remote && searching) ? <CircularProgress size={14} sx={{ color: 'text.secondary' }} /> : null}
                 {params.InputProps.endAdornment}
               </>
             ),
@@ -112,5 +194,21 @@ export default function Many2oneField({
         />
       )}
     />
+  );
+
+  if (!remote) return field;
+  return (
+    <>
+      {field}
+      <SearchMoreDialog
+        open={searchMoreOpen}
+        model={model}
+        domain={domain || []}
+        title={label || 'Records'}
+        initialText={searchMoreText}
+        onClose={() => setSearchMoreOpen(false)}
+        onSelect={(option) => { setSearchMoreOpen(false); pick(option); }}
+      />
+    </>
   );
 }

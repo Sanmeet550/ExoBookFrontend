@@ -45,9 +45,12 @@ export default function FormField({
   const [relationRecords, setRelationRecords] = useState([]);
   const [loadingRelation, setLoadingRelation] = useState(false);
 
+  // relation.model on a many2one: searched on the server as you type (big tables), nothing loaded up front
+  const serverSearch = type === 'many2one' && Boolean(relation?.model);
+
   useEffect(() => {
     let isMounted = true;
-    if ((type === 'many2one' || type === 'many2many') && relation?.endpoint) {
+    if ((type === 'many2one' || type === 'many2many') && relation?.endpoint && !serverSearch) {
       setLoadingRelation(true);
       relationCacheService
         .getRelationRecords(relation.endpoint)
@@ -64,7 +67,7 @@ export default function FormField({
     return () => {
       isMounted = false;
     };
-  }, [type, relation?.endpoint]);
+  }, [type, relation?.endpoint, serverSearch]);
 
   const parentValue = depends_on?.field ? formData[depends_on.field] : null;
   const isParentSelected = !depends_on || (parentValue !== undefined && parentValue !== '' && parentValue !== null);
@@ -165,6 +168,10 @@ export default function FormField({
         label={label}
         value={value}
         options={dropdownOptions}
+        model={serverSearch ? relation.model : undefined}
+        domain={serverSearch && depends_on && parentValue
+          ? [[depends_on.filter_field || depends_on.field, '=', parentValue]]
+          : undefined}
         onChange={(id) => onChange(name, id === '' ? '' : Number(id))}
         required={required}
         disabled={disabled || waitingForParent}

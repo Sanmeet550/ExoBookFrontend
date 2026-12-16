@@ -600,6 +600,7 @@ export const MODEL_METADATA = {
         type: 'many2one',
         cols: 3,
         relation: {
+          model: 'partner', // searched as you type: contacts can be many
           endpoint: '/partner/view/all',
           value_field: 'id',
           label_field: 'name',

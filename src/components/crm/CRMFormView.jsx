@@ -21,7 +21,7 @@ import ConvertLeadDialog from './ConvertLeadDialog';
 import { formatDateTime } from '../../utils/dateTime';
 import useUnsavedWarning from '../../navigation/useUnsavedWarning';
 import StatusProgression from './StatusProgression';
-import { contactService } from '../../services/resources/contactService';
+import { searchService } from '../../services/searchService';
 import { crmService } from '../../services/resources/crmService';
 import { currencyService } from '../../services/resources/currencyService';
 import { relationCacheService } from '../../services/relationCacheService';
@@ -149,9 +149,8 @@ export default function CRMFormView({
   );
   const countryOptions = useMemo(() => countries.map((c) => ({ value: c.id, label: c.name })), [countries]);
 
-  // Customer / Partner dropdown options
-  const [partners, setPartners] = useState([]);
-  const [loadingPartners, setLoadingPartners] = useState(false);
+  // Customer / Partner: searched on the server as you type (contacts can be many); only its name is kept here
+  const [partnerName, setPartnerName] = useState(null);
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState([]);
   const [salesTeams, setSalesTeams] = useState([]);
@@ -179,35 +178,24 @@ export default function CRMFormView({
   const salesTeamOptions = useMemo(() => salesTeams.map((t) => ({ value: t.id, label: t.name })), [salesTeams]);
   const tagOptions = useMemo(() => tags.map((t) => ({ value: t.id, label: t.name })), [tags]);
 
-  const partnerOptions = useMemo(
-    () => partners.map((p) => ({ value: p.id, label: p.email ? `${p.name} (${p.email})` : p.name })),
-    [partners]
-  );
+  useEffect(() => {
+    if (!formData.partner_id) { setPartnerName(null); return undefined; }
+    let cancelled = false;
+    searchService.names('partner', [Number(formData.partner_id)])  // cached: shared with the field
+      .then((names) => { if (!cancelled) setPartnerName(names.get(Number(formData.partner_id)) ?? null); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [formData.partner_id]);
 
   // Record navigation indices
   const currentIndex = isEditMode
     ? records.findIndex((r) => r.id === initialData.id)
     : -1;
 
-  // Load partners and currencies on mount
+  // Load currencies on mount
   useEffect(() => {
     let mounted = true;
-    setLoadingPartners(true);
     setLoadingCurrencies(true);
-
-    contactService
-      .getAll()
-      .then((data) => {
-        if (mounted && Array.isArray(data)) {
-          setPartners(data);
-        }
-      })
-      .catch((err) => {
-        console.error('Failed to load contacts for CRM form:', err);
-      })
-      .finally(() => {
-        if (mounted) setLoadingPartners(false);
-      });
 
     currencyService
       .getAll()
@@ -824,12 +812,12 @@ export default function CRMFormView({
                 <Many2oneField
                   label="Customer / Partner"
                   value={formData.partner_id}
-                  options={partnerOptions}
-                  onChange={(id) => updateFields({ partner_id: id })}
+                  model="partner"
+                  selectedLabel={partnerName}
+                  onChange={(id, option) => { setPartnerName(option?.label ?? null); updateFields({ partner_id: id }); }}
                   error={Boolean(fieldErrors.partner_id)}
                   helperText={fieldErrors.partner_id}
                   disabled={loading}
-                  loading={loadingPartners}
                 />
               </Grid>
               <Grid item xs={12}>
@@ -1134,7 +1122,7 @@ export default function CRMFormView({
       <ConvertLeadDialog
         open={convertOpen}
         lead={initialData}
-        customerName={partners.find((p) => Number(p.id) === Number(formData.partner_id))?.name}
+        customerName={partnerName || undefined}
         onClose={() => setConvertOpen(false)}
         onDone={handleConverted}
       />
