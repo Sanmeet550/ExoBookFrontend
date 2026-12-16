@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import {
   Box,
   Button,
@@ -15,6 +15,9 @@ import {
 import AppBreadcrumbs from '../AppBreadcrumbs';
 import SearchFacets from '../common/SearchFacets';
 import useFacetSearch from '../common/useFacetSearch';
+import { useServerKanban } from '../common/useServerList';
+
+const NO_ROWS = []; // server mode: the search bar works from the model's fields, not from rows in the browser
 import KanbanColumn from './KanbanColumn';
 import KanbanCard from './KanbanCard';
 
@@ -36,8 +39,10 @@ import KanbanCard from './KanbanCard';
 export default function DynamicKanbanView({
   config,
   data = [],
-  loading = false,
-  error = null,
+  loading: loadingProp = false,
+  error: errorProp = null,
+  server = null,       // server mode (common/useServerList.js useServerKanban): columns load from the server
+  onRowsChange,        // server mode: the cards loaded (record navigation in the form)
   onCardClick,
   onCreateClick,
   onRecordMove,
@@ -109,11 +114,23 @@ export default function DynamicKanbanView({
   }, [isGrouped, activeGroup, data, activeGroupField]);
 
   // Odoo-style field search, shared with the List view of the same screen.
-  const { filteredData, searchProps } = useFacetSearch({ config: config || {}, data, onFacetsChange: () => setPage(0) });
+  const { filteredData, searchProps, fieldsByName, facets, context, fieldsReady } = useFacetSearch({
+    config: config || {}, data: server ? NO_ROWS : data, onFacetsChange: () => setPage(0), remote: Boolean(server),
+  });
+  const board = useServerKanban({
+    server, facets, fieldsByName, context, field: isGrouped ? activeGroupField : null, columns,
+    monetaryField: config?.kanban?.kanbanCard?.monetaryField, ready: fieldsReady,
+  });
+  const loading = loadingProp || board.loading;
+  const error = errorProp || board.error;
+  useEffect(() => {
+    if (server) onRowsChange?.(Object.values(board.cards).flat());
+  }, [server, board.cards]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Group filtered records by column (for grouped mode)
   const groupedRecords = useMemo(() => {
     if (!isGrouped) return {};
+    if (server) return board.cards;
 
     const map = {};
     columns.forEach((col) => {
@@ -140,7 +157,7 @@ export default function DynamicKanbanView({
     });
 
     return map;
-  }, [isGrouped, columns, filteredData, activeGroupField]);
+  }, [isGrouped, server, board.cards, columns, filteredData, activeGroupField]);
 
   // Paginated records for ungrouped card grid mode
   const paginatedGridData = useMemo(() => {
@@ -323,6 +340,9 @@ export default function DynamicKanbanView({
               onCardDragStart={onRecordMove ? handleDragStart : undefined}
               onCardDragEnd={handleDragEnd}
               draggedCard={draggedCard}
+              totalCount={server ? (board.counts[col.value] ?? 0) : null}
+              totalAmount={server ? (board.sums[col.value] ?? 0) : null}
+              onLoadMore={server ? board.loadMore : null}
             />
           ))}
         </Box>

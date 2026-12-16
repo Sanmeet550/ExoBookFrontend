@@ -31,6 +31,9 @@ export default function KanbanColumn({
   onCardDragStart,
   onCardDragEnd,
   draggedCard,
+  totalCount = null,   // server mode: records in the column (more than the cards loaded)
+  totalAmount = null,  // server mode: the column's monetary total over all its records
+  onLoadMore = null,   // server mode: load the next cards
 }) {
   const [isDragOver, setIsDragOver] = useState(false);
 
@@ -40,14 +43,22 @@ export default function KanbanColumn({
   // Calculate total sum of monetary field in this column
   const columnTotal = React.useMemo(() => {
     if (!monetaryField) return null;
+    if (totalAmount !== null) return totalAmount;
     const sum = records.reduce((acc, r) => acc + (Number(r[monetaryField]) || 0), 0);
     return sum;
-  }, [records, monetaryField]);
+  }, [records, monetaryField, totalAmount]);
+
+  // The column's currency symbol only when every card shares it: a total across currencies has no single symbol.
+  const totalSymbol = React.useMemo(() => {
+    const symbols = new Set(records.map((r) => r.currency_symbol || r.currency_name || ''));
+    return symbols.size === 1 ? [...symbols][0] : '';
+  }, [records]);
 
   const formattedTotal = React.useMemo(() => {
     if (columnTotal === null) return null;
-    return `$${columnTotal.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
-  }, [columnTotal]);
+    const amount = columnTotal.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    return totalSymbol ? `${totalSymbol} ${amount}` : amount;
+  }, [columnTotal, totalSymbol]);
 
   const handleDragOver = (e) => {
     e.preventDefault();
@@ -128,7 +139,7 @@ export default function KanbanColumn({
           </Typography>
 
           <Chip
-            label={records.length}
+            label={totalCount ?? records.length}
             size="small"
             sx={{
               height: 18,
@@ -215,6 +226,19 @@ export default function KanbanColumn({
           >
             <Typography variant="body2" sx={{ fontSize: '0.6875rem', color: '#94A3B8' }}>
               No records in this stage
+            </Typography>
+          </Box>
+        )}
+        {onLoadMore && totalCount !== null && totalCount > records.length && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 0.75 }}>
+            <Typography
+              component="button"
+              type="button"
+              onClick={() => onLoadMore(column.value)}
+              sx={{ border: 0, bgcolor: 'transparent', cursor: 'pointer', fontSize: '0.68rem', fontWeight: 600,
+                color: '#262755', '&:hover': { textDecoration: 'underline' } }}
+            >
+              Load more ({totalCount - records.length} more)
             </Typography>
           </Box>
         )}

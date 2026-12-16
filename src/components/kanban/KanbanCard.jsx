@@ -87,13 +87,15 @@ export default function KanbanCard({
   const dateValue = dateField && record[dateField] ? formatAny(record[dateField]) : null;
   const tags = tagsField && Array.isArray(record[tagsField]) ? record[tagsField] : null;
 
-  // Format monetary value
+  // Format monetary value in the record's own currency (as the list view does); no symbol when unknown
+  const currencySymbol = record.currency_symbol || record.currency_name || '';
   const formattedMoney = React.useMemo(() => {
     if (monetaryValue === null || monetaryValue === undefined || monetaryValue === '') return null;
     const num = Number(monetaryValue);
     if (isNaN(num)) return String(monetaryValue);
-    return `$${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  }, [monetaryValue]);
+    const amount = num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return currencySymbol ? `${currencySymbol} ${amount}` : amount;
+  }, [monetaryValue, currencySymbol]);
 
   const canDrag = Boolean(isDraggable && onDragStart);
 

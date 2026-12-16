@@ -43,6 +43,9 @@ import {
 import AppBreadcrumbs from './AppBreadcrumbs';
 import SearchFacets from './common/SearchFacets';
 import useFacetSearch from './common/useFacetSearch';
+import useServerList from './common/useServerList';
+
+const NO_ROWS = []; // server mode: the search bar works from the model's fields, not from rows in the browser
 import { metadataService } from '../services/metadataService';
 import { formatAny } from '../utils/dateTime';
 import { useAuth } from '../context/AuthContext';
@@ -58,12 +61,18 @@ import { registryModelOf } from './common/useFacetSearch';
  * 4. Dynamic Column Configuration popover (Tune icon in header) with field checkboxes,
  *    drag-and-drop column reordering, Reset to Default, and per-user/model localStorage persistence.
  * 5. Full row selection (checkbox per row + master header checkbox) and optional row reordering.
+ *
+ * Server mode (prop `server`, see common/useServerList.js): the search bar, filters, sorting, pages and
+ * group-by run on the server, so only one page (or the open groups) is loaded. `onRowsChange(rows)`
+ * tells the screen which records are shown (record navigation in the form).
  */
 export default function DynamicListView({
   config,
   data = [],
-  loading = false,
-  error = null,
+  loading: loadingProp = false,
+  error: errorProp = null,
+  server = null,
+  onRowsChange,
   onRowClick,
   onCreateClick,
   onDeleteClick,
@@ -415,9 +424,20 @@ export default function DynamicListView({
   };
 
   // Odoo-style field search (fields from the model registry); a new search starts on page 1.
-  const { filteredData, searchProps, groupBy, groupRows } = useFacetSearch({ config, data, onFacetsChange: () => setPage(0) });
+  const { filteredData, searchProps, groupBy, groupRows, fieldsByName, facets, context, fieldsReady } = useFacetSearch({
+    config, data: server ? NO_ROWS : data, onFacetsChange: () => setPage(0), remote: Boolean(server),
+  });
+  const serverList = useServerList({
+    server, facets, fieldsByName, context, orderBy, order, page, rowsPerPage, groupBy, ready: fieldsReady,
+  });
+  const loading = loadingProp || serverList.loading;
+  const error = errorProp || serverList.error;
+  useEffect(() => {
+    if (server) onRowsChange?.(serverList.rows);
+  }, [server, serverList.rows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sortedData = useMemo(() => {
+    if (server) return serverList.rows; // sorted by the server
     return [...filteredData].sort((a, b) => {
       let aVal = a[orderBy];
       let bVal = b[orderBy];
@@ -433,32 +453,39 @@ export default function DynamicListView({
         ? String(aVal).localeCompare(String(bVal))
         : String(bVal).localeCompare(String(aVal));
     });
-  }, [filteredData, orderBy, order]);
+  }, [server, serverList.rows, filteredData, orderBy, order]);
 
   // ---------------------------------------------------------
   // Pagination Calculations
   // ---------------------------------------------------------
-  const totalCount = filteredData.length;
+  const totalCount = server ? serverList.total : filteredData.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / rowsPerPage));
   const currentPageClamped = Math.min(page, totalPages - 1);
 
   // Group By: rows split into collapsible groups (all rows, no paging), collapsed by default like Odoo.
-  const groups = useMemo(() => (groupBy?.length ? groupRows(sortedData) : null), [groupBy, groupRows, sortedData]);
+  const groups = useMemo(() => {
+    if (server) return serverList.groups;
+    return groupBy?.length ? groupRows(sortedData) : null;
+  }, [server, serverList.groups, groupBy, groupRows, sortedData]);
   const [openGroups, setOpenGroups] = useState(() => new Set());
   const groupKey = (groupBy || []).join('|');
   useEffect(() => setOpenGroups(new Set()), [groupKey]);
-  const toggleGroup = (key) => setOpenGroups((current) => {
-    const next = new Set(current);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    return next;
-  });
+  const toggleGroup = (key, node) => {
+    if (server && node && !openGroups.has(key)) serverList.openGroup(node); // loads its level or records once
+    setOpenGroups((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
   const paginatedData = useMemo(() => {
+    if (server) return sortedData; // already one page (or empty when grouped)
     if (groups) return sortedData;
     const start = currentPageClamped * rowsPerPage;
     return sortedData.slice(start, start + rowsPerPage);
-  }, [groups, sortedData, currentPageClamped, rowsPerPage]);
+  }, [server, groups, sortedData, currentPageClamped, rowsPerPage]);
 
   const startRecord = totalCount === 0 ? 0 : currentPageClamped * rowsPerPage + 1;
   const endRecord = Math.min(totalCount, (currentPageClamped + 1) * rowsPerPage);
@@ -821,7 +848,7 @@ export default function DynamicListView({
     return [
       <TableRow
         key={`group-${group.id}`}
-        onClick={() => toggleGroup(group.id)}
+        onClick={() => toggleGroup(group.id, group)}
         sx={{ cursor: 'pointer', bgcolor: group.level === 0 ? '#F8FAFC' : '#FBFCFE', '&:hover': { bgcolor: '#EEF2F7' } }}
       >
         <TableCell colSpan={activeColumns.length + (config.draggableRows ? 3 : 2)} sx={{ py: 0.6, pl: 1 + group.level * 2.5 }}>
@@ -830,12 +857,23 @@ export default function DynamicListView({
               ? <GroupOpenIcon sx={{ fontSize: 18, color: '#475569' }} />
               : <GroupClosedIcon sx={{ fontSize: 18, color: '#475569' }} />}
             <Typography sx={{ fontSize: '0.72rem', fontWeight: group.level === 0 ? 700 : 600, color: '#0F172A' }}>{group.label}</Typography>
-            <Typography sx={{ fontSize: '0.68rem', color: '#64748B' }}>({group.rows.length})</Typography>
+            <Typography sx={{ fontSize: '0.68rem', color: '#64748B' }}>({group.count ?? group.rows?.length ?? 0})</Typography>
           </Box>
         </TableCell>
       </TableRow>,
       ...(open
-        ? (group.children ? renderGroups(group.children) : group.rows.map((row, index) => renderRow(row, index)))
+        ? (group.children
+          ? renderGroups(group.children)
+          : group.rows
+            ? group.rows.map((row, index) => renderRow(row, index))
+            : [
+              <TableRow key={`group-loading-${group.id}`}>
+                <TableCell colSpan={activeColumns.length + (config.draggableRows ? 3 : 2)}
+                  sx={{ py: 0.6, pl: 3 + group.level * 2.5, fontSize: '0.68rem', color: '#64748B' }}>
+                  Loading…
+                </TableCell>
+              </TableRow>,
+            ])
         : []),
     ];
   });
@@ -1322,7 +1360,7 @@ export default function DynamicListView({
                     </Typography>
                   </TableCell>
                 </TableRow>
-              ) : paginatedData.length === 0 ? (
+              ) : (groups ? groups.length === 0 : paginatedData.length === 0) ? (
                 <TableRow>
                   <TableCell
                     colSpan={

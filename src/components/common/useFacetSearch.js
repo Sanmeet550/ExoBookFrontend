@@ -103,7 +103,8 @@ export const filterRecords = (data, facets, fields, names = {}, context = {}) =>
  * - Group by (lists): a many2one / selection / yes-no field, or a date field by month.
  * Facets are kept per view for the browser session and shared between its List and Kanban.
  */
-export default function useFacetSearch({ config, data = [], onFacetsChange }) {
+export default function useFacetSearch({ config, data = [], onFacetsChange, remote = false }) {
+  // remote: the list searches on the server (useServerList): pickers get their choices from the server too
   const storageKey = storageKeyOf(config);
   const model = registryModelOf(config);
   const { user } = useAuth();
@@ -111,6 +112,7 @@ export default function useFacetSearch({ config, data = [], onFacetsChange }) {
   const [facets, setFacetsState] = useState(() => readFacets(storageKey));
   const [names, setNames] = useState({}); // relation -> Map<id, name>
   const [extraRelations, setExtraRelations] = useState([]); // relational fields whose names a picker needs
+  const [remoteChoices, setRemoteChoices] = useState({}); // remote mode: field name -> [{ value, label }]
 
   useEffect(() => {
     let isMounted = true;
@@ -251,17 +253,31 @@ export default function useFacetSearch({ config, data = [], onFacetsChange }) {
       return keys.map((value) => ({ value, label: field.options?.[value] || String(value) }));
     }
     if (field.type !== 'many2one' && field.type !== 'many2many') return [];
+    if (remote) return remoteChoices[field.name] || [];
     const ids = [...new Set(data.flatMap((row) => (Array.isArray(row[field.name]) ? row[field.name].map(idOf) : [row[field.name]]))
       .filter((id) => id !== null && id !== undefined && id !== ''))];
     const sample = (id) => data.find((row) => row[field.name] === id);
     return ids
       .map((id) => ({ value: id, label: relatedName(field, sample(id), names, id) || `#${id}` }))
       .sort((a, b) => String(a.label).localeCompare(String(b.label)));
-  }, [data, names]);
+  }, [data, names, remote, remoteChoices]);
 
   const needNames = useCallback((field) => {
-    if (field?.relation && !extraRelations.includes(field.name)) setExtraRelations((list) => [...list, field.name]);
-  }, [extraRelations]);
+    if (!field?.relation) return;
+    if (remote) {
+      // one page of records cannot list every value: ask the server for the related records' names
+      if (remoteChoices[field.name]) return;
+      setRemoteChoices((current) => ({ ...current, [field.name]: [] }));
+      searchService.nameSearch(field.relation, '', 50).then(
+        (rows) => setRemoteChoices((current) => ({
+          ...current, [field.name]: rows.map((row) => ({ value: row.id, label: row.display_name })),
+        })),
+        () => {}
+      );
+      return;
+    }
+    if (!extraRelations.includes(field.name)) setExtraRelations((list) => [...list, field.name]);
+  }, [extraRelations, remote, remoteChoices]);
 
   /** Rows split by one field: [{ key, label, rows }], empty group last. */
   const groupLevel = useCallback((rows, field) => {
@@ -324,6 +340,10 @@ export default function useFacetSearch({ config, data = [], onFacetsChange }) {
     filteredData,
     groupBy,
     groupRows,
+    fieldsByName,
+    facets,
+    context,
+    fieldsReady: registryFields !== null, // the model's fields are known (server lists wait for them)
     searchProps: {
       fields: searchFields,
       facets,

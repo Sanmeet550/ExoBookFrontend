@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { DynamicListView, DynamicKanbanView, ViewSwitcher } from '../common';
 import CRMFormView from './CRMFormView';
 import { crmService } from '../../services/resources/crmService';
-import { contactService } from '../../services/resources/contactService';
 import { leadStatusService } from '../../services/resources/leadStatusService';
 import { opportunityStatusService } from '../../services/resources/opportunityStatusService';
 import { currencyService } from '../../services/resources/currencyService';
@@ -43,10 +42,10 @@ export const baseCrmConfig = {
     { field: 'id', headerName: 'ID', width: 80, sortable: true },
     { field: 'name', headerName: 'Name', flex: 1.2, sortable: true },
     { field: 'type', headerName: 'Type', width: 100, sortable: true },
-    { field: 'stage_name', headerName: 'Stage', width: 130, sortable: true },
-    { field: 'customer_name', headerName: 'Customer / Partner', flex: 1, sortable: true },
-    { field: 'company_name', headerName: 'Company', width: 140, sortable: true },
-    { field: 'currency_name', headerName: 'Currency', width: 90, sortable: true },
+    { sortable: false, field: 'stage_name', headerName: 'Stage', width: 130 },
+    { sortable: false, field: 'customer_name', headerName: 'Customer / Partner', flex: 1 },
+    { sortable: false, field: 'company_name', headerName: 'Company', width: 140 },
+    { sortable: false, field: 'currency_name', headerName: 'Currency', width: 90 },
     { field: 'email', headerName: 'Email', flex: 1, sortable: true },
     { field: 'phone', headerName: 'Phone', width: 120, sortable: true },
     { field: 'expected_revenue', headerName: 'Expected Revenue', width: 130, sortable: true, type: 'currency' },
@@ -83,107 +82,58 @@ export default function CRM({ recordType = 'lead' }) {
   const statusFieldKey = isOpportunity ? 'opportunity_status' : 'lead_status';
   const statusFieldIdKey = isOpportunity ? 'opportunity_status_id' : 'lead_status_id';
 
-  /**
-   * Loads CRM leads, contacts, stages, and currencies dynamically,
-   * filtered strictly by the currently active company at API and UI level.
-   */
+  // The leads themselves load page by page from the server (DynamicListView / DynamicKanbanView server
+  // mode); this screen keeps the stages, currency symbols, and the records on screen (form navigation).
+  const [currencySymbols, setCurrencySymbols] = useState({});
+  const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setListError(null);
     try {
-      const [records, partners, stageRecords, currencyRecords] = await Promise.all([
-        crmService.getAll(activeCompanyId ? { company_id: activeCompanyId } : {}),
-        contactService.getAll().catch(() => []),
+      const [stageRecords, currencyRecords] = await Promise.all([
         statusService.getAll().catch(() => []),
         currencyService.getAll().catch(() => []),
       ]);
-
-      // Sort and store stages
       const sortedStages = Array.isArray(stageRecords)
         ? [...stageRecords].sort((a, b) => (a.sequence ?? a.id ?? 10) - (b.sequence ?? b.id ?? 10))
         : [];
       setStages(sortedStages);
-
-      // Map partners
-      const partnerMap = {};
-      if (Array.isArray(partners)) {
-        partners.forEach((p) => {
-          if (p && p.id) {
-            partnerMap[p.id] = p.name;
-          }
-        });
-      }
-
-      // Map stages by id
-      const stageMap = {};
-      sortedStages.forEach((s) => {
-        stageMap[s.id] = s.name;
-      });
-
-      // Map companies by id
-      const companyMap = {};
-      (companies || []).forEach((c) => {
-        if (c && c.id) {
-          companyMap[c.id] = c.name;
-        }
-      });
-
-      // Map currencies by id
-      const currencyMap = {};
-      if (Array.isArray(currencyRecords)) {
-        currencyRecords.forEach((c) => {
-          if (c && c.id) {
-            currencyMap[c.id] = c.symbol || c.name;
-          }
-        });
-      }
-
-      if (Array.isArray(records)) {
-        const formatted = records.map((r) => {
-          const rawStatusId = isOpportunity
-            ? (r.opportunity_status ?? r.opportunity_status_id ?? null)
-            : (r.lead_status ?? r.lead_status_id ?? null);
-          const statusId = rawStatusId !== null && rawStatusId !== undefined ? Number(rawStatusId) : null;
-
-          return {
-            ...r,
-            type: r.type || 'lead',
-            [statusFieldKey]: statusId,
-            [statusFieldIdKey]: statusId,
-            lead_status: r.lead_status !== undefined && r.lead_status !== null ? Number(r.lead_status) : null,
-            opportunity_status: r.opportunity_status !== undefined && r.opportunity_status !== null ? Number(r.opportunity_status) : null,
-            customer_name: partnerMap[r.partner_id] || (r.partner_id ? `Partner #${r.partner_id}` : '—'),
-            stage_name: stageMap[statusId] || (statusId ? `Stage #${statusId}` : 'Unassigned'),
-            company_id: r.company_id ? Number(r.company_id) : null,
-            company_name: companyMap[r.company_id] || (r.company_id ? `Company #${r.company_id}` : '—'),
-            currency_id: r.currency_id ? Number(r.currency_id) : null,
-            currency_name: currencyMap[r.currency_id] || '—',
-            expected_revenue: r.expected_revenue ?? 0,
-            expected_closing_date: r.expected_closing_date || '—',
-            email: r.email || '—',
-            phone: r.phone || '—',
-            reference: r.reference || '—',
-          };
-        });
-        // Filter records by type (lead / opportunity) and active company
-        const filtered = formatted.filter((r) => {
-          const rType = (r.type || 'lead').toLowerCase();
-          const typeMatch = rType === typeValue;
-          const companyMatch = activeCompanyId ? Number(r.company_id) === Number(activeCompanyId) : true;
-          return typeMatch && companyMatch;
-        });
-        setData(filtered);
-      } else {
-        setData([]);
-      }
+      setCurrencySymbols(Object.fromEntries((Array.isArray(currencyRecords) ? currencyRecords : [])
+        .filter((c) => c && c.id).map((c) => [c.id, c.symbol || c.name])));
     } catch (err) {
-      console.error('FastAPI CRM fetch error:', err);
-      setListError(err.message || 'Failed to load live CRM records from backend.');
-      setData([]);
+      setListError(err.message || 'Failed to load the CRM stages.');
     } finally {
       setLoading(false);
     }
-  }, [typeValue, isOpportunity, statusService, statusFieldKey, statusFieldIdKey, activeCompanyId, companies]);
+  }, [statusService]);
+
+  /** A server row shaped for the columns and cards (names of the stage, customer, company and currency). */
+  const mapRecord = useCallback((r) => {
+    const statusId = r[statusFieldKey] ?? null;
+    return {
+      ...r,
+      type: r.type || 'lead',
+      [statusFieldIdKey]: statusId,
+      customer_name: r.partner_id__display || r.partner_name || '—',
+      stage_name: r[`${statusFieldKey}__display`] || 'Unassigned',
+      company_name: r.company_id__display || '—',
+      currency_name: currencySymbols[r.currency_id] || r.currency_id__display || '—',
+      expected_revenue: r.expected_revenue ?? 0,
+      expected_closing_date: r.expected_closing_date || '—',
+      email: r.email || '—',
+      phone: r.phone || '—',
+      reference: r.reference || '—',
+    };
+  }, [statusFieldKey, statusFieldIdKey, currencySymbols]);
+
+  const server = useMemo(() => ({
+    model: 'crm_lead',
+    domain: [['type', '=', typeValue]],
+    mapRecord,
+    reloadKey: `${reloadKey}-${activeCompanyId}`, // the server filters by the active company: reload on a switch
+  }), [typeValue, mapRecord, reloadKey, activeCompanyId]);
 
   useEffect(() => {
     loadData();
@@ -212,10 +162,10 @@ export default function CRM({ recordType = 'lead' }) {
         { field: 'id', headerName: 'ID', width: 80, sortable: true },
         { field: 'name', headerName: 'Name', flex: 1.2, sortable: true },
         { field: 'type', headerName: 'Type', width: 100, sortable: true },
-        { field: 'stage_name', headerName: isOpportunity ? 'Opportunity Status' : 'Lead Status', width: 150, sortable: true },
-        { field: 'customer_name', headerName: 'Customer / Partner', flex: 1, sortable: true },
-        { field: 'company_name', headerName: 'Company', width: 140, sortable: true },
-        { field: 'currency_name', headerName: 'Currency', width: 90, sortable: true },
+        { sortable: false, field: 'stage_name', headerName: isOpportunity ? 'Opportunity Status' : 'Lead Status', width: 150 },
+        { sortable: false, field: 'customer_name', headerName: 'Customer / Partner', flex: 1 },
+        { sortable: false, field: 'company_name', headerName: 'Company', width: 140 },
+        { sortable: false, field: 'currency_name', headerName: 'Currency', width: 90 },
         { field: 'email', headerName: 'Email', flex: 1, sortable: true },
         { field: 'phone', headerName: 'Phone', width: 120, sortable: true },
         { field: 'expected_revenue', headerName: 'Expected Revenue', width: 130, sortable: true, type: 'currency' },
@@ -383,7 +333,7 @@ export default function CRM({ recordType = 'lead' }) {
       } else {
         savedRecord = await crmService.create(payload);
       }
-      await loadData();
+      refresh();
       notify.success(isExisting ? MESSAGES.updated : MESSAGES.created);
       // Stay on form view: update selectedRecord with saved data instead of navigating away
       if (isExisting) {
@@ -413,7 +363,7 @@ export default function CRM({ recordType = 'lead' }) {
     try {
       await crmService.delete(id);
       notify.success(MESSAGES.deleted);
-      setData((prev) => prev.filter((item) => item[baseCrmConfig.primaryKey] !== id));
+      refresh();
     } catch (err) {
       console.error('Failed to delete CRM lead:', err);
       setListError(err.message || 'Failed to delete CRM lead.');
@@ -424,45 +374,19 @@ export default function CRM({ recordType = 'lead' }) {
   /**
    * Handles optimistic drag-and-drop card move between columns in Kanban
    */
-  const handleRecordMove = async (record, targetValue, groupField) => {
-    const previousValue = record[groupField];
-    const recordId = record[baseCrmConfig.primaryKey];
+  const handleRecordMove = async (record, targetValue) => {
     const targetNum = targetValue ? Number(targetValue) : null;
     const isRecordOpp = (record.type || typeValue) === 'opportunity';
-    const backendStatusField = isRecordOpp ? 'opportunity_status' : 'lead_status';
-
-    // Optimistic update
-    setData((prev) =>
-      prev.map((item) =>
-        item[baseCrmConfig.primaryKey] === recordId
-          ? {
-              ...item,
-              [groupField]: targetNum,
-              [backendStatusField]: targetNum,
-              stage_name: stages.find((s) => s.id === targetNum)?.name || item.stage_name,
-            }
-          : item
-      )
-    );
-
-    try {
-      await crmService.update(recordId, {
-        [backendStatusField]: targetNum,
-      });
-      await loadData();
-    } catch (err) {
-      // Revert on failure
-      setData((prev) =>
-        prev.map((item) =>
-          item[baseCrmConfig.primaryKey] === recordId ? { ...item, [groupField]: previousValue } : item
-        )
-      );
-      throw err;
-    }
+    await crmService.update(record[baseCrmConfig.primaryKey], { [isRecordOpp ? 'opportunity_status' : 'lead_status']: targetNum });
+    refresh(); // the board reloads its columns (counts, totals) from the server
   };
 
   // URL <-> screen sync: refresh, deep links and Back/Forward reopen the same record.
-  useRecordRoute({ viewMode, selectedRecord, data, loading, onOpen: handleOpenForm, onClose: handleBackToList });
+  // A lead opened by its URL may not be on the page loaded: the form loads it by id.
+  useRecordRoute({
+    viewMode, selectedRecord, data, loading, onOpen: handleOpenForm, onClose: handleBackToList,
+    lookup: (id) => data.find((item) => String(item.id) === String(id)) || { id: Number(id) },
+  });
 
   const breadcrumbs = [
     { label: 'CRM' },
@@ -502,12 +426,12 @@ export default function CRM({ recordType = 'lead' }) {
                 }
               : prev
           );
-          loadData();
+          refresh();
         }}
         onTypeConverted={(opportunity) => {
           // Open the resulting opportunity (the converted lead, or the one it was merged into).
           if (opportunity?.id) navigate(['crm', 'opportunities', String(opportunity.id)]);
-          else loadData();
+          else refresh();
         }}
       />
     );
@@ -527,6 +451,8 @@ export default function CRM({ recordType = 'lead' }) {
       <DynamicKanbanView
         config={dynamicConfig}
         data={data}
+        server={server}
+        onRowsChange={setData}
         loading={loading}
         error={listError}
         onCardClick={(rec) => handleOpenForm(rec)}
@@ -543,12 +469,14 @@ export default function CRM({ recordType = 'lead' }) {
     <DynamicListView
       config={dynamicConfig}
       data={data}
+      server={server}
+      onRowsChange={setData}
       loading={loading}
       error={listError}
       onRowClick={(rec) => handleOpenForm(rec)}
       onCreateClick={() => handleOpenForm(null)}
       onDeleteClick={handleDelete}
-      onRefresh={loadData}
+      onRefresh={refresh}
       breadcrumbs={breadcrumbs}
       viewSwitchControl={viewSwitchControl}
     />

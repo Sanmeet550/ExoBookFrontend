@@ -11,6 +11,7 @@ import apiClient from './apiClient';
  */
 const fieldCache = new Map(); // model -> Promise<fields[]>
 const nameCache = new Map(); // model -> Map<id, name>
+const pendingNames = new Map(); // model -> Map<id, request in flight>
 
 export const searchService = {
   fields(model) {
@@ -24,22 +25,38 @@ export const searchService = {
     return fieldCache.get(model);
   },
 
-  /** Returns Map<id, name> for the given ids, fetching only the ones not cached yet. */
+  /** Type-ahead: up to `limit` records of a model whose name contains `name` -> [{ id, display_name }]. */
+  nameSearch(model, name = '', limit = 8, domain = []) {
+    return apiClient.post(`/records/${model}/name_search`, { name, limit, domain });
+  },
+
+  /** Returns Map<id, name> for the given ids, fetching only the ones not cached (or being fetched) yet. */
   async names(model, ids) {
     if (!nameCache.has(model)) nameCache.set(model, new Map());
+    if (!pendingNames.has(model)) pendingNames.set(model, new Map());
     const cache = nameCache.get(model);
-    const missing = [...new Set(ids)].filter((id) => id !== null && id !== undefined && !cache.has(id));
+    const pending = pendingNames.get(model);
+    const wanted = [...new Set(ids)].filter((id) => id !== null && id !== undefined && !cache.has(id));
+    const missing = wanted.filter((id) => !pending.has(id));
+    const waits = [...new Set(wanted.filter((id) => pending.has(id)).map((id) => pending.get(id)))];
     for (let i = 0; i < missing.length; i += 500) {
       const chunk = missing.slice(i, i + 500);
-      const rows = await apiClient.get(`/ir_model/names/${model}`, { params: { ids: chunk.join(',') } });
-      chunk.forEach((id) => cache.set(id, null)); // not visible / deleted: don't ask again
-      rows.forEach((row) => cache.set(row.id, row.name));
+      const request = apiClient.get(`/ir_model/names/${model}`, { params: { ids: chunk.join(',') } })
+        .then((rows) => {
+          chunk.forEach((id) => cache.set(id, null)); // not visible / deleted: don't ask again
+          rows.forEach((row) => cache.set(row.id, row.name));
+        })
+        .finally(() => chunk.forEach((id) => pending.delete(id)));
+      chunk.forEach((id) => pending.set(id, request)); // two fields asking at once share one request
+      waits.push(request);
     }
+    await Promise.all(waits);
     return cache;
   },
 
   clear() {
     fieldCache.clear();
     nameCache.clear();
+    pendingNames.clear();
   },
 };
