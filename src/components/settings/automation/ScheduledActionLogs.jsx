@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { Box } from '@mui/material';
 import { DynamicListView } from '../../common';
 import { navigate } from '../../../navigation/router';
@@ -7,10 +7,16 @@ import { ExecutionDialog, StatusChip, TRIGGERS, formatDuration } from './schedul
 
 /**
  * Settings > Technical > Automation > Execution Logs: every execution of every scheduled action, newest
- * first (backend: GET /scheduled_action_log/view/all). Read-only; a row opens the execution with its
- * error and details, and from there its scheduled action.
+ * first. The list loads one page at a time from the generic search (POST /records/scheduled_action_log/search);
+ * search, filters, sorting and grouping run on the server. Read-only; a row opens the execution with its
+ * error and details (loaded by id: GET /scheduled_action_log/view/{id}), and from there its scheduled action.
  */
-const LIST_LIMIT = 1000;
+// Columns loaded per row (not the long execution details: the dialog loads them).
+const LOG_FIELDS = [
+  'scheduled_action_id', 'action_code', 'trigger', 'status', 'execution_start', 'execution_end', 'duration',
+  'records_processed', 'retry_number', 'error_message', 'worker', 'create_uid',
+];
+const SORT_FIELDS = { action_name: 'scheduled_action_id', trigger_label: 'trigger', duration_label: 'duration' };
 
 const config = {
   title: 'Execution Logs',
@@ -18,6 +24,8 @@ const config = {
   subtitle: 'Every run of the scheduled actions',
   primaryKey: 'id',
   readOnly: true,
+  defaultOrderBy: 'execution_start',
+  defaultOrder: 'desc',
   searchFilters: [
     { key: 'failed', label: 'Failed', group: 'status', domain: { match: 'all', conditions: [{ field: 'status', operator: '=', value: 'failed' }] } },
     { key: 'success', label: 'Successful', group: 'status', domain: { match: 'all', conditions: [{ field: 'status', operator: '=', value: 'success' }] } },
@@ -28,54 +36,56 @@ const config = {
   columns: [
     { field: 'execution_start', headerName: 'Started', width: 150, sortable: true },
     { field: 'action_name', headerName: 'Scheduled Action', flex: 1, sortable: true },
-    { field: 'action_code', headerName: 'Technical Identifier', flex: 1, sortable: true },
+    { field: 'action_code', headerName: 'Technical Identifier', flex: 1, sortable: false },
     { field: 'trigger_label', headerName: 'Trigger', width: 120, sortable: true },
     { field: 'status', headerName: 'Status', width: 110, sortable: true, render: (row) => <StatusChip status={row.status} /> },
-    { field: 'duration_label', headerName: 'Duration', width: 90 },
+    { field: 'duration_label', headerName: 'Duration', width: 90, sortable: true },
     { field: 'records_processed', headerName: 'Records', width: 80, sortable: true },
     { field: 'retry_number', headerName: 'Retry', width: 70, sortable: true },
     { field: 'error_message', headerName: 'Error', flex: 1.5 },
   ],
 };
 
-const decorate = (log) => ({
-  ...log,
-  trigger_label: `${TRIGGERS[log.trigger] || log.trigger}${log.triggered_by ? ` (${log.triggered_by})` : ''}`,
-  duration_label: formatDuration(log.duration),
-});
+/** A server row shaped like the API's log view (action name, who triggered it) and for the columns. */
+const decorate = (row) => {
+  const triggeredBy = row.create_uid__display || null;
+  return {
+    ...row,
+    action_name: row.scheduled_action_id__display || null,
+    triggered_by: triggeredBy,
+    trigger_label: `${TRIGGERS[row.trigger] || row.trigger}${triggeredBy ? ` (${triggeredBy})` : ''}`,
+    duration_label: formatDuration(row.duration),
+  };
+};
 
 export default function ScheduledActionLogs() {
-  const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [opened, setOpened] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
+  const server = useMemo(() => ({
+    model: 'scheduled_action_log', fields: LOG_FIELDS, mapRecord: decorate, sortFields: SORT_FIELDS, reloadKey,
+  }), [reloadKey]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  // The dialog shows the execution with its details (not loaded with the list).
+  const openLog = async (row) => {
+    setOpened(row);
     try {
-      const { rows } = await scheduledActionService.allLogs({ limit: LIST_LIMIT });
-      setData(rows.map(decorate));
+      const full = await scheduledActionService.log(row.id);
+      setOpened((current) => (current?.id === row.id ? { ...row, ...full } : current));
     } catch (err) {
-      setError(err.message || 'Failed to load the execution logs.');
-    } finally {
-      setLoading(false);
+      setError(err.message || 'Failed to load the execution.');
     }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  };
 
   return (
     <Box>
       <DynamicListView
         config={config}
-        data={data}
-        loading={loading}
+        server={server}
         error={error}
-        onRowClick={(row) => setOpened(row)}
-        onRefresh={load}
+        onRowClick={openLog}
+        onRefresh={refresh}
         breadcrumbs={[{ label: 'Settings' }, { label: 'Execution Logs' }]}
       />
       <ExecutionDialog

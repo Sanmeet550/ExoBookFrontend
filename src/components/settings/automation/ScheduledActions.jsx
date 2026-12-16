@@ -279,12 +279,12 @@ const buildConfig = (jobs, { isSystem = false, nextEditedRef, onNextEdited, save
     { key: 'active', label: 'Active', group: 'state', domain: { match: 'all', conditions: [{ field: 'active', operator: 'true' }] } },
     { key: 'inactive', label: 'Inactive', group: 'state', domain: { match: 'all', conditions: [{ field: 'active', operator: 'false' }] } },
     { key: 'failed', label: 'Last run failed', group: 'result', domain: { match: 'all', conditions: [{ field: 'last_status', operator: '=', value: 'failed' }] } },
-    { key: 'running', label: 'Running now', group: 'result', domain: { match: 'all', conditions: [{ field: 'is_running', operator: 'true' }] } },
+    { key: 'running', label: 'Running now', group: 'result', domain: { match: 'all', conditions: [{ field: 'running_by', operator: 'set' }] } },
   ],
   columns: [
     { field: 'name', headerName: 'Name', flex: 1, sortable: true },
     { field: 'code', headerName: 'Technical Identifier', flex: 1, sortable: true },
-    { field: 'schedule_description', headerName: 'Execution Interval', flex: 1, sortable: true },
+    { field: 'schedule_description', headerName: 'Execution Interval', flex: 1, sortable: false },
     { field: 'next_execution_at', headerName: 'Next Execution', width: 150, sortable: true },
     { field: 'last_execution_at', headerName: 'Last Execution', width: 150, sortable: true },
     {
@@ -359,12 +359,18 @@ const buildConfig = (jobs, { isSystem = false, nextEditedRef, onNextEdited, save
   ],
 });
 
+// A server row (POST /records/scheduled_action/search; models/scheduled_action.py computes the job's name,
+// the schedule in words and whether it runs now) shaped like the API's view.
+const fromServer = (row) => ({ ...row, is_running: Boolean(row.running_now) });
+
 // ------------------------------------------------------------------ the screen
 export default function ScheduledActions() {
-  const [data, setData] = useState([]);
+  const [data, setData] = useState([]); // the records on screen (record navigation in the form)
   const [jobs, setJobs] = useState(null);
-  const [loading, setLoading] = useState(false);
   const [listError, setListError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
+  const server = useMemo(() => ({ model: 'scheduled_action', mapRecord: fromServer, reloadKey }), [reloadKey]);
   const [warnings, setWarnings] = useState([]);
   const [viewMode, setViewMode] = useState('list');
   const [selectedRecord, setSelectedRecord] = useState(null);
@@ -379,36 +385,30 @@ export default function ScheduledActions() {
   savedRef.current = selectedRecord;
   const notify = useNotify();
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      const [records, status, registered] = await Promise.all([
-        scheduledActionService.getAll(),
-        scheduledActionService.status().catch(() => null), // the list still works without the health check
-        jobs ? Promise.resolve(jobs) : scheduledActionService.jobs(),
-      ]);
-      setData(Array.isArray(records) ? records : []);
-      setWarnings(status?.warnings || []);
-      setJobs(registered);
-    } catch (err) {
-      setListError(err.message || 'Failed to load the scheduled actions.');
-      setJobs((current) => current || []);
-    } finally {
-      setLoading(false);
-    }
-  }, [jobs]);
+  // The registered jobs (form) once; the scheduler's health check with every reload of the list.
+  useEffect(() => {
+    scheduledActionService.jobs()
+      .then((registered) => setJobs(registered))
+      .catch((err) => {
+        setListError(err.message || 'Failed to load the scheduled jobs.');
+        setJobs([]);
+      });
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    let alive = true;
+    scheduledActionService.status() // the list still works without the health check
+      .then((status) => alive && setWarnings(status?.warnings || []))
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [reloadKey]);
 
   // The list shows next / last runs that change on their own: refresh it every 30 s while it is shown.
   useEffect(() => {
     if (viewMode !== 'list') return undefined;
-    const timer = setInterval(() => loadData(), 30000);
+    const timer = setInterval(refresh, 30000);
     return () => clearInterval(timer);
-  }, [viewMode, loadData]);
+  }, [viewMode, refresh]);
 
   const configs = useMemo(() => {
     if (!jobs) return null;
@@ -422,7 +422,6 @@ export default function ScheduledActions() {
   const refreshSelected = useCallback(async (id) => {
     const fresh = await scheduledActionService.getById(id);
     setSelectedRecord(fresh);
-    setData((prev) => prev.map((row) => (row.id === id ? fresh : row)));
     setHistoryKey((k) => k + 1);
     return fresh;
   }, []);
@@ -435,21 +434,38 @@ export default function ScheduledActions() {
     return () => clearInterval(timer);
   }, [viewMode, selectedRecord?.id, runningNow, refreshSelected]);
 
-  const handleOpenForm = (record = null) => {
-    nextEditedRef.current = false;
-    setSelectedRecord(record);
-    setFormError(null);
-    setFieldErrors({});
-    setHistoryRunning(false);
-    setViewMode('form');
-  };
-
+  // The form shows the action as the API returns it (a record opened by its URL may not be on the page).
+  const openRequest = useRef(0);
   const handleBackToList = () => {
+    openRequest.current += 1;
     setSelectedRecord(null);
     setFormError(null);
     setFieldErrors({});
     setViewMode('list');
-    loadData();
+    refresh();
+  };
+
+  const handleOpenForm = async (record = null) => {
+    const request = ++openRequest.current;
+    nextEditedRef.current = false;
+    setFormError(null);
+    setFieldErrors({});
+    setHistoryRunning(false);
+    if (!record?.id) {
+      setSelectedRecord(record);
+      setViewMode('form');
+      return;
+    }
+    try {
+      const fresh = await scheduledActionService.getById(record.id);
+      if (request !== openRequest.current) return;
+      setSelectedRecord(fresh);
+      setViewMode('form');
+    } catch (err) {
+      if (request !== openRequest.current) return;
+      notify.error(err.message || 'Failed to load the scheduled action.');
+      handleBackToList();
+    }
   };
 
   const handleSave = async (formData) => {
@@ -487,7 +503,6 @@ export default function ScheduledActions() {
       const nextRecord = savedRecordOf(saved, payload, selectedRecord);
       if (nextRecord?.id) await refreshSelected(nextRecord.id).catch(() => setSelectedRecord(nextRecord));
       else handleBackToList();
-      scheduledActionService.getAll().then((rows) => setData(rows)).catch(() => {});
     } catch (err) {
       setFormError(err.message || 'Failed to save the scheduled action.');
       if (err.fieldErrors) setFieldErrors(err.fieldErrors);
@@ -506,7 +521,7 @@ export default function ScheduledActions() {
     try {
       await scheduledActionService.delete(id);
       notify.success(MESSAGES.deleted);
-      setData((prev) => prev.filter((item) => item.id !== id));
+      refresh();
     } catch (err) {
       setListError(err.message || 'Failed to delete the scheduled action.');
     }
@@ -519,7 +534,7 @@ export default function ScheduledActions() {
       const status = result.log?.status;
       if (!result.finished || status === 'success' || status === 'skipped') notify.success(result.message);
       else notify.error(result.message);
-      setData((prev) => prev.map((row) => (row.id === record.id ? result.action : row)));
+      if (viewMode === 'list') refresh();
       if (selectedRecord?.id === record.id) {
         setSelectedRecord(result.action);
         setHistoryKey((k) => k + 1);
@@ -538,7 +553,6 @@ export default function ScheduledActions() {
         ? await scheduledActionService.deactivate(selectedRecord.id)
         : await scheduledActionService.activate(selectedRecord.id);
       setSelectedRecord(fresh);
-      setData((prev) => prev.map((row) => (row.id === fresh.id ? fresh : row)));
       notify.success(fresh.active ? 'Scheduled action activated.' : 'Scheduled action deactivated: it will not run on its schedule.');
     } catch (err) {
       notify.error(err.message || 'The action failed.');
@@ -547,7 +561,10 @@ export default function ScheduledActions() {
     }
   };
 
-  useRecordRoute({ viewMode, selectedRecord, data, loading, onOpen: handleOpenForm, onClose: handleBackToList });
+  useRecordRoute({
+    viewMode, selectedRecord, data, onOpen: handleOpenForm, onClose: handleBackToList,
+    lookup: (id) => data.find((item) => String(item.id) === String(id)) || (/^\d+$/.test(id) ? { id: Number(id) } : null),
+  });
 
   if (!configs) {
     return <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={24} sx={{ color: '#262755' }} /></Box>;
@@ -633,13 +650,14 @@ export default function ScheduledActions() {
       <DynamicListView
         config={listConfig}
         data={data}
-        loading={loading}
+        server={server}
+        onRowsChange={setData}
         error={listError}
         onRowClick={(rec) => handleOpenForm(rec)}
         onCreateClick={() => handleOpenForm(null)}
         onEditClick={(rec) => handleOpenForm(rec)}
         onDeleteClick={handleDelete}
-        onRefresh={loadData}
+        onRefresh={refresh}
         breadcrumbs={breadcrumbs}
       />
     </Box>

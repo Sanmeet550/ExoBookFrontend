@@ -6,13 +6,14 @@ import {
 import { FormField, FormView } from '../common';
 import StatusProgression from '../crm/StatusProgression';
 import { helpdeskTicketService, HELPDESK_ENDPOINTS } from '../../services/resources/helpdeskService';
-import { relationCacheService } from '../../services/relationCacheService';
+import { contactService } from '../../services/resources/contactService';
 import { useCompany } from '../../context/CompanyContext';
 import { hasRole, SLA_CHIP_COLORS, SLA_STATUS_LABELS, SOURCE_OPTIONS } from './helpdeskConfig';
 import useUnsavedWarning from '../../navigation/useUnsavedWarning';
 import { formatDateTime as formatInZone, toDateInputValue, zonedToUtcISO } from '../../utils/dateTime';
 import { MESSAGES, useNotify } from '../../context/NotificationContext';
 
+// Customer / contact: type-ahead on the partners (FormField server mode, config/relationModels.js).
 const PARTNER_ENDPOINT = '/partner/view/all';
 const EDITABLE_FIELDS = [
   'subject', 'customer_id', 'contact_id', 'email', 'phone', 'team_id', 'assigned_user_id',
@@ -92,6 +93,8 @@ function SimpleTable({ columns, rows, emptyText }) {
  * main information, notebook tabs and the Chatter. Every action calls the backend; the form
  * only decides which buttons to offer, the backend enforces the permissions.
  */
+const ACTIVE = [['active', '=', true]]; // archived teams, types... are not offered
+
 export default function TicketFormView({
   ticketId = null,
   defaults = {},
@@ -190,8 +193,8 @@ export default function TicketFormView({
 
   const fillContactDetails = async (partnerId, next) => {
     if (!partnerId || (next.email && next.phone)) return next;
-    const partners = await relationCacheService.getRelationRecords(PARTNER_ENDPOINT);
-    const partner = partners.find((item) => item.id === Number(partnerId));
+    // Only the picked partner is fetched (not the whole contact list).
+    const partner = await contactService.getById(Number(partnerId)).catch(() => null);
     if (!partner) return next;
     return { ...next, email: next.email || partner.email || '', phone: next.phone || partner.mobile || '' };
   };
@@ -393,16 +396,16 @@ export default function TicketFormView({
             <Grid item xs={12} sm={6} md={3}>{field({ name: 'contact_id', label: 'Contact', type: 'many2one', relation: relation(PARTNER_ENDPOINT) })}</Grid>
             <Grid item xs={12} sm={6} md={3}>{field({ name: 'email', label: 'Email', type: 'text' })}</Grid>
             <Grid item xs={12} sm={6} md={3}>{field({ name: 'phone', label: 'Phone', type: 'text' })}</Grid>
-            <Grid item xs={12} sm={6} md={3}>{field({ name: 'team_id', label: 'Team', type: 'many2one', relation: relation(HELPDESK_ENDPOINTS.teams) })}</Grid>
+            <Grid item xs={12} sm={6} md={3}>{field({ name: 'team_id', label: 'Team', type: 'many2one', relation: { ...relation(HELPDESK_ENDPOINTS.teams), domain: ACTIVE } })}</Grid>
             <Grid item xs={12} sm={6} md={3}>
               {field({
                 name: 'assigned_user_id', label: 'Assigned Agent', type: 'selection', options: agentOptions,
                 helperText: form.team_id ? (agentOptions.length === 0 ? 'This team has no members.' : '') : 'Select a team first.',
               })}
             </Grid>
-            <Grid item xs={12} sm={6} md={3}>{field({ name: 'ticket_type_id', label: 'Ticket Type', type: 'many2one', relation: relation(HELPDESK_ENDPOINTS.ticketTypes) })}</Grid>
-            <Grid item xs={12} sm={6} md={3}>{field({ name: 'priority_id', label: 'Priority', type: 'many2one', relation: relation(HELPDESK_ENDPOINTS.priorities) })}</Grid>
-            <Grid item xs={12} sm={8} md={9}>{field({ name: 'tag_ids', label: 'Tags', type: 'many2many', relation: relation(HELPDESK_ENDPOINTS.tags) })}</Grid>
+            <Grid item xs={12} sm={6} md={3}>{field({ name: 'ticket_type_id', label: 'Ticket Type', type: 'many2one', relation: { ...relation(HELPDESK_ENDPOINTS.ticketTypes), domain: ACTIVE } })}</Grid>
+            <Grid item xs={12} sm={6} md={3}>{field({ name: 'priority_id', label: 'Priority', type: 'many2one', relation: { ...relation(HELPDESK_ENDPOINTS.priorities), domain: ACTIVE } })}</Grid>
+            <Grid item xs={12} sm={8} md={9}>{field({ name: 'tag_ids', label: 'Tags', type: 'many2many', relation: { ...relation(HELPDESK_ENDPOINTS.tags), domain: ACTIVE } })}</Grid>
             <Grid item xs={12} sm={4} md={3}>{field({ name: 'deadline', label: 'Deadline', type: 'date' })}</Grid>
           </Grid>
 

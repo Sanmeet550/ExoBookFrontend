@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import useRecordRoute from '../../navigation/useRecordRoute';
 import { MESSAGES, savedRecordOf, useNotify } from '../../context/NotificationContext';
 import { useAuth } from '../../context/AuthContext';
@@ -10,14 +10,16 @@ import GroupForm from './GroupForm';
 /**
  * Settings > Groups / Privileges / Access Rules (Odoo's security tables).
  * One screen for the three: list + form from securityConfig.js (`screen` is its key there); groups use GroupForm.
+ * The list loads one page at a time from the server (search, filters, sorting and grouping run there); a record
+ * is loaded by id when its form opens.
  */
 export default function SecurityMaster({ screen }) {
   const config = SECURITY_SCREENS[screen];
   const service = securityServices[screen];
-  const [data, setData] = useState([]);
-  const [lookups, setLookups] = useState({ models: [], groups: [], privileges: [] });
-  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState([]); // the records on screen (record navigation in the form)
   const [listError, setListError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
   const [viewMode, setViewMode] = useState('list');
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [formLoading, setFormLoading] = useState(false);
@@ -26,48 +28,51 @@ export default function SecurityMaster({ screen }) {
   const notify = useNotify();
   const { refreshAccess } = useAuth();
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      const [records, models, groups, privileges] = await Promise.all([
-        service.getAll(),
-        ...[LOOKUP_ENDPOINTS.models, LOOKUP_ENDPOINTS.groups, LOOKUP_ENDPOINTS.privileges]
-          .map((endpoint) => relationCacheService.getRelationRecords(endpoint)),
-      ]);
-      setData(Array.isArray(records) ? records : []);
-      setLookups({ models, groups, privileges });
-    } catch (err) {
-      setListError(err.message || `Failed to load ${config.title.toLowerCase()}.`);
-    } finally {
-      setLoading(false);
-    }
-  }, [service, config.title]);
+  const server = useMemo(() => ({
+    model: config.serverModel,
+    mapRecord: config.mapRecord,
+    sortFields: config.sortFields,
+    reloadKey,
+  }), [config, reloadKey]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  // Names for the list columns (model label, group names, ...)
-  const rows = useMemo(() => data.map((row) => config.decorate?.(row, lookups) || row), [data, lookups, config]);
-
-  const handleOpenForm = (record = null) => {
-    setSelectedRecord(record);
-    setFormError(null);
-    setFieldErrors({});
-    setViewMode('form');
-  };
+  const openRequest = useRef(0);
   const handleBackToList = () => {
+    openRequest.current += 1;
     setSelectedRecord(null);
     setFormError(null);
     setFieldErrors({});
     setViewMode('list');
+  };
+  // The form shows the record as the API returns it (a group with its access rules, ...).
+  const handleOpenForm = async (record = null) => {
+    const request = ++openRequest.current;
+    setFormError(null);
+    setFieldErrors({});
+    if (!record?.id) {
+      setSelectedRecord(record);
+      setViewMode('form');
+      return;
+    }
+    setFormLoading(true);
+    try {
+      const detailed = await service.getById(record.id);
+      if (request !== openRequest.current) return;
+      setSelectedRecord(detailed);
+      setViewMode('form');
+    } catch (err) {
+      if (request !== openRequest.current) return;
+      notify.error(err.message || 'Failed to load the record.');
+      handleBackToList();
+    } finally {
+      if (request === openRequest.current) setFormLoading(false);
+    }
   };
 
   // Group / privilege names are cached for dropdowns; the signed-in user's own rights may change too.
   const afterChange = () => {
     Object.values(LOOKUP_ENDPOINTS).forEach((endpoint) => relationCacheService.clear(endpoint));
     refreshAccess();
+    refresh();
   };
 
   const handleSave = async (formData) => {
@@ -79,7 +84,6 @@ export default function SecurityMaster({ screen }) {
     try {
       const saved = isExisting ? await service.update(selectedRecord.id, payload) : await service.create(payload);
       afterChange();
-      await loadData();
       notify.success(isExisting ? MESSAGES.updated : MESSAGES.created);
       const nextRecord = savedRecordOf(saved, payload, selectedRecord);
       if (nextRecord) setSelectedRecord(nextRecord);
@@ -98,26 +102,27 @@ export default function SecurityMaster({ screen }) {
       await service.delete(id);
       afterChange();
       notify.success(MESSAGES.deleted);
-      setData((prev) => prev.filter((item) => item.id !== id));
     } catch (err) {
       setListError(err.message || 'Failed to delete.');
     }
   };
 
-  useRecordRoute({ viewMode, selectedRecord, data, loading, onOpen: handleOpenForm, onClose: handleBackToList });
+  // A record opened by its URL may not be on the page loaded: the form loads it by id.
+  useRecordRoute({
+    viewMode, selectedRecord, data, onOpen: handleOpenForm, onClose: handleBackToList,
+    lookup: (id) => data.find((item) => String(item.id) === String(id)) || (/^\d+$/.test(id) ? { id: Number(id) } : null),
+  });
 
   if (viewMode === 'form' && screen === 'groups') {
     return (
       <GroupForm
         record={selectedRecord}
         records={data}
-        lookups={lookups}
         onNavigate={(rec) => handleOpenForm(rec)}
         onNew={() => handleOpenForm(null)}
         onBack={handleBackToList}
         onSaved={async (saved) => {
           afterChange();
-          await loadData();
           const fresh = saved?.id ? await service.getById(saved.id).catch(() => saved) : saved;
           setSelectedRecord(fresh);
         }}
@@ -145,10 +150,11 @@ export default function SecurityMaster({ screen }) {
   return (
     <DynamicListView
       config={config}
-      data={rows}
-      loading={loading}
+      data={data}
+      server={server}
+      onRowsChange={setData}
       error={listError}
-      onRowClick={(rec) => handleOpenForm(data.find((item) => item.id === rec.id) || rec)}
+      onRowClick={(rec) => handleOpenForm(rec)}
       onCreateClick={() => handleOpenForm(null)}
       onDeleteClick={handleDelete}
       breadcrumbs={[{ label: 'Settings' }, { label: config.title }]}

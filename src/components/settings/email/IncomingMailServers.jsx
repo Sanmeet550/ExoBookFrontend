@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
   Table, TableBody, TableCell, TableHead, TableRow, Typography,
@@ -89,10 +89,13 @@ const savedPasswordConfig = withSavedPasswordHint(incomingMailServersConfig);
 // Labels for the list columns (the form keeps the raw values).
 const decorate = (server) => ({
   ...server,
+  company_name: server.company_name ?? server.company_id__display ?? null,
   server_type_label: labelOf(SERVER_TYPES, server.server_type),
   encryption_label: labelOf(ENCRYPTIONS, server.encryption),
   last_fetch_status_label: STATUS_LABELS[server.last_fetch_status] || server.last_fetch_status,
 });
+// Display columns sorted on the server by a model field.
+const SORT_FIELDS = { server_type_label: 'server_type', last_fetch_status_label: 'last_fetch_status', encryption_label: 'encryption', company_name: 'company_id' };
 
 
 function FetchHistoryDialog({ server, open, onClose }) {
@@ -153,8 +156,7 @@ function FetchHistoryDialog({ server, open, onClose }) {
 }
 
 export default function IncomingMailServers() {
-  const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState([]); // the records on screen (record navigation in the form)
   const [listError, setListError] = useState(null);
   const [viewMode, setViewMode] = useState('list');
   const [selectedRecord, setSelectedRecord] = useState(null);
@@ -167,43 +169,52 @@ export default function IncomingMailServers() {
   const { activeCompanyId } = useCompany();
   const pKey = incomingMailServersConfig.primaryKey;
 
-  // Reloaded when the active company changes: only that company's servers are visible.
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      const records = await incomingMailServerService.getAll();
-      setData(Array.isArray(records) ? records.map(decorate) : []);
-    } catch (err) {
-      setListError(err.message || 'Failed to load incoming mail servers.');
-    } finally {
-      setLoading(false);
-    }
-  }, [activeCompanyId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
+  // One page at a time from the server (POST /records/<table>/search: never the password, only the active
+  // company's servers): reloaded when the active company changes.
+  const server = useMemo(() => ({
+    model: incomingMailServersConfig.chatterModel, mapRecord: decorate, sortFields: SORT_FIELDS,
+    reloadKey: `${reloadKey}-${activeCompanyId}`,
+  }), [reloadKey, activeCompanyId]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const handleOpenForm = (record = null) => {
-    setSelectedRecord(record);
+  // The form shows the server as the API returns it (has_password...); a record opened by its URL may not be
+  // on the page loaded.
+  const openRequest = useRef(0);
+  const handleOpenForm = async (record = null) => {
+    const request = ++openRequest.current;
     setFormError(null);
     setFieldErrors({});
-    setViewMode('form');
+    if (!record?.[pKey]) {
+      setSelectedRecord(record);
+      setViewMode('form');
+      return;
+    }
+    try {
+      const fresh = decorate(await incomingMailServerService.getById(record[pKey]));
+      if (request !== openRequest.current) return;
+      setSelectedRecord(fresh);
+      setViewMode('form');
+    } catch (err) {
+      if (request !== openRequest.current) return;
+      notify.error(err.message || 'Failed to load the server.');
+      handleBackToList();
+    }
   };
 
-  const handleBackToList = () => {
+  function handleBackToList() {
+    openRequest.current += 1;
     setSelectedRecord(null);
     setFormError(null);
     setFieldErrors({});
     setViewMode('list');
-  };
+  }
 
   /** Re-reads one server (after Test / Fetch / Archive) so the form shows the new status. */
   const refreshSelected = async (id) => {
     const fresh = decorate(await incomingMailServerService.getById(id));
     setSelectedRecord(fresh);
-    setData((prev) => prev.map((row) => (row[pKey] === id ? fresh : row)));
+    refresh();
     return fresh;
   };
 
@@ -235,7 +246,7 @@ export default function IncomingMailServers() {
       const saved = isExisting
         ? await incomingMailServerService.update(selectedRecord[pKey], payload)
         : await incomingMailServerService.create(payload);
-      await loadData();
+      refresh();
       notify.success(isExisting ? MESSAGES.updated : MESSAGES.created);
       const nextRecord = savedRecordOf(saved, payload, selectedRecord);
       if (nextRecord) setSelectedRecord(decorate({ ...nextRecord, password: undefined }));
@@ -253,7 +264,7 @@ export default function IncomingMailServers() {
     try {
       await incomingMailServerService.delete(id);
       notify.success(MESSAGES.deleted);
-      setData((prev) => prev.filter((item) => item[pKey] !== id));
+      refresh();
     } catch (err) {
       setListError(err.message || 'Failed to delete the incoming mail server.');
     }
@@ -296,7 +307,10 @@ export default function IncomingMailServers() {
     notify.success(active ? 'Server activated.' : MESSAGES.archived);
   });
 
-  useRecordRoute({ viewMode, selectedRecord, data, loading, onOpen: handleOpenForm, onClose: handleBackToList });
+  useRecordRoute({
+    viewMode, selectedRecord, data, onOpen: handleOpenForm, onClose: handleBackToList,
+    lookup: (id) => data.find((item) => String(item[pKey]) === String(id)) || (/^\d+$/.test(id) ? { [pKey]: Number(id) } : null),
+  });
 
   const breadcrumbs = [
     { label: 'Settings' },
@@ -357,12 +371,14 @@ export default function IncomingMailServers() {
     <DynamicListView
       config={incomingMailServersConfig}
       data={data}
-      loading={loading}
+      server={server}
+      onRowsChange={setData}
       error={listError}
       onRowClick={(rec) => handleOpenForm(rec)}
       onCreateClick={() => handleOpenForm(null)}
       onEditClick={(rec) => handleOpenForm(rec)}
       onDeleteClick={handleDelete}
+      onRefresh={refresh}
       breadcrumbs={breadcrumbs}
     />
   );

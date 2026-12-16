@@ -5,6 +5,8 @@ import {
 } from '@mui/material';
 import { PostAddOutlined, RefreshOutlined } from '@mui/icons-material';
 import { DynamicListView } from '../common';
+import Many2oneField from '../common/Many2oneField';
+import { searchService } from '../../services/searchService';
 import { useAuth } from '../../context/AuthContext';
 import { useCompany } from '../../context/CompanyContext';
 import { useNotify } from '../../context/NotificationContext';
@@ -49,6 +51,7 @@ export function JournalItems() {
   const [filters, setFilters] = useState({ account_id: null, product_id: null, date_from: '', date_to: '', include_draft: false });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [productNames, setProductNames] = useState(() => new Map());
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -66,13 +69,25 @@ export function JournalItems() {
     loadData();
   }, [loadData]);
 
+  // Names of the products of the items shown (one request), instead of the whole product list.
+  useEffect(() => {
+    const ids = rows.map((l) => l.product_id).filter(Boolean);
+    if (!ids.length) return undefined;
+    let alive = true;
+    searchService.names('product', ids).then((names) => alive && setProductNames(new Map(names))).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [rows]);
+  const productName = (id) => (id ? productNames.get(id) ?? `#${id}` : '');
+
   const set = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
   const data = rows.map((l) => ({
     ...l,
     move_name: l.move_name || '(draft)',
     account_label: lookups.name.account(l.account_id),
     label: l.name || l.ref || '',
-    product_label: lookups.name.product(l.product_id),
+    product_label: productName(l.product_id),
     type_label: LINE_TYPES[l.line_type] || l.line_type,
     debit_label: isZero(l.debit) ? '' : fmtQty(l.debit),
     credit_label: isZero(l.credit) ? '' : fmtQty(l.credit),
@@ -88,9 +103,10 @@ export function JournalItems() {
         <Autocomplete size="small" sx={{ width: 260 }} options={lookups.options.accounts} value={option(lookups.options.accounts, filters.account_id)}
           isOptionEqualToValue={(a, b) => a.value === b.value} onChange={(_, v) => set('account_id', v?.value || null)}
           renderInput={(params) => <TextField {...params} label="Account" InputLabelProps={{ shrink: true, sx: { fontSize: '0.75rem' } }} />} />
-        <Autocomplete size="small" sx={{ width: 220 }} options={lookups.options.products} value={option(lookups.options.products, filters.product_id)}
-          isOptionEqualToValue={(a, b) => a.value === b.value} onChange={(_, v) => set('product_id', v?.value || null)}
-          renderInput={(params) => <TextField {...params} label="Product" InputLabelProps={{ shrink: true, sx: { fontSize: '0.75rem' } }} />} />
+        <Box sx={{ width: 220 }}>
+          <Many2oneField label="Product" model="product" value={filters.product_id} fontSize="0.75rem"
+            onChange={(id) => set('product_id', id || null)} />
+        </Box>
         <TextField label="From" type="date" size="small" sx={{ width: 150 }} value={filters.date_from} onChange={(e) => set('date_from', e.target.value)} {...fieldSx} />
         <TextField label="To" type="date" size="small" sx={{ width: 150 }} value={filters.date_to} onChange={(e) => set('date_to', e.target.value)} {...fieldSx} />
         <FormControlLabel sx={{ '& .MuiFormControlLabel-label': { fontSize: '0.75rem' } }}

@@ -42,11 +42,14 @@ export const amountOf = (value) => {
 };
 
 /**
- * useAccountLookups(): { ready, accounts, journals, partners, products, categories, name: {account(id),
- * journal(id), partner(id), product(id), category(id)}, options: {accounts, activeAccounts, journals,
- * partners, products, categories} }
+ * useAccountLookups({ categories }): { ready, accounts, journals, categories, name: {account(id), journal(id),
+ * category(id)}, options: {accounts, activeAccounts, journals, categories} }
+ *
+ * The chart of accounts and the journals (small, per company) are loaded whole; product categories only when
+ * `categories` is true. Partners and products are never downloaded: their fields search the server as you type
+ * (Many2oneField `model`), and their names come from searchService.names.
  */
-export function useAccountLookups({ reload = 0 } = {}) {
+export function useAccountLookups({ reload = 0, categories: withCategories = false } = {}) {
   const { activeCompanyId } = useCompany();
   const [state, setState] = useState({ ready: false });
 
@@ -54,23 +57,21 @@ export function useAccountLookups({ reload = 0 } = {}) {
     let alive = true;
     const safe = (promise) => promise.then((rows) => (Array.isArray(rows) ? rows : [])).catch(() => []);
     Promise.all([
-      safe(accountService.getAll()), safe(journalService.getAll()), safe(apiClient.get('/partner/view/all')),
-      safe(apiClient.get('/product/view/all')), safe(apiClient.get('/product-category/view/all')),
-    ]).then(([accounts, journals, partners, products, categories]) => {
-      if (alive) setState({ ready: true, accounts, journals, partners, products, categories });
+      safe(accountService.getAll()), safe(journalService.getAll()),
+      withCategories ? safe(apiClient.get('/product-category/view/all')) : Promise.resolve([]),
+    ]).then(([accounts, journals, categories]) => {
+      if (alive) setState({ ready: true, accounts, journals, categories });
     });
     return () => {
       alive = false;
     };
-  }, [activeCompanyId, reload]);
+  }, [activeCompanyId, reload, withCategories]);
 
   return useMemo(() => {
     const list = (key) => state[key] || [];
     const map = (key) => new Map(list(key).map((row) => [row.id, row]));
-    const byId = { accounts: map('accounts'), journals: map('journals'), partners: map('partners'),
-      products: map('products'), categories: map('categories') };
+    const byId = { accounts: map('accounts'), journals: map('journals'), categories: map('categories') };
     const accountLabel = (a) => `${a.code} ${a.name}`;
-    const productLabel = (p) => (p.default_code ? `[${p.default_code}] ${p.name}` : p.name);
     const categoryLabel = (c) => c.complete_name || c.name;
     const nameOf = (key, fmt) => (id) => {
       if (!id) return '';
@@ -82,15 +83,12 @@ export function useAccountLookups({ reload = 0 } = {}) {
       byId,
       name: {
         account: nameOf('accounts', accountLabel), journal: nameOf('journals', (j) => j.name),
-        partner: nameOf('partners', (p) => p.name), product: nameOf('products', productLabel),
         category: nameOf('categories', categoryLabel),
       },
       options: {
         accounts: list('accounts').map((a) => ({ value: a.id, label: accountLabel(a) })),
         activeAccounts: list('accounts').filter((a) => !a.deprecated).map((a) => ({ value: a.id, label: accountLabel(a) })),
         journals: list('journals').filter((j) => j.active !== false).map((j) => ({ value: j.id, label: `${j.name} (${j.code})` })),
-        partners: list('partners').map((p) => ({ value: p.id, label: p.name })),
-        products: list('products').map((p) => ({ value: p.id, label: productLabel(p) })),
         categories: list('categories').map((c) => ({ value: c.id, label: categoryLabel(c) })),
       },
     };

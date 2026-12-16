@@ -111,7 +111,7 @@ export function Journals() {
 
 // ---------------------------------------------------------------- stock accounts
 export function StockAccounts() {
-  const lookups = useAccountLookups();
+  const lookups = useAccountLookups({ categories: true });
   const load = useCallback(() => stockMappingService.getAll(), []);
   const accountFields = (existing) => MAPPING_FIELDS.map(([name, label]) => ({
     name, label, type: 'selection', options: lookups.options.activeAccounts, searchable: true, readOnly: existing, cols: 2,

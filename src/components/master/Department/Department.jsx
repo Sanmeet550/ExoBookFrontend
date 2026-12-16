@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import useRecordRoute from '../../../navigation/useRecordRoute';
+import useServerRecords from '../useServerRecords';
 import { MESSAGES, savedRecordOf, useNotify } from '../../../context/NotificationContext';
 import { DynamicListView, DynamicFormView } from '../../common';
 import { departmentService } from '../../../services/resources/departmentService';
@@ -20,14 +21,16 @@ export const departmentConfig = {
   columns: [
     { field: 'id', headerName: 'ID', width: 80, sortable: true },
     { field: 'name', headerName: 'Department Name', flex: 1, sortable: true },
-    { field: 'company_id', headerName: 'Company ID', width: 130 },
+    { field: 'company_id__display', headerName: 'Company', width: 160, sortable: false },
   ],
   formFields: MODEL_METADATA.department.fields,
 };
 
+// One page at a time from the server (POST /records/department/search).
+const SERVER = { model: 'department', service: departmentService };
+
 export default function Department() {
-  const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const { data, setData, server, refresh, fetchRecord, lookup } = useServerRecords(SERVER);
   const [listError, setListError] = useState(null);
 
   const [viewMode, setViewMode] = useState('list');
@@ -37,27 +40,18 @@ export default function Department() {
   const [fieldErrors, setFieldErrors] = useState({});
   const notify = useNotify();
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      const records = await departmentService.getAll();
-      setData(Array.isArray(records) ? records : []);
-    } catch (err) {
-      setListError(err.message || 'Failed to load departments.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const handleOpenForm = (record = null) => {
-    setSelectedRecord(record);
+  // The list rows hold the listed columns only: the form loads the whole record.
+  const handleOpenForm = async (record = null) => {
     setFormError(null);
     setFieldErrors({});
+    let full = record;
+    if (record?.id) {
+      setFormLoading(true);
+      full = await fetchRecord(record);
+      setFormLoading(false);
+      if (!full) return;
+    }
+    setSelectedRecord(full);
     setViewMode('form');
   };
 
@@ -88,7 +82,7 @@ export default function Department() {
       } else {
         savedRecord = await departmentService.create(payload);
       }
-      await loadData();
+      refresh();
       notify.success(isExisting ? MESSAGES.updated : MESSAGES.created);
       // Stay on the form: a created record continues as an existing one (its id goes into the URL).
       const nextRecord = savedRecordOf(savedRecord, payload, selectedRecord);
@@ -109,14 +103,14 @@ export default function Department() {
     try {
       await departmentService.delete(id);
       notify.success(MESSAGES.deleted);
-      setData((prev) => prev.filter((item) => item[departmentConfig.primaryKey] !== id));
+      refresh();
     } catch (err) {
       setListError(err.message || 'Failed to delete department.');
     }
   };
 
   // URL <-> screen sync: refresh, deep links and Back/Forward reopen the same record.
-  useRecordRoute({ viewMode, selectedRecord, data, loading, onOpen: handleOpenForm, onClose: handleBackToList });
+  useRecordRoute({ viewMode, selectedRecord, data, lookup, onOpen: handleOpenForm, onClose: handleBackToList });
 
   const breadcrumbs = [
     { label: 'Master' },
@@ -149,7 +143,9 @@ export default function Department() {
     <DynamicListView
       config={departmentConfig}
       data={data}
-      loading={loading}
+      server={server}
+      onRowsChange={setData}
+      loading={formLoading}
       error={listError}
       onRowClick={(rec) => handleOpenForm(rec)}
       onCreateClick={() => handleOpenForm(null)}

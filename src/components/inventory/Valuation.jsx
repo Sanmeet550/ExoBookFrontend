@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField,
   Typography,
@@ -18,8 +18,9 @@ import { actionSx, errorText, fmtQty, useStockLookups } from './stockShared';
  * Inventory > Valuation screens (backend: api/valuation.py). INVENTORY_VALUATION_LOGIC.md.
  *
  *   Stock Valuation     quantity, value and unit cost per product (at a date); standard price / revaluation
- *   Valuation Layers    every valuation entry (read-only: corrections are new layers)
- *   Inventory Periods   close a month (snapshots), reopen with a reason
+ *   Valuation Layers    every valuation entry (read-only: corrections are new layers), one page at a time
+ *   Inventory Periods   close a month (snapshots), reopen with a reason, one page at a time
+ * (Layers and Periods load from the generic search, POST /records/{model}/search; Stock Valuation is a report.)
  */
 export const COSTING_LABELS = { average: 'Average (AVCO)', fifo: 'FIFO', standard: 'Standard' };
 export const LAYER_KINDS = {
@@ -243,78 +244,67 @@ export function StockValuation() {
 }
 
 // ---------------------------------------------------------------- Valuation Layers
+const CORRECTIONS = ['revaluation', 'landed_cost', 'price_diff', 'negative_correction', 'rounding'];
+
 const layersConfig = {
   title: 'Valuation Layers',
   registryModel: 'stock_valuation_layer',
   subtitle: 'Every valuation entry: corrections are new entries, never edits',
   primaryKey: 'id',
   readOnly: true,
+  defaultOrderBy: 'date_label',
+  defaultOrder: 'desc',
   searchFilters: [
-    { key: 'in', label: 'Incoming', group: 'dir', domain: { match: 'all', conditions: [{ field: 'is_in', operator: '=', value: true }] } },
-    { key: 'out', label: 'Outgoing', group: 'dir', domain: { match: 'all', conditions: [{ field: 'is_out', operator: '=', value: true }] } },
-    { key: 'corrections', label: 'Corrections', group: 'kind', domain: { match: 'all', conditions: [{ field: 'is_correction', operator: '=', value: true }] } },
-    { key: 'provisional', label: 'Provisional', group: 'kind', domain: { match: 'all', conditions: [{ field: 'is_provisional', operator: '=', value: true }] } },
+    { key: 'in', label: 'Incoming', group: 'dir', domain: { match: 'all', conditions: [{ field: 'quantity', operator: '>', value: 0 }] } },
+    { key: 'out', label: 'Outgoing', group: 'dir', domain: { match: 'all', conditions: [{ field: 'quantity', operator: '<', value: 0 }] } },
+    { key: 'corrections', label: 'Corrections', group: 'kind', domain: { match: 'all', conditions: [{ field: 'layer_kind', operator: 'in', value: CORRECTIONS }] } },
+    { key: 'provisional', label: 'Provisional', group: 'kind', domain: { match: 'all', conditions: [{ field: 'is_provisional', operator: 'true' }] } },
   ],
   columns: [
     { field: 'date_label', headerName: 'Date', width: 140, sortable: true },
-    { field: 'product_name', headerName: 'Product', flex: 1.4, sortable: true },
+    { field: 'product_name', headerName: 'Product', flex: 1.4 },
     { field: 'kind_label', headerName: 'Type', width: 150, sortable: true },
     { field: 'description', headerName: 'Reference', flex: 1.2 },
-    { field: 'quantity_label', headerName: 'Quantity', width: 100, align: 'right' },
-    { field: 'unit_cost_label', headerName: 'Unit Cost', width: 110, align: 'right' },
-    { field: 'value_label', headerName: 'Value', width: 120, align: 'right' },
+    { field: 'quantity_label', headerName: 'Quantity', width: 100, align: 'right', sortable: true },
+    { field: 'unit_cost_label', headerName: 'Unit Cost', width: 110, align: 'right', sortable: true },
+    { field: 'value_label', headerName: 'Value', width: 120, align: 'right', sortable: true },
     { field: 'remaining_label', headerName: 'Remaining', width: 100, align: 'right' },
     { field: 'method_label', headerName: 'Costing', width: 110 },
   ],
 };
-
-const CORRECTIONS = new Set(['revaluation', 'landed_cost', 'price_diff', 'negative_correction', 'rounding']);
+const LAYER_SORT_FIELDS = {
+  date_label: 'valuation_date', kind_label: 'layer_kind', quantity_label: 'quantity', unit_cost_label: 'unit_cost',
+  value_label: 'value',
+};
+const layerRow = (l) => ({
+  ...l,
+  date_label: formatDateTime(l.valuation_date),
+  product_name: l.product_id__display || '',
+  kind_label: `${LAYER_KINDS[l.layer_kind] || l.layer_kind}${l.is_provisional ? ' (provisional)' : ''}`,
+  quantity_label: fmtQty(l.quantity),
+  unit_cost_label: fmtQty(l.unit_cost),
+  value_label: fmtQty(l.value),
+  remaining_label: /[1-9]/.test(String(l.remaining_qty)) ? fmtQty(l.remaining_qty) : '',
+  method_label: COSTING_LABELS[l.costing_method] || l.costing_method,
+});
+const NO_ROWS = [];
 
 export function ValuationLayers() {
   const { activeCompanyId } = useCompany();
-  const lookups = useStockLookups();
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setRows(await valuationService.layers({ limit: 2000 }));
-    } catch (err) {
-      setError(errorText(err, 'Failed to load the valuation layers.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [activeCompanyId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const data = rows.map((l) => ({
-    ...l,
-    date_label: formatDateTime(l.valuation_date),
-    product_name: lookups.name.product(l.product_id),
-    kind_label: `${LAYER_KINDS[l.layer_kind] || l.layer_kind}${l.is_provisional ? ' (provisional)' : ''}`,
-    quantity_label: fmtQty(l.quantity),
-    unit_cost_label: fmtQty(l.unit_cost),
-    value_label: fmtQty(l.value),
-    remaining_label: /[1-9]/.test(String(l.remaining_qty)) ? fmtQty(l.remaining_qty) : '',
-    method_label: COSTING_LABELS[l.costing_method] || l.costing_method,
-    is_in: !isNegative(l.quantity) && /[1-9]/.test(String(l.quantity)),
-    is_out: isNegative(l.quantity),
-    is_correction: CORRECTIONS.has(l.layer_kind),
-  }));
+  const [reloadKey, setReloadKey] = useState(0);
+  const server = useMemo(() => ({
+    model: 'stock_valuation_layer',
+    mapRecord: layerRow,
+    sortFields: LAYER_SORT_FIELDS,
+    reloadKey: `${reloadKey}-${activeCompanyId}`,
+  }), [reloadKey, activeCompanyId]);
 
   return (
     <DynamicListView
       config={layersConfig}
-      data={data}
-      loading={loading || !lookups.ready}
-      error={error}
-      onRefresh={loadData}
+      data={NO_ROWS}
+      server={server}
+      onRefresh={() => setReloadKey((key) => key + 1)}
       breadcrumbs={[{ label: 'Inventory' }, { label: 'Valuation Layers' }]}
     />
   );
@@ -340,39 +330,27 @@ const periodsConfig = {
     { field: 'reopen_reason', headerName: 'Last Reopen Reason', flex: 1 },
   ],
 };
+const periodRow = (p) => ({
+  ...p,
+  state_label: PERIOD_STATES[p.state] || p.state,
+  closed_label: p.state === 'closed' ? formatDateTime(p.closed_at) : '',
+});
 
 export function InventoryPeriods() {
   const notify = useNotify();
   const { activeCompanyId } = useCompany();
   const { can } = useAuth();
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
   const [dialog, setDialog] = useState(null);   // {mode: 'create' | 'manage', period, date_from, date_to, name, reason}
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState(null);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setRows(await periodService.getAll());
-    } catch (err) {
-      setError(errorText(err, 'Failed to load the periods.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [activeCompanyId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const data = rows.map((p) => ({
-    ...p,
-    state_label: PERIOD_STATES[p.state] || p.state,
-    closed_label: p.state === 'closed' ? formatDateTime(p.closed_at) : '',
-  }));
+  const [reloadKey, setReloadKey] = useState(0);
+  const loadData = useCallback(() => setReloadKey((key) => key + 1), []);
+  const server = useMemo(() => ({
+    model: 'inventory_period',
+    mapRecord: periodRow,
+    sortFields: { state_label: 'state', closed_label: 'closed_at' },
+    reloadKey: `${reloadKey}-${activeCompanyId}`,
+  }), [reloadKey, activeCompanyId]);
 
   const run = async (action, message) => {
     setBusy(true);
@@ -403,10 +381,9 @@ export function InventoryPeriods() {
     <Box>
       <DynamicListView
         config={{ ...periodsConfig, readOnly: !can('inventory_period', 'create') }}
-        data={data}
-        loading={loading}
-        error={error}
-        onRowClick={(row) => { setDialogError(null); setDialog({ mode: 'manage', period: rows.find((r) => r.id === row.id), reason: '' }); }}
+        data={NO_ROWS}
+        server={server}
+        onRowClick={(row) => { setDialogError(null); setDialog({ mode: 'manage', period: row, reason: '' }); }}
         onCreateClick={create}
         onRefresh={loadData}
         breadcrumbs={[{ label: 'Inventory' }, { label: 'Inventory Periods' }]}

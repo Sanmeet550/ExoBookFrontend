@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Box,
   Grid,
@@ -32,11 +32,9 @@ import useUnsavedWarning from '../../navigation/useUnsavedWarning';
 import { openTransfers } from '../../navigation/recordLinks';
 import { useAuth } from '../../context/AuthContext';
 import { todayInUserZone } from '../../utils/dateTime';
-import { contactService } from '../../services/resources/contactService';
 import { currencyService } from '../../services/resources/currencyService';
-import { companyService } from '../../services/resources/companyService';
 import { productService } from '../../services/resources/productService';
-import apiClient from '../../services/apiClient';
+import { searchService } from '../../services/searchService';
 import { useCompany } from '../../context/CompanyContext';
 
 /**
@@ -48,6 +46,9 @@ import { useCompany } from '../../context/CompanyContext';
  * - Multi-Company: Automatically preselects globally active company on new orders, while strictly preserving existing order company.
  * - Currency: follows the company (a new order takes its company's currency; changing the company takes the new
  *   company's currency). It can still be changed by hand afterwards.
+ * - Dropdowns (customer, currency, company, warehouse, line products) search the server as you type
+ *   (Many2oneField `model`): no table is downloaded for its options. Picking a product loads that product
+ *   (GET /product/view/{id}) for its price.
  * - Deliveries: confirming the order creates its delivery (Inventory > Transfers). The Delivery smart button opens
  *   it (or the list of the order's deliveries, backorders and returns), like the Receipt button of purchase orders.
  */
@@ -83,7 +84,7 @@ export default function SaleOrderFormView({
   onBack,
 }) {
   const isEditMode = Boolean(initialData && initialData.id);
-  const { activeCompanyId } = useCompany();
+  const { activeCompanyId, companies } = useCompany();
   const { can } = useAuth();
 
   // Record Navigation Indices
@@ -94,13 +95,12 @@ export default function SaleOrderFormView({
   // Tab State: 0: Order Lines, 1: Other Info, 2: Customer Notes
   const [currentTab, setCurrentTab] = useState(0);
 
-  // Lookup options loaded from FastAPI
-  const [partners, setPartners] = useState([]);
-  const [currencies, setCurrencies] = useState([]);
-  const [companies, setCompanies] = useState([]);
-  const [warehouses, setWarehouses] = useState([]);
-  const [products, setProducts] = useState([]);
-  const productOptions = products.map((p) => ({ value: p.id, label: `${p.name} (${p.code || 'No SKU'})` }));
+  // Names of the lines' products, asked for once for the whole order (before the line fields mount, so
+  // their own name requests join this one instead of one request per line).
+  useMemo(() => {
+    const ids = (initialData?.order_lines || []).map((line) => line.product_id).filter(Boolean);
+    if (ids.length) searchService.names('product', ids).catch(() => {});
+  }, [initialData]);
 
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState(null);
@@ -167,20 +167,32 @@ export default function SaleOrderFormView({
     setIsDirty(false);
   }, [initialData, isEditMode, activeCompanyId]);
 
-  // Load lookup options from FastAPI
+  // A new order proposes the company's first warehouse (the backend would use it too when none is sent).
   useEffect(() => {
-    contactService.getAll().then((data) => setPartners(Array.isArray(data) ? data : [])).catch(() => {});
-    currencyService.getAll().then((data) => setCurrencies(Array.isArray(data) ? data : [])).catch(() => {});
-    companyService.getAll().then((data) => setCompanies(Array.isArray(data) ? data : [])).catch(() => {});
-    productService.getAll().then((data) => setProducts(Array.isArray(data) ? data : [])).catch(() => {});
+    if (isEditMode || orderHeader.warehouse_id) return undefined;
+    let cancelled = false;
+    const domain = orderHeader.company_id ? [['company_id', '=', Number(orderHeader.company_id)]] : [];
+    searchService.nameSearch('warehouse', '', 1, domain)
+      .then((rows) => {
+        const first = rows?.[0]?.id;
+        if (cancelled || !first) return;
+        setOrderHeader((prev) => (prev.warehouse_id ? prev : { ...prev, warehouse_id: first }));
+        if (!initialHeaderRef.current.warehouse_id) initialHeaderRef.current = { ...initialHeaderRef.current, warehouse_id: first };
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [isEditMode, orderHeader.company_id, orderHeader.warehouse_id]);
 
-    // Try fetching warehouses if available
-    apiClient.get('/warehouse/view/all')
-      .then((data) => setWarehouses(Array.isArray(data) ? data : []))
-      .catch(() => {
-        setWarehouses([]);
-      });
-  }, []);
+  // The currency symbol of the amounts: the selected currency only.
+  const [symbol, setSymbol] = useState('');
+  useEffect(() => {
+    if (!orderHeader.currency_id) { setSymbol(''); return undefined; }
+    let cancelled = false;
+    currencyService.getById(orderHeader.currency_id)
+      .then((currency) => { if (!cancelled) setSymbol(currency?.symbol || ''); })
+      .catch(() => { if (!cancelled) setSymbol(''); });
+    return () => { cancelled = true; };
+  }, [orderHeader.currency_id]);
 
   const companyCurrency = (companyId) => companies.find((c) => Number(c.id) === Number(companyId))?.currency_id || '';
 
@@ -190,6 +202,7 @@ export default function SaleOrderFormView({
       // The currency follows the company: a new company brings its own currency.
       if (field === 'company_id' && Number(value) !== Number(prev.company_id)) {
         next.currency_id = companyCurrency(value) || prev.currency_id;
+        if (!isEditMode) next.warehouse_id = ''; // a new order then proposes the new company's warehouse
       }
       return next;
     });
@@ -213,33 +226,35 @@ export default function SaleOrderFormView({
     setOrderLines((prev) => {
       const updated = [...prev];
       updated[index] = { ...updated[index], [field]: value };
-
-      // Auto-populate price and description when product is selected
-      if (field === 'product_id') {
-        const prod = products.find((p) => p.id === Number(value));
-        if (prod) {
-          if (!updated[index].description) {
-            updated[index].description = prod.name;
-          }
-          if (prod.sales_price) {
-            updated[index].price_unit = prod.sales_price;
-          }
-        }
-      }
-
       return updated;
     });
   };
 
+  /** Picking a product loads that product (not the whole catalogue) for its description and price. */
+  const handleProductChange = async (index, productId) => {
+    const lineId = orderLines[index]?.id;
+    handleLineChange(index, 'product_id', productId);
+    if (!productId) return;
+    try {
+      const prod = await productService.getById(productId);
+      if (!prod) return;
+      setOrderLines((prev) => prev.map((line) => {
+        if (line.id !== lineId || Number(line.product_id) !== Number(productId)) return line; // changed meanwhile
+        return {
+          ...line,
+          description: line.description || prod.name,
+          price_unit: prod.sales_price ? prod.sales_price : line.price_unit,
+        };
+      }));
+    } catch {
+      // the line keeps the product; price and description stay as typed
+    }
+  };
+
   const handleAddLine = () => {
     setIsDirty(true);
-    const newLine = {
-      id: `line-${Date.now()}`,
-      product_id: products[0]?.id || '',
-      description: products[0]?.name || 'Product item',
-      quantity: 1,
-      price_unit: products[0]?.sales_price || 0,
-    };
+    // A new line starts empty: pick its product.
+    const newLine = { id: `line-${Date.now()}`, product_id: '', description: '', quantity: 1, price_unit: 0 };
     setOrderLines((prev) => [...prev, newLine]);
   };
 
@@ -260,7 +275,6 @@ export default function SaleOrderFormView({
     return acc + qty * price;
   }, 0);
 
-  const symbol = currencies.find((c) => Number(c.id) === Number(orderHeader.currency_id))?.symbol || '';
   const money = (value) => `${symbol ? `${symbol} ` : ''}${Number(value || 0).toFixed(2)}`;
 
   const totalTaxes = (untaxedAmount * 15) / 100;
@@ -306,7 +320,7 @@ export default function SaleOrderFormView({
       partner_id: Number(orderHeader.partner_id),
       currency_id: Number(orderHeader.currency_id),
       // The warehouse shown in the dropdown; left out when none, so the backend uses the company's warehouse.
-      warehouse_id: Number(orderHeader.warehouse_id || warehouses[0]?.id) || undefined,
+      warehouse_id: Number(orderHeader.warehouse_id) || undefined,
       company_id: Number(orderHeader.company_id),
       validity_date: orderHeader.validity_date || undefined,
       client_order_ref: orderHeader.client_order_ref || undefined,
@@ -438,7 +452,7 @@ export default function SaleOrderFormView({
             <Many2oneField
               label="Customer (Partner)"
               value={orderHeader.partner_id}
-              options={partners.map((p) => ({ value: p.id, label: p.email ? `${p.name} (${p.email})` : p.name }))}
+              model="partner"
               onChange={(id) => handleHeaderChange('partner_id', id)}
               required
             />
@@ -459,7 +473,7 @@ export default function SaleOrderFormView({
             <Many2oneField
               label="Currency"
               value={orderHeader.currency_id}
-              options={currencies.map((c) => ({ value: c.id, label: `${c.name} - ${c.full_name || c.symbol}` }))}
+              model="currency"
               onChange={(id) => handleHeaderChange('currency_id', id)}
               required
             />
@@ -468,7 +482,7 @@ export default function SaleOrderFormView({
             <Many2oneField
               label="Company"
               value={orderHeader.company_id}
-              options={companies.map((cmp) => ({ value: cmp.id, label: cmp.name }))}
+              model="company"
               onChange={(id) => handleHeaderChange('company_id', id)}
               required
             />
@@ -476,8 +490,9 @@ export default function SaleOrderFormView({
           <Grid item xs={12} sm={4}>
             <Many2oneField
               label="Warehouse"
-              value={orderHeader.warehouse_id || (warehouses[0]?.id || '')}
-              options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
+              value={orderHeader.warehouse_id}
+              model="warehouse"
+              domain={orderHeader.company_id ? [['company_id', '=', Number(orderHeader.company_id)]] : undefined}
               onChange={(id) => handleHeaderChange('warehouse_id', id)}
             />
           </Grid>
@@ -552,8 +567,8 @@ export default function SaleOrderFormView({
                               inline
                               placeholder="Search a product"
                               value={line.product_id}
-                              options={productOptions}
-                              onChange={(id) => handleLineChange(idx, 'product_id', id)}
+                              model="product"
+                              onChange={(id) => handleProductChange(idx, id)}
                               fontSize="0.85rem"
                               InputProps={{ disableUnderline: true }}
                             />

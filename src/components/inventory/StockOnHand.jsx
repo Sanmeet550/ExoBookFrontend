@@ -1,18 +1,23 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Box, Button } from '@mui/material';
+import { useCallback, useMemo, useState } from 'react';
+import { Alert, Box, Button, CircularProgress } from '@mui/material';
 import { FactCheckOutlined } from '@mui/icons-material';
 import { DynamicListView } from '../common';
 import { useCompany } from '../../context/CompanyContext';
 import { useAuth } from '../../context/AuthContext';
 import { quantService } from '../../services/resources/stockService';
 import { formatDateTime } from '../../utils/dateTime';
-import { actionSx, fmtQty, isPositive, useStockLookups } from './stockShared';
+import { actionSx, fmtQty, useSearchIds, useStockLookups } from './stockShared';
+
+const NO_ROWS = [];
 
 /**
- * Inventory > Stock on Hand: the quants (quantity per product, internal location and lot), read-only.
+ * Inventory > Stock on Hand: the quants (quantity per product, internal location and lot), read-only, one page at
+ * a time from the server (POST /records/stock_quant/search).
  * Quantities change only through validated transfers, adjustments and scrap. "Check Integrity" compares
  * them with the replay of every done move (backend: /stock/integrity/quants).
  */
+// Zero rows are hidden (nothing on hand, nothing reserved), as everywhere in Odoo.
+const NOT_EMPTY = ['|', ['quantity', '!=', 0], ['reserved_quantity', '>', 0]];
 const config = {
   title: 'Stock on Hand',
   registryModel: 'stock_quant',
@@ -20,64 +25,50 @@ const config = {
   primaryKey: 'id',
   readOnly: true,
   searchFilters: [
-    { key: 'reserved', label: 'Reserved', group: 'qty', domain: { match: 'all', conditions: [{ field: 'has_reserved', operator: '=', value: true }] } },
-    { key: 'negative', label: 'Negative Stock', group: 'qty', domain: { match: 'all', conditions: [{ field: 'is_negative', operator: '=', value: true }] } },
+    { key: 'reserved', label: 'Reserved', group: 'qty', domain: { match: 'all', conditions: [{ field: 'reserved_quantity', operator: '>', value: 0 }] } },
+    { key: 'negative', label: 'Negative Stock', group: 'qty', domain: { match: 'all', conditions: [{ field: 'quantity', operator: '<', value: 0 }] } },
   ],
   columns: [
-    { field: 'product_name', headerName: 'Product', flex: 1.5, sortable: true },
-    { field: 'location_name', headerName: 'Location', flex: 1.2, sortable: true },
-    { field: 'lot_name', headerName: 'Lot / Serial', width: 140, sortable: true },
-    { field: 'quantity_label', headerName: 'On Hand', width: 110, align: 'right' },
-    { field: 'reserved_label', headerName: 'Reserved', width: 110, align: 'right' },
+    { field: 'product_name', headerName: 'Product', flex: 1.5 },
+    { field: 'location_name', headerName: 'Location', flex: 1.2 },
+    { field: 'lot_name', headerName: 'Lot / Serial', width: 140 },
+    { field: 'quantity_label', headerName: 'On Hand', width: 110, align: 'right', sortable: true },
+    { field: 'reserved_label', headerName: 'Reserved', width: 110, align: 'right', sortable: true },
     { field: 'available_label', headerName: 'Available', width: 110, align: 'right' },
     { field: 'uom_name', headerName: 'Unit', width: 90 },
     { field: 'in_date_label', headerName: 'Incoming Date', width: 140, sortable: true },
   ],
 };
+const SORT_FIELDS = { quantity_label: 'quantity', reserved_label: 'reserved_quantity', in_date_label: 'in_date' };
 
 export default function StockOnHand() {
   const { activeCompanyId } = useCompany();
   const { isAdmin } = useAuth();
   const lookups = useStockLookups();
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [integrity, setIntegrity] = useState(null);
+  // Internal locations only: quants are kept in stock locations (internal and transit), so leave the transit ones out.
+  const transit = useSearchIds('location', [['usage', '=', 'transit']]);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setRows(await quantService.list());
-    } catch (err) {
-      setError(err.message || 'Failed to load the stock.');
-    } finally {
-      setLoading(false);
-    }
-  }, [activeCompanyId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mapRecord = useCallback((q) => ({
+    ...q,
+    product_name: q.product_id__display || '',
+    location_name: q.location_id__display || '',
+    lot_name: q.lot_id__display || '',
+    uom_name: lookups.name.uom(q.product_uom_id),
+    quantity_label: fmtQty(q.quantity),
+    reserved_label: fmtQty(q.reserved_quantity),
+    available_label: fmtQty(q.available_quantity),
+    in_date_label: formatDateTime(q.in_date),
+  }), [lookups]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const data = rows
-    .filter((q) => isPositive(q.quantity) || isPositive(q.reserved_quantity) || String(q.quantity).startsWith('-'))
-    .map((q) => {
-      const product = lookups.byId.products.get(q.product_id);
-      return {
-        ...q,
-        product_name: lookups.name.product(q.product_id),
-        location_name: lookups.name.location(q.location_id),
-        lot_name: lookups.name.lot(q.lot_id),
-        uom_name: lookups.name.uom(product?.uom_id),
-        quantity_label: fmtQty(q.quantity),
-        reserved_label: fmtQty(q.reserved_quantity),
-        available_label: fmtQty(q.available_quantity),
-        in_date_label: formatDateTime(q.in_date),
-        has_reserved: isPositive(q.reserved_quantity),
-        is_negative: String(q.quantity).startsWith('-'),
-      };
-    });
+  const server = useMemo(() => ({
+    model: 'stock_quant',
+    domain: transit.ids.length ? ['&', ['location_id', 'not in', transit.ids], ...NOT_EMPTY] : NOT_EMPTY,
+    mapRecord,
+    sortFields: SORT_FIELDS,
+    reloadKey: `${reloadKey}-${activeCompanyId}`,
+  }), [transit.ids, mapRecord, reloadKey, activeCompanyId]);
 
   const checkIntegrity = async () => {
     try {
@@ -105,14 +96,17 @@ export default function StockOnHand() {
           {integrity.text}
         </Alert>
       )}
-      <DynamicListView
-        config={config}
-        data={data}
-        loading={loading || !lookups.ready}
-        error={error}
-        onRefresh={loadData}
-        breadcrumbs={[{ label: 'Inventory' }, { label: 'Stock on Hand' }]}
-      />
+      {transit.ready ? (
+        <DynamicListView
+          config={config}
+          data={NO_ROWS}
+          server={server}
+          onRefresh={() => setReloadKey((key) => key + 1)}
+          breadcrumbs={[{ label: 'Inventory' }, { label: 'Stock on Hand' }]}
+        />
+      ) : (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={24} /></Box>
+      )}
     </Box>
   );
 }

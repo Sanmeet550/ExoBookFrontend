@@ -9,6 +9,7 @@ import { useCompany } from '../../context/CompanyContext';
 import { useNotify } from '../../context/NotificationContext';
 import { configService } from '../../services/resources/configService';
 import { valuationService } from '../../services/resources/valuationService';
+import { Many2oneField } from '../common';
 import { actionSx, errorText, useStockLookups } from './stockShared';
 
 /**
@@ -96,15 +97,18 @@ function SettingDialog({ open, setting, scope, scopeId, title, lookups, onClose,
 
   const options = setting.type === 'boolean'
     ? [{ value: true, label: 'Yes' }, { value: false, label: 'No' }]
-    : setting.type === 'many2one' ? (setting.model === 'warehouse' ? lookups?.options.warehouses || [] : [])
-      : setting.options;
+    : setting.options || [];
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="xs" fullWidth>
       <DialogTitle sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>{setting.label}{title ? `: ${title}` : ''}</DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
         {error && <Alert severity="error" sx={{ fontSize: '0.75rem' }}>{error}</Alert>}
         {setting.help && <Typography sx={{ fontSize: '0.75rem', color: '#475569' }}>{setting.help}</Typography>}
-        {['selection', 'boolean', 'many2one'].includes(setting.type) ? (
+        {setting.type === 'many2one' && setting.model ? (
+          // type-ahead on the setting's table (e.g. warehouse)
+          <Many2oneField label={setting.label} model={setting.model} value={value ?? ''} onChange={(id) => setValue(id)}
+            selectedLabel={(setting.model === 'warehouse' && lookups?.name.warehouse(value)) || undefined} fontSize="0.8rem" />
+        ) : ['selection', 'boolean', 'many2one'].includes(setting.type) ? (
           <TextField select label={setting.label} size="small" value={value ?? ''} onChange={(e) => setValue(e.target.value)} {...fieldSx}>
             {options.map((o) => <MenuItem key={String(o.value)} value={o.value} sx={{ fontSize: '0.8rem' }}>{o.label}</MenuItem>)}
           </TextField>

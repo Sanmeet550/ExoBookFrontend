@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Autocomplete, Box, Button, Chip, CircularProgress, Grid, IconButton, MenuItem, Table, TableBody, TableCell,
+  Alert, Box, Button, CircularProgress, Grid, IconButton, MenuItem, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import { AddOutlined, CancelOutlined, DeleteOutline, PublishOutlined } from '@mui/icons-material';
-import { DynamicListView, FormView } from '../common';
+import { DynamicListView, FormView, Many2manyField } from '../common';
 import useRecordRoute from '../../navigation/useRecordRoute';
 import { useAuth } from '../../context/AuthContext';
 import { useCompany } from '../../context/CompanyContext';
 import { useNotify } from '../../context/NotificationContext';
-import { pickingService } from '../../services/resources/stockService';
+import { searchService } from '../../services/searchService';
 import { landedCostService } from '../../services/resources/valuationService';
-import { StateBar, actionSx, cellSx, errorText, fmtQty, headCellSx, sumQty, useStockLookups } from './stockShared';
+import {
+  StateBar, actionSx, cellSx, errorText, fmtQty, headCellSx, sumQty, useSearchIds, useStockLookups,
+} from './stockShared';
 
 /**
  * Inventory > Landed Costs: freight, customs, insurance ... added to the cost of received goods.
@@ -50,6 +52,7 @@ const listConfig = {
     { field: 'state_label', headerName: 'Status', width: 110, type: 'chip', chipColors: STATE_COLORS },
   ],
 };
+const SORT_FIELDS = { state_label: 'state' };
 
 const emptyLine = () => ({ name: '', cost_type: 'freight', split_method: 'by_current_cost', price_unit: '' });
 const headerOf = (r) => ({
@@ -57,7 +60,7 @@ const headerOf = (r) => ({
   vendor_reference: r?.vendor_reference || '', description: r?.description || '', picking_ids: r?.picking_ids || [],
 });
 
-function LandedCostForm({ record, receipts, lookups, records, onNavigateRecord, onNew, onBack, onSaved, onDeleted }) {
+function LandedCostForm({ record, receiptDomain, lookups, records, onNavigateRecord, onNew, onBack, onSaved, onDeleted }) {
   const notify = useNotify();
   const { can } = useAuth();
   const isNew = !record?.id;
@@ -161,8 +164,6 @@ function LandedCostForm({ record, receipts, lookups, records, onNavigateRecord, 
   );
 
   const fieldSx = { InputProps: { sx: { fontSize: '0.75rem' } }, InputLabelProps: { shrink: true, sx: { fontSize: '0.75rem' } } };
-  const receiptOptions = receipts.filter((p) => p.state === 'done' || header.picking_ids.includes(p.id));
-  const selectedReceipts = receiptOptions.filter((p) => header.picking_ids.includes(p.id));
   const total = sumQty(lines.map((l) => l.price_unit || '0'));
   const lineName = new Map((record?.line_ids || []).map((l) => [l.id, l.name]));
 
@@ -199,13 +200,8 @@ function LandedCostForm({ record, receipts, lookups, records, onNavigateRecord, 
             onChange={(e) => change('vendor_reference', e.target.value)} {...fieldSx} />
         </Grid>
         <Grid item xs={12}>
-          <Autocomplete multiple size="small" disabled={!canWrite} options={receiptOptions}
-            getOptionLabel={(p) => `${p.name}${p.origin ? ` (${p.origin})` : ''}`}
-            value={selectedReceipts} isOptionEqualToValue={(a, b) => a.id === b.id}
-            onChange={(_, value) => change('picking_ids', value.map((p) => p.id))}
-            renderTags={(value, getTagProps) => value.map((p, index) => (
-              <Chip size="small" label={p.name} {...getTagProps({ index })} key={p.id} sx={{ fontSize: '0.6875rem' }} />))}
-            renderInput={(params) => <TextField {...params} label="Receipts (done)" InputLabelProps={{ shrink: true, sx: { fontSize: '0.75rem' } }} />} />
+          <Many2manyField label="Receipts (done)" model="stock_picking" domain={receiptDomain} disabled={!canWrite}
+            value={header.picking_ids} onChange={(ids) => change('picking_ids', ids.map(Number))} />
         </Grid>
         <Grid item xs={12}>
           <TextField label="Description" size="small" fullWidth multiline value={header.description} disabled={!canWrite}
@@ -324,57 +320,68 @@ export default function LandedCosts() {
   const notify = useNotify();
   const { activeCompanyId } = useCompany();
   const lookups = useStockLookups();
-  const [rows, setRows] = useState([]);
-  const [receipts, setReceipts] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [listError, setListError] = useState(null);
+  const [data, setData] = useState([]);
+  const [receiptNames, setReceiptNames] = useState(() => new Map()); // picking id -> name, for the page shown
   const [viewMode, setViewMode] = useState('list');
   const [selected, setSelected] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
+  // Receipts that can carry landed costs: done transfers of the incoming operation types.
+  const incomingTypes = useSearchIds('stock_picking_type', [['code', '=', 'incoming']]);
+  const receiptDomain = useMemo(() => [['picking_type_id', 'in', incomingTypes.ids], ['state', '=', 'done']], [incomingTypes.ids]);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      const [costs, pickings] = await Promise.all([
-        landedCostService.getAll(), pickingService.list({ code: 'incoming', state: 'done' }).catch(() => []),
-      ]);
-      setRows(costs);
-      setReceipts(Array.isArray(pickings) ? pickings : []);
-    } catch (err) {
-      setListError(errorText(err, 'Failed to load the landed costs.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [activeCompanyId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const receiptName = new Map(receipts.map((p) => [p.id, p.name]));
-  const data = rows.map((c) => ({
+  const mapRecord = useCallback((c) => ({
     ...c,
-    receipts_label: (c.picking_ids || []).map((id) => receiptName.get(id) || `#${id}`).join(', '),
+    receipts_label: (c.picking_ids || []).map((id) => receiptNames.get(id) || `#${id}`).join(', '),
     amount_label: fmtQty(c.amount_total),
     state_label: STATES[c.state] || c.state,
-  }));
+  }), [receiptNames]);
+  const server = useMemo(() => ({
+    model: 'stock_landed_cost',
+    mapRecord,
+    sortFields: SORT_FIELDS,
+    reloadKey: `${reloadKey}-${activeCompanyId}`,
+  }), [mapRecord, reloadKey, activeCompanyId]);
 
-  const open = (row) => {
-    setSelected(row ? rows.find((r) => r.id === row.id) || row : null);
-    setViewMode('form');
+  // Names of the receipts of the page (picking_ids come as ids).
+  const pageIds = [...new Set(data.flatMap((c) => c.picking_ids || []))].filter((id) => !receiptNames.has(id)).join(',');
+  useEffect(() => {
+    if (!pageIds) return;
+    searchService.names('stock_picking', pageIds.split(',').map(Number))
+      .then((names) => setReceiptNames(new Map(names)))
+      .catch(() => {});
+  }, [pageIds]);
+
+  /** Opens a landed cost with its lines (list rows have none). */
+  const open = async (row) => {
+    if (!row) {
+      setSelected(null);
+      setViewMode('form');
+      return;
+    }
+    try {
+      setSelected(await landedCostService.getById(row.id));
+      setViewMode('form');
+    } catch (err) {
+      notify.error(errorText(err, 'The landed cost could not be opened.'));
+    }
   };
   const close = () => {
     setSelected(null);
     setViewMode('list');
-    loadData();
+    refresh();
   };
-  useRecordRoute({ viewMode, selectedRecord: selected, data, loading, onOpen: open, onClose: close });
+  // A landed cost opened by its URL may not be on the page loaded: the form loads it by id.
+  useRecordRoute({
+    viewMode, selectedRecord: selected, data, onOpen: open, onClose: close,
+    lookup: (id) => data.find((item) => String(item.id) === String(id)) || { id: Number(id) },
+  });
 
   if (viewMode === 'form') {
     return (
       <LandedCostForm
         record={selected}
-        receipts={receipts}
+        receiptDomain={receiptDomain}
         lookups={lookups}
         records={data}
         onNavigateRecord={open}
@@ -384,7 +391,7 @@ export default function LandedCosts() {
         onSaved={(saved, created) => {
           setSelected(saved);
           if (created) notify.success('Landed cost created.');
-          setRows((prev) => (prev.some((r) => r.id === saved.id) ? prev.map((r) => (r.id === saved.id ? saved : r)) : [saved, ...prev]));
+          refresh();
         }}
       />
     );
@@ -394,11 +401,11 @@ export default function LandedCosts() {
     <DynamicListView
       config={listConfig}
       data={data}
-      loading={loading || !lookups.ready}
-      error={listError}
+      server={server}
+      onRowsChange={setData}
       onRowClick={open}
       onCreateClick={() => open(null)}
-      onRefresh={loadData}
+      onRefresh={refresh}
       breadcrumbs={[{ label: 'Inventory' }, { label: 'Landed Costs' }]}
     />
   );

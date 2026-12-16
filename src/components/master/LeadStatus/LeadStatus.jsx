@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import useRecordRoute from '../../../navigation/useRecordRoute';
+import useServerRecords from '../useServerRecords';
 import { MESSAGES, savedRecordOf, useNotify } from '../../../context/NotificationContext';
 import { DynamicListView, DynamicFormView } from '../../common';
 import { leadStatusService } from '../../../services/resources/leadStatusService';
@@ -46,14 +47,19 @@ export const createStatusConfig = (statusType = 'lead') => {
   };
 };
 
+// One page at a time from the server, in sequence order (the list's default sort).
+const SERVERS = {
+  lead: { model: 'lead_status', service: leadStatusService },
+  opportunity: { model: 'opportunity_status', service: opportunityStatusService },
+};
+
 export default function LeadStatus({ parentBreadcrumb = 'Master', statusType = 'lead' }) {
   const isOpp = statusType === 'opportunity';
   const service = isOpp ? opportunityStatusService : leadStatusService;
   const config = useMemo(() => createStatusConfig(statusType), [statusType]);
   const statusLabel = isOpp ? 'Opportunity Status' : 'Lead Status';
 
-  const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const { data, setData, server, refresh, fetchRecord, lookup } = useServerRecords(SERVERS[isOpp ? 'opportunity' : 'lead']);
   const [listError, setListError] = useState(null);
 
   const [viewMode, setViewMode] = useState('list');
@@ -63,31 +69,18 @@ export default function LeadStatus({ parentBreadcrumb = 'Master', statusType = '
   const [fieldErrors, setFieldErrors] = useState({});
   const notify = useNotify();
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      const records = await service.getAll();
-      const list = Array.isArray(records) ? records : [];
-      // Sort by sequence asc
-      list.sort((a, b) => (a.sequence ?? 10) - (b.sequence ?? 10));
-      setData(list);
-    } catch (err) {
-      console.error(`${statusLabel} load error:`, err);
-      setListError(err.message || `Failed to load ${statusLabel.toLowerCase()} records.`);
-    } finally {
-      setLoading(false);
-    }
-  }, [service, statusLabel]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const handleOpenForm = (record = null) => {
-    setSelectedRecord(record);
+  // The list rows hold the listed columns only: the form loads the whole record.
+  const handleOpenForm = async (record = null) => {
     setFormError(null);
     setFieldErrors({});
+    let full = record;
+    if (record?.id) {
+      setFormLoading(true);
+      full = await fetchRecord(record);
+      setFormLoading(false);
+      if (!full) return;
+    }
+    setSelectedRecord(full);
     setViewMode('form');
   };
 
@@ -121,7 +114,7 @@ export default function LeadStatus({ parentBreadcrumb = 'Master', statusType = '
       } else {
         savedRecord = await service.create(payload);
       }
-      await loadData();
+      refresh();
       notify.success(isExisting ? MESSAGES.updated : MESSAGES.created);
       // Stay on the form: a created record continues as an existing one (its id goes into the URL).
       const nextRecord = savedRecordOf(savedRecord, payload, selectedRecord);
@@ -143,7 +136,7 @@ export default function LeadStatus({ parentBreadcrumb = 'Master', statusType = '
     try {
       await service.delete(id);
       notify.success(MESSAGES.deleted);
-      setData((prev) => prev.filter((item) => item[config.primaryKey] !== id));
+      refresh();
     } catch (err) {
       console.error('Failed to delete stage:', err);
       setListError(err.message || 'Failed to delete stage.');
@@ -151,7 +144,8 @@ export default function LeadStatus({ parentBreadcrumb = 'Master', statusType = '
   };
 
   /**
-   * Reorders rows on drag-and-drop, updates sequences and persists via PATCH API
+   * Reorders rows on drag-and-drop within the page shown (the list is sorted by sequence on the server).
+   * The moved rows take the sequence numbers the page already uses, so rows of other pages keep their place.
    */
   const handleReorderRows = async (fromIndex, toIndex, currentList) => {
     if (fromIndex === toIndex || !Array.isArray(currentList)) return;
@@ -160,42 +154,36 @@ export default function LeadStatus({ parentBreadcrumb = 'Master', statusType = '
     const [movedItem] = reordered.splice(fromIndex, 1);
     reordered.splice(toIndex, 0, movedItem);
 
-    // Re-assign sequence numbers: 1, 2, 3...
+    // Sequences of the page, in order; when some are equal, number from the smallest one up.
+    const sequences = currentList.map((item) => Number(item.sequence ?? 10)).sort((a, b) => a - b);
+    const distinct = new Set(sequences).size === sequences.length;
     const updatedList = reordered.map((item, idx) => ({
       ...item,
-      sequence: idx + 1,
+      sequence: distinct ? sequences[idx] : sequences[0] + idx,
     }));
-
-    // Optimistic UI update
-    const previousData = [...data];
     setData(updatedList);
 
     try {
-      // Find records whose sequence actually changed
+      // Update only the records whose sequence actually changed
       const changedRecords = updatedList.filter((item) => {
         const orig = currentList.find((c) => c[config.primaryKey] === item[config.primaryKey]);
-        return !orig || orig.sequence !== item.sequence;
+        return !orig || Number(orig.sequence) !== item.sequence;
       });
-
-      // Update backend via PATCH
       await Promise.all(
         changedRecords.map((rec) =>
           service.update(rec[config.primaryKey], { sequence: rec.sequence })
         )
       );
-
-      // Reload fresh data from backend
-      await loadData();
     } catch (err) {
       console.error(`Failed to update ${statusLabel} sequence:`, err);
       setListError(err.message || `Failed to update ${statusLabel.toLowerCase()} sequence order.`);
-      // Revert optimistic update
-      setData(previousData);
+    } finally {
+      refresh(); // the server's order (or the old one, if saving failed)
     }
   };
 
   // URL <-> screen sync: refresh, deep links and Back/Forward reopen the same record.
-  useRecordRoute({ viewMode, selectedRecord, data, loading, onOpen: handleOpenForm, onClose: handleBackToList });
+  useRecordRoute({ viewMode, selectedRecord, data, lookup, onOpen: handleOpenForm, onClose: handleBackToList });
 
   const breadcrumbs = [
     { label: parentBreadcrumb },
@@ -229,7 +217,9 @@ export default function LeadStatus({ parentBreadcrumb = 'Master', statusType = '
     <DynamicListView
       config={config}
       data={data}
-      loading={loading}
+      server={server}
+      onRowsChange={setData}
+      loading={formLoading}
       error={listError}
       onRowClick={(rec) => handleOpenForm(rec)}
       onCreateClick={() => handleOpenForm(null)}

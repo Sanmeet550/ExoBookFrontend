@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import useRecordRoute from '../../../navigation/useRecordRoute';
+import useServerRecords from '../useServerRecords';
 import { MESSAGES, savedRecordOf, useNotify } from '../../../context/NotificationContext';
 import {
   Box,
@@ -21,7 +22,8 @@ import {
 } from '@mui/icons-material';
 import { DynamicListView, ViewSwitcher, FormView, Many2oneField } from '../../common';
 import { salesTeamService } from '../../../services/resources/salesTeamService';
-import { usersService } from '../../../services/resources/usersService';
+import apiClient from '../../../services/apiClient';
+import { searchService } from '../../../services/searchService';
 import { MODEL_METADATA } from '../../../config/modelMetadata';
 
 /**
@@ -35,7 +37,7 @@ export const salesTeamConfig = {
   columns: [
     { field: 'id', headerName: 'ID', width: 70, sortable: true },
     { field: 'name', headerName: 'Team Name', flex: 1.5, sortable: true },
-    { field: 'member_name', headerName: 'Team Member', flex: 1.5, sortable: true },
+    { field: 'member_name', headerName: 'Team Member', flex: 1.5, sortable: false },
     { field: 'created_at', headerName: 'Created', width: 160, sortable: true },
   ],
   formFields: MODEL_METADATA.salesTeam.fields,
@@ -47,6 +49,15 @@ export const salesTeamConfig = {
     },
   },
 };
+
+/** A server row with the team member's name (the server sends it as team_member_id__display). */
+const withMemberName = (r) => ({
+  ...r,
+  member_name: r.team_member_id ? (r.team_member_id__display || `User #${r.team_member_id}`) : '—',
+});
+
+// One page at a time from the server (POST /records/sales_team/search).
+const SERVER = { model: 'sales_team', service: salesTeamService, mapRecord: withMemberName };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SalesTeamFormView – inline form for create / edit
@@ -61,8 +72,6 @@ function SalesTeamFormView({
   loading = false,
   error = null,
   fieldErrors = {},
-  users = [],
-  loadingUsers = false,
 }) {
   const isEditMode = Boolean(initialData && initialData.id);
   const [formData, setFormData] = useState({ name: '', team_member_id: '' });
@@ -146,16 +155,15 @@ function SalesTeamFormView({
             InputLabelProps={{ style: { fontSize: '0.75rem' } }}
           />
 
-          {/* Team Member (many-to-one → Users) */}
+          {/* Team Member (many-to-one → Users): type-ahead on the users table */}
           <Many2oneField
             label="Team Member"
             value={formData.team_member_id ?? ''}
-            options={users.map((u) => ({ value: u.id, label: u.login ? `${u.name} (${u.login})` : u.name }))}
+            model="users"
             onChange={(id) => handleChange('team_member_id')({ target: { value: id } })}
             error={Boolean(fieldErrors.team_member_id)}
             helperText={fieldErrors.team_member_id}
             disabled={loading}
-            loading={loadingUsers}
           />
         </Box>
     </FormView>
@@ -276,24 +284,57 @@ function SalesTeamKanbanCard({ record, onClick, onDelete }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SalesTeamKanbanView – ungrouped Kanban grid
+// SalesTeamKanbanView – ungrouped Kanban grid, one page of cards at a time from the server
 // ─────────────────────────────────────────────────────────────────────────────
-function SalesTeamKanbanView({ data, loading, error, onCardClick, onCreateClick, onDeleteClick, breadcrumbs, viewSwitchControl }) {
+function SalesTeamKanbanView({ server, onRowsChange, loading: busy, error: errorProp, onCardClick, onCreateClick, onDeleteClick, breadcrumbs, viewSwitchControl }) {
   const [search, setSearch] = React.useState('');
+  const [query, setQuery] = React.useState(''); // the search text, once typing pauses
   const [page, setPage] = React.useState(0);
+  const [paged, setPaged] = React.useState([]);
+  const [total, setTotal] = React.useState(0);
+  const [loadingCards, setLoadingCards] = React.useState(false);
+  const [loadError, setLoadError] = React.useState(null);
   const rowsPerPage = 12;
+  const loading = busy || loadingCards;
+  const error = errorProp || loadError;
 
-  const filtered = React.useMemo(() => {
-    if (!search.trim()) return data;
-    const q = search.toLowerCase();
-    return data.filter(
-      (r) =>
-        (r.name || '').toLowerCase().includes(q) ||
-        (r.member_name || '').toLowerCase().includes(q)
-    );
-  }, [data, search]);
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
-  const paged = filtered.slice(page * rowsPerPage, (page + 1) * rowsPerPage);
+  // Teams whose name, or whose member's name, contains the search text.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoadingCards(true);
+      setLoadError(null);
+      try {
+        let domain = [];
+        if (query) {
+          const members = (await searchService.nameSearch('users', query, 50)).map((user) => user.id);
+          domain = members.length
+            ? ['|', ['name', 'ilike', query], ['team_member_id', 'in', members]]
+            : [['name', 'ilike', query]];
+        }
+        const result = await apiClient.post(`/records/${server.model}/search`, {
+          domain, order: 'name asc', limit: rowsPerPage, offset: page * rowsPerPage,
+        });
+        if (cancelled) return;
+        const cards = (result.records || []).map(server.mapRecord);
+        setPaged(cards);
+        setTotal(result.total || 0);
+        onRowsChange?.(cards);
+      } catch (err) {
+        if (!cancelled) setLoadError(err.message || 'Failed to load sales teams.');
+      } finally {
+        if (!cancelled) setLoadingCards(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [server, query, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Box sx={{ width: '100%' }}>
@@ -414,11 +455,11 @@ function SalesTeamKanbanView({ data, loading, error, onCardClick, onCreateClick,
       )}
 
       {/* Pagination */}
-      {filtered.length > rowsPerPage && (
+      {total > rowsPerPage && (
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Typography sx={{ fontSize: '0.75rem', color: '#64748B' }}>
-              {page * rowsPerPage + 1}–{Math.min((page + 1) * rowsPerPage, filtered.length)} of {filtered.length}
+              {page * rowsPerPage + 1}–{Math.min((page + 1) * rowsPerPage, total)} of {total}
             </Typography>
             <Button
               size="small"
@@ -430,7 +471,7 @@ function SalesTeamKanbanView({ data, loading, error, onCardClick, onCreateClick,
             </Button>
             <Button
               size="small"
-              disabled={(page + 1) * rowsPerPage >= filtered.length}
+              disabled={(page + 1) * rowsPerPage >= total}
               onClick={() => setPage((p) => p + 1)}
               sx={{ minWidth: 32, fontSize: '0.75rem' }}
             >
@@ -447,10 +488,7 @@ function SalesTeamKanbanView({ data, loading, error, onCardClick, onCreateClick,
 // SalesTeam – main orchestrator
 // ─────────────────────────────────────────────────────────────────────────────
 export default function SalesTeam({ parentBreadcrumb = 'CRM' }) {
-  const [data, setData] = useState([]);
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [loadingUsers, setLoadingUsers] = useState(false);
+  const { data, setData, server, refresh, fetchRecord, lookup } = useServerRecords(SERVER);
   const [listError, setListError] = useState(null);
 
   const [viewMode, setViewMode] = useState('list');   // 'list' | 'kanban' | 'form'
@@ -461,50 +499,18 @@ export default function SalesTeam({ parentBreadcrumb = 'CRM' }) {
   const notify = useNotify();
   const [snackbar, setSnackbar] = useState(null);
 
-  // ── Load all users once ──────────────────────────────────────────────────
-  useEffect(() => {
-    setLoadingUsers(true);
-    usersService
-      .getAll()
-      .then((res) => setUsers(Array.isArray(res) ? res : []))
-      .catch((err) => console.error('Failed to load users:', err))
-      .finally(() => setLoadingUsers(false));
-  }, []);
-
-  // ── Build user map for display ──────────────────────────────────────────
-  const userMap = React.useMemo(() => {
-    const m = {};
-    users.forEach((u) => { if (u && u.id) m[u.id] = u.name || u.login || `User #${u.id}`; });
-    return m;
-  }, [users]);
-
-  // ── Load sales teams ────────────────────────────────────────────────────
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      const records = await salesTeamService.getAll();
-      const list = Array.isArray(records) ? records : [];
-      const enriched = list.map((r) => ({
-        ...r,
-        member_name: r.team_member_id ? (userMap[r.team_member_id] || `User #${r.team_member_id}`) : '—',
-      }));
-      setData(enriched);
-    } catch (err) {
-      console.error('SalesTeam load error:', err);
-      setListError(err.message || 'Failed to load sales teams.');
-    } finally {
-      setLoading(false);
-    }
-  }, [userMap]);
-
-  useEffect(() => { loadData(); }, [loadData]);
-
   // ── Form handlers ───────────────────────────────────────────────────────
-  const handleOpenForm = (record = null) => {
-    setSelectedRecord(record);
+  const handleOpenForm = async (record = null) => {
     setFormError(null);
     setFieldErrors({});
+    let full = record;
+    if (record?.id) {
+      setFormLoading(true);
+      full = await fetchRecord(record);
+      setFormLoading(false);
+      if (!full) return;
+    }
+    setSelectedRecord(full);
     setViewMode('form');
   };
 
@@ -539,7 +545,7 @@ export default function SalesTeam({ parentBreadcrumb = 'CRM' }) {
       } else {
         savedRecord = await salesTeamService.create(payload);
       }
-      await loadData();
+      refresh();
       notify.success(isExisting ? MESSAGES.updated : MESSAGES.created);
       // Stay on the form: a created record continues as an existing one (its id goes into the URL).
       const nextRecord = savedRecordOf(savedRecord, payload, selectedRecord);
@@ -559,7 +565,7 @@ export default function SalesTeam({ parentBreadcrumb = 'CRM' }) {
     try {
       await salesTeamService.delete(id);
       notify.success(MESSAGES.deleted);
-      setData((prev) => prev.filter((r) => r.id !== id));
+      refresh();
     } catch (err) {
       console.error('SalesTeam delete error:', err);
       setListError(err.message || 'Failed to delete sales team.');
@@ -568,7 +574,7 @@ export default function SalesTeam({ parentBreadcrumb = 'CRM' }) {
 
   // ── Breadcrumbs ─────────────────────────────────────────────────────────
   // URL <-> screen sync: refresh, deep links and Back/Forward reopen the same record.
-  useRecordRoute({ viewMode, selectedRecord, data, loading, onOpen: handleOpenForm, onClose: handleBackToList });
+  useRecordRoute({ viewMode, selectedRecord, data, lookup, onOpen: handleOpenForm, onClose: handleBackToList });
 
   const breadcrumbs = [
     { label: parentBreadcrumb },
@@ -603,8 +609,6 @@ export default function SalesTeam({ parentBreadcrumb = 'CRM' }) {
           loading={formLoading}
           error={formError}
           fieldErrors={fieldErrors}
-          users={users}
-          loadingUsers={loadingUsers}
         />
         <Snackbar
           open={Boolean(snackbar)}
@@ -622,8 +626,9 @@ export default function SalesTeam({ parentBreadcrumb = 'CRM' }) {
     return (
       <>
         <SalesTeamKanbanView
-          data={data}
-          loading={loading}
+          server={server}
+          onRowsChange={setData}
+          loading={formLoading}
           error={listError}
           onCardClick={(rec) => handleOpenForm(rec)}
           onCreateClick={() => handleOpenForm(null)}
@@ -648,7 +653,9 @@ export default function SalesTeam({ parentBreadcrumb = 'CRM' }) {
       <DynamicListView
         config={salesTeamConfig}
         data={data}
-        loading={loading}
+        server={server}
+        onRowsChange={setData}
+        loading={formLoading}
         error={listError}
         onRowClick={(rec) => handleOpenForm(rec)}
         onCreateClick={() => handleOpenForm(null)}

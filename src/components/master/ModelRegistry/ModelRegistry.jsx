@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
-  Alert, Box, Button, Card, Chip, CircularProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography,
+  Box, Button, Card, Chip, CircularProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography,
 } from '@mui/material';
 import { Sync } from '@mui/icons-material';
 import { DynamicListView } from '../../common';
 import AppBreadcrumbs from '../../AppBreadcrumbs';
 import { modelRegistryService } from '../../../services/resources/modelRegistryService';
 import useRecordRoute from '../../../navigation/useRecordRoute';
+import useServerRecords from '../useServerRecords';
 import { useNotify } from '../../../context/NotificationContext';
 
 const listConfig = {
@@ -19,9 +20,12 @@ const listConfig = {
     { field: 'label', headerName: 'Model', flex: 1, sortable: true },
     { field: 'model_class', headerName: 'Class', flex: 1, sortable: true },
     { field: 'module', headerName: 'Module', width: 140, sortable: true },
-    { field: 'field_count', headerName: 'Fields', width: 90, sortable: true },
+    { field: 'field_count', headerName: 'Fields', width: 90, sortable: false }, // computed by the server
   ],
 };
+
+// One page at a time from the server (POST /records/ir_model/search, with the computed field_count).
+const SERVER = { model: 'ir_model', service: modelRegistryService };
 
 const TYPE_COLORS = {
   many2one: '#2563EB', one2many: '#7C3AED', many2many: '#DB2777', selection: '#D97706',
@@ -87,36 +91,18 @@ function ModelFields({ model, onBack }) {
  */
 export default function ModelRegistry() {
   const notify = useNotify();
-  const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const { data, setData, server, refresh, fetchRecord, lookup } = useServerRecords(SERVER);
   const [selected, setSelected] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setData(await modelRegistryService.getAll());
-    } catch (err) {
-      setError(err.message || 'Failed to load the models.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
 
   const openModel = async (record) => {
     if (!record?.id) return;
     setDetailLoading(true);
     try {
-      setSelected(await modelRegistryService.getById(record.id));
-    } catch (err) {
-      notify.error(err.message || 'Failed to load the model.');
+      // The model with its fields; one that no longer exists returns to the list (useServerRecords).
+      const model = await fetchRecord({ id: record.id });
+      if (model) setSelected(model);
     } finally {
       setDetailLoading(false);
     }
@@ -124,14 +110,14 @@ export default function ModelRegistry() {
 
   const closeModel = () => setSelected(null);
 
-  useRecordRoute({ viewMode: selected ? 'form' : 'list', selectedRecord: selected, data, loading, onOpen: openModel, onClose: closeModel });
+  useRecordRoute({ viewMode: selected ? 'form' : 'list', selectedRecord: selected, data, lookup, onOpen: openModel, onClose: closeModel });
 
   const handleSync = async () => {
     setSyncing(true);
     try {
       const result = await modelRegistryService.sync();
       notify.success(`Synced ${result.models} models and ${result.fields} fields.`);
-      await loadData();
+      refresh();
     } catch (err) {
       notify.error(err.message || 'Sync failed.');
     } finally {
@@ -146,7 +132,6 @@ export default function ModelRegistry() {
 
   return (
     <Box>
-      {error && <Alert severity="error" sx={{ mb: 1.5, py: 0.25, fontSize: '0.6875rem' }}>{error}</Alert>}
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
         <Button
           size="small"
@@ -162,9 +147,10 @@ export default function ModelRegistry() {
       <DynamicListView
         config={listConfig}
         data={data}
-        loading={loading}
+        server={server}
+        onRowsChange={setData}
         onRowClick={openModel}
-        onRefresh={loadData}
+        onRefresh={refresh}
         breadcrumbs={[{ label: 'Master' }, { label: 'Models' }]}
       />
     </Box>

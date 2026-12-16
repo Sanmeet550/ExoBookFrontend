@@ -14,8 +14,12 @@ import {
  * Helpdesk navigation and master definitions.
  *
  * Every Configuration screen is described here and rendered by the generic HelpdeskMaster
- * component on top of the shared DynamicListView / DynamicFormView. Dropdown values always come
- * from backend endpoints; no master records are hardcoded.
+ * component on top of the shared DynamicListView / DynamicFormView. The lists load page by page from
+ * the generic search (POST /records/<chatterModel>/search: many2one names come back as
+ * `<field>__display`, which toRow turns into the columns); `sortFields` sorts a display column by a model
+ * field. Dropdowns of Helpdesk masters and users are type-ahead searches (FormField server mode, the table
+ * from config/relationModels.js); agent pickers list /helpdesk/agents (only the users holding a Helpdesk
+ * role in the company). No master records are hardcoded.
  */
 
 export const ROLE_RANK = { user: 1, team_leader: 2, manager: 3, administrator: 4 };
@@ -85,14 +89,17 @@ export const buildHelpdeskNav = (me) => {
   return { tabs, dropdowns };
 };
 
-const relation = (endpoint, model) => ({ model, endpoint, value_field: 'id', label_field: 'name' });
+// The table behind the endpoint comes from config/relationModels.js (type-ahead on the server).
+const relation = (endpoint) => ({ endpoint, value_field: 'id', label_field: 'name' });
 const m2o = (name, label, endpoint, extra = {}) => ({
-  name, label, type: 'many2one', cols: 3, relation: relation(endpoint, label), ...extra,
+  name, label, type: 'many2one', cols: 3, relation: relation(endpoint), ...extra,
 });
 
 const emptyToNull = (value) => (value === '' || value === undefined ? null : value);
 const toNumber = (value) => (value === '' || value === null || value === undefined ? null : Number(value));
 const yesNo = (value) => (value ? 'Yes' : 'No');
+/** Name of a related record: from the API's view (`<x>_name`) or the generic search (`<field>__display`). */
+const nameOf = (record, nameKey, field) => record[nameKey] ?? record[`${field}__display`] ?? null;
 
 const activeField = { name: 'active', label: 'Active', type: 'boolean', default: true, cols: 3 };
 const sequenceField = { name: 'sequence', label: 'Sequence', type: 'number', default: 10, cols: 3 };
@@ -106,8 +113,8 @@ export const HELPDESK_MASTERS = {
     refreshEndpoints: [HELPDESK_ENDPOINTS.teams],
     columns: [
       { field: 'name', headerName: 'Team', flex: 1.2, sortable: true },
-      { field: 'team_leader_name', headerName: 'Team Leader', flex: 1, sortable: true },
-      { field: 'member_count', headerName: 'Members', width: 90, sortable: true },
+      { field: 'team_leader_name', headerName: 'Team Leader', flex: 1, sortable: false },
+      { field: 'member_count', headerName: 'Members', width: 90, sortable: false },
       { field: 'assignment_label', headerName: 'Assignment', width: 130, sortable: true },
       { field: 'email', headerName: 'Email', flex: 1, sortable: true },
       { field: 'active_label', headerName: 'Active', width: 80, sortable: true },
@@ -118,12 +125,14 @@ export const HELPDESK_MASTERS = {
       m2o('team_leader_id', 'Team Leader', HELPDESK_ENDPOINTS.agents),
       { name: 'assignment_method', label: 'Assignment Method', type: 'selection', options: ASSIGNMENT_METHOD_OPTIONS, default: 'manual', required: true, cols: 3 },
       sequenceField,
-      { name: 'member_ids', label: 'Members', type: 'many2many', cols: 1, relation: relation(HELPDESK_ENDPOINTS.agents, 'Agent'), helperText: 'Only users with Helpdesk access in this company can be selected.' },
+      { name: 'member_ids', label: 'Members', type: 'many2many', cols: 1, relation: relation(HELPDESK_ENDPOINTS.agents), helperText: 'Only users with Helpdesk access in this company can be selected.' },
       { name: 'description', label: 'Description', type: 'textarea', rows: 2, cols: 1 },
       activeField,
     ],
+    sortFields: { assignment_label: 'assignment_method', active_label: 'active' },
     toRow: (record) => ({
       ...record,
+      team_leader_name: nameOf(record, 'team_leader_name', 'team_leader_id'),
       member_count: (record.member_ids || []).length,
       assignment_label: ASSIGNMENT_METHOD_OPTIONS.find((o) => o.value === record.assignment_method)?.label || record.assignment_method,
       active_label: yesNo(record.active),
@@ -158,6 +167,7 @@ export const HELPDESK_MASTERS = {
       { name: 'description', label: 'Description', type: 'textarea', rows: 2, cols: 1 },
       activeField,
     ],
+    sortFields: { active_label: 'active' },
     toRow: (record) => ({ ...record, active_label: yesNo(record.active) }),
     toPayload: (form) => ({
       name: form.name?.trim(),
@@ -190,6 +200,7 @@ export const HELPDESK_MASTERS = {
       { name: 'description', label: 'Description', type: 'textarea', rows: 2, cols: 1 },
       activeField,
     ],
+    sortFields: { resolved_label: 'is_resolved', closed_label: 'is_closed', folded_label: 'is_folded', active_label: 'active' },
     toRow: (record) => ({
       ...record,
       resolved_label: yesNo(record.is_resolved),
@@ -226,6 +237,7 @@ export const HELPDESK_MASTERS = {
       { name: 'color', label: 'Color (hex, e.g. #EF4444)', type: 'text', cols: 3 },
       activeField,
     ],
+    sortFields: { active_label: 'active' },
     toRow: (record) => ({ ...record, active_label: yesNo(record.active) }),
     toPayload: (form) => ({
       name: form.name?.trim(),
@@ -251,6 +263,7 @@ export const HELPDESK_MASTERS = {
       { name: 'color', label: 'Color (hex, e.g. #3B82F6)', type: 'text', cols: 2 },
       activeField,
     ],
+    sortFields: { active_label: 'active' },
     toRow: (record) => ({ ...record, active_label: yesNo(record.active) }),
     toPayload: (form) => ({
       name: form.name?.trim(),
@@ -266,9 +279,9 @@ export const HELPDESK_MASTERS = {
     service: helpdeskSlaPolicyService,
     columns: [
       { field: 'name', headerName: 'Policy', flex: 1.2, sortable: true },
-      { field: 'team_label', headerName: 'Team', flex: 1, sortable: true },
-      { field: 'priority_label', headerName: 'Priority', width: 110, sortable: true },
-      { field: 'type_label', headerName: 'Ticket Type', flex: 1, sortable: true },
+      { field: 'team_label', headerName: 'Team', flex: 1, sortable: false },
+      { field: 'priority_label', headerName: 'Priority', width: 110, sortable: false },
+      { field: 'type_label', headerName: 'Ticket Type', flex: 1, sortable: false },
       { field: 'response_time', headerName: 'Response (h)', width: 110, sortable: true },
       { field: 'resolution_time', headerName: 'Resolution (h)', width: 120, sortable: true },
       { field: 'active_label', headerName: 'Active', width: 80, sortable: true },
@@ -283,11 +296,12 @@ export const HELPDESK_MASTERS = {
       m2o('target_stage_id', 'Stage to Reach (empty = resolved)', HELPDESK_ENDPOINTS.stages),
       activeField,
     ],
+    sortFields: { active_label: 'active' },
     toRow: (record) => ({
       ...record,
-      team_label: record.team_name || 'Any',
-      priority_label: record.priority_name || 'Any',
-      type_label: record.ticket_type_name || 'Any',
+      team_label: nameOf(record, 'team_name', 'team_id') || 'Any',
+      priority_label: nameOf(record, 'priority_name', 'priority_id') || 'Any',
+      type_label: nameOf(record, 'ticket_type_name', 'ticket_type_id') || 'Any',
       response_time: record.response_time ?? '—',
       resolution_time: record.resolution_time ?? '—',
       active_label: yesNo(record.active),
@@ -312,9 +326,9 @@ export const HELPDESK_MASTERS = {
     draggable: true,
     columns: [
       { field: 'name', headerName: 'Rule', flex: 1.2, sortable: true },
-      { field: 'team_name', headerName: 'Assign to Team', flex: 1, sortable: true },
+      { field: 'team_name', headerName: 'Assign to Team', flex: 1, sortable: false },
       { field: 'method_label', headerName: 'Method', width: 130, sortable: true },
-      { field: 'user_label', headerName: 'Agent', flex: 1, sortable: true },
+      { field: 'user_label', headerName: 'Agent', flex: 1, sortable: false },
       { field: 'active_label', headerName: 'Active', width: 80, sortable: true },
     ],
     fields: [
@@ -331,10 +345,12 @@ export const HELPDESK_MASTERS = {
       m2o('user_id', 'Agent (for Specific Agent)', HELPDESK_ENDPOINTS.agents),
       activeField,
     ],
+    sortFields: { method_label: 'assignment_method', active_label: 'active' },
     toRow: (record) => ({
       ...record,
+      team_name: nameOf(record, 'team_name', 'team_id'),
       method_label: { round_robin: 'Round Robin', least_loaded: 'Least Loaded', specific_user: 'Specific Agent', manual: "Team's own method" }[record.assignment_method] || record.assignment_method,
-      user_label: record.user_name || '—',
+      user_label: nameOf(record, 'user_name', 'user_id') || '—',
       active_label: yesNo(record.active),
     }),
     toPayload: (form) => ({
@@ -358,7 +374,7 @@ export const HELPDESK_MASTERS = {
     refreshEndpoints: [HELPDESK_ENDPOINTS.agents],
     nameField: 'user_name',
     columns: [
-      { field: 'user_name', headerName: 'User', flex: 1, sortable: true },
+      { field: 'user_name', headerName: 'User', flex: 1, sortable: false },
       { field: 'role_label', headerName: 'Helpdesk Role', flex: 1, sortable: true },
       { field: 'active_label', headerName: 'Active', width: 80, sortable: true },
     ],
@@ -367,8 +383,10 @@ export const HELPDESK_MASTERS = {
       { name: 'role', label: 'Helpdesk Role', type: 'selection', options: ROLE_OPTIONS, default: 'user', required: true, cols: 2 },
       activeField,
     ],
+    sortFields: { role_label: 'role', active_label: 'active' },
     toRow: (record) => ({
       ...record,
+      user_name: nameOf(record, 'user_name', 'user_id'),
       role_label: ROLE_OPTIONS.find((o) => o.value === record.role)?.label || record.role,
       active_label: yesNo(record.active),
     }),

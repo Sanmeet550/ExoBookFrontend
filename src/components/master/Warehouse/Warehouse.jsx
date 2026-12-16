@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import useRecordRoute from '../../../navigation/useRecordRoute';
+import useServerRecords from '../useServerRecords';
 import { MESSAGES, savedRecordOf, useNotify } from '../../../context/NotificationContext';
 import { DynamicListView, DynamicFormView } from '../../common';
 import { warehouseService } from '../../../services/resources/warehouseService';
@@ -21,14 +22,16 @@ export const warehouseConfig = {
     { field: 'id', headerName: 'ID', width: 80, sortable: true },
     { field: 'name', headerName: 'Warehouse Name', flex: 1, sortable: true },
     { field: 'code', headerName: 'Code', width: 120, sortable: true },
-    { field: 'company_id', headerName: 'Company ID', width: 130 },
+    { field: 'company_id__display', headerName: 'Company', width: 160, sortable: false },
   ],
   formFields: MODEL_METADATA.warehouse.fields,
 };
 
+// One page at a time from the server (POST /records/warehouse/search).
+const SERVER = { model: 'warehouse', service: warehouseService };
+
 export default function Warehouse() {
-  const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const { data, setData, server, refresh, fetchRecord, lookup } = useServerRecords(SERVER);
   const [listError, setListError] = useState(null);
 
   const [viewMode, setViewMode] = useState('list');
@@ -38,27 +41,18 @@ export default function Warehouse() {
   const [fieldErrors, setFieldErrors] = useState({});
   const notify = useNotify();
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      const records = await warehouseService.getAll();
-      setData(Array.isArray(records) ? records : []);
-    } catch (err) {
-      setListError(err.message || 'Failed to load warehouses.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const handleOpenForm = (record = null) => {
-    setSelectedRecord(record);
+  // The list rows hold the listed columns only: the form loads the whole record.
+  const handleOpenForm = async (record = null) => {
     setFormError(null);
     setFieldErrors({});
+    let full = record;
+    if (record?.id) {
+      setFormLoading(true);
+      full = await fetchRecord(record);
+      setFormLoading(false);
+      if (!full) return;
+    }
+    setSelectedRecord(full);
     setViewMode('form');
   };
 
@@ -92,7 +86,7 @@ export default function Warehouse() {
       } else {
         savedRecord = await warehouseService.create(payload);
       }
-      await loadData();
+      refresh();
       notify.success(isExisting ? MESSAGES.updated : MESSAGES.created);
       // Stay on the form: a created record continues as an existing one (its id goes into the URL).
       const nextRecord = savedRecordOf(savedRecord, payload, selectedRecord);
@@ -113,14 +107,14 @@ export default function Warehouse() {
     try {
       await warehouseService.delete(id);
       notify.success(MESSAGES.deleted);
-      setData((prev) => prev.filter((item) => item[warehouseConfig.primaryKey] !== id));
+      refresh();
     } catch (err) {
       setListError(err.message || 'Failed to delete warehouse.');
     }
   };
 
   // URL <-> screen sync: refresh, deep links and Back/Forward reopen the same record.
-  useRecordRoute({ viewMode, selectedRecord, data, loading, onOpen: handleOpenForm, onClose: handleBackToList });
+  useRecordRoute({ viewMode, selectedRecord, data, lookup, onOpen: handleOpenForm, onClose: handleBackToList });
 
   const breadcrumbs = [
     { label: 'Master' },
@@ -153,7 +147,9 @@ export default function Warehouse() {
     <DynamicListView
       config={warehouseConfig}
       data={data}
-      loading={loading}
+      server={server}
+      onRowsChange={setData}
+      loading={formLoading}
       error={listError}
       onRowClick={(rec) => handleOpenForm(rec)}
       onCreateClick={() => handleOpenForm(null)}

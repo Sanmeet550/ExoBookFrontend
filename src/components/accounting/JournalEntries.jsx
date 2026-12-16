@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert, Autocomplete, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid,
   IconButton, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import { AddOutlined, DeleteOutline, PublishOutlined, UndoOutlined } from '@mui/icons-material';
 import { DynamicListView, FormView } from '../common';
+import Many2oneField from '../common/Many2oneField';
+import { searchService } from '../../services/searchService';
 import useRecordRoute from '../../navigation/useRecordRoute';
 import { useAuth } from '../../context/AuthContext';
 import { useCompany } from '../../context/CompanyContext';
@@ -22,6 +24,9 @@ import { ENTRY_STATES, ENTRY_STATE_COLORS, LINE_TYPES, amountOf, today, useAccou
  *   Reverse   a posted manual entry: a new posted entry with debit and credit swapped (once, with a reason)
  *
  * Stock entries (made from the valuation layers) are read-only here: correct the stock instead.
+ *
+ * The list loads one page at a time from the server (POST /records/account_move/search; the total is the
+ * model's computed amount_total); opening an entry loads it with its lines (GET /accounting/move/view/{id}).
  */
 const listConfig = {
   title: 'Journal Entries',
@@ -29,6 +34,9 @@ const listConfig = {
   subtitle: 'Manual entries and the entries of the stock valuation',
   primaryKey: 'id',
   createButtonText: 'New Entry',
+  defaultOrderBy: 'date',
+  defaultOrder: 'desc',
+  searchGroupBys: ['journal_id', 'state', 'is_manual', 'partner_id', 'date'],
   searchFilters: [
     { key: 'draft', label: 'Draft', group: 'state', domain: { match: 'all', conditions: [{ field: 'state', operator: '=', value: 'draft' }] } },
     { key: 'posted', label: 'Posted', group: 'state', domain: { match: 'all', conditions: [{ field: 'state', operator: '=', value: 'posted' }] } },
@@ -41,7 +49,7 @@ const listConfig = {
     { field: 'journal_label', headerName: 'Journal', width: 160, sortable: true },
     { field: 'ref', headerName: 'Reference', flex: 1.4 },
     { field: 'origin_label', headerName: 'Origin', width: 110 },
-    { field: 'amount_label', headerName: 'Total', width: 130, align: 'right' },
+    { field: 'amount_label', headerName: 'Total', width: 130, align: 'right', sortable: false },
     { field: 'state_label', headerName: 'Status', width: 100, type: 'chip', chipColors: ENTRY_STATE_COLORS },
   ],
 };
@@ -117,6 +125,19 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
   const [reversing, setReversing] = useState(false);
+  const [productNames, setProductNames] = useState(() => new Map());
+
+  // Names of the products of a stock entry's lines (one request), instead of the whole product list.
+  useEffect(() => {
+    const ids = (record?.line_ids || []).map((l) => l.product_id).filter(Boolean);
+    if (!ids.length) return undefined;
+    let alive = true;
+    searchService.names('product', ids).then((names) => alive && setProductNames(new Map(names))).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [record]);
+  const productName = (id) => (id ? productNames.get(id) ?? `#${id}` : '');
 
   useEffect(() => {
     setHeader(headerOf(record, defaultJournal));
@@ -222,7 +243,6 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
 
   const accountOptions = lookups.options.activeAccounts;
   const accountOf = (id) => accountOptions.find((o) => o.value === id) || (id ? { value: id, label: lookups.name.account(id) } : null);
-  const partnerOf = (id) => lookups.options.partners.find((o) => o.value === id) || null;
   const link = (id, text) => (
     <Button size="small" sx={{ ...actionSx, height: 22, px: 0.5, minWidth: 0 }} onClick={() => onOpenEntry(id)}>{text}</Button>
   );
@@ -282,9 +302,8 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
             onChange={(e) => change('ref', e.target.value)} {...fieldSx} />
         </Grid>
         <Grid item xs={12} md={3}>
-          <Autocomplete size="small" disabled={!canWrite} options={lookups.options.partners} value={partnerOf(header.partner_id)}
-            isOptionEqualToValue={(a, b) => a.value === b.value} onChange={(_, v) => change('partner_id', v?.value || null)}
-            renderInput={(params) => <TextField {...params} label="Partner" InputLabelProps={{ shrink: true, sx: { fontSize: '0.75rem' } }} />} />
+          <Many2oneField label="Partner" model="partner" disabled={!canWrite} value={header.partner_id}
+            onChange={(id) => change('partner_id', id || null)} />
         </Grid>
       </Grid>
 
@@ -319,7 +338,7 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
                       InputProps={{ sx: { fontSize: '0.75rem' } }} />
                   ) : line.name}
                 </TableCell>
-                {!manual && <TableCell sx={cellSx}>{lookups.name.product(line.product_id)}</TableCell>}
+                {!manual && <TableCell sx={cellSx}>{productName(line.product_id)}</TableCell>}
                 {!manual && <TableCell sx={cellSx}>{LINE_TYPES[line.line_type] || line.line_type}</TableCell>}
                 {['debit', 'credit'].map((side) => (
                   <TableCell key={side} sx={cellSx} align="right">
@@ -380,57 +399,56 @@ export default function JournalEntries() {
   const notify = useNotify();
   const { activeCompanyId } = useCompany();
   const lookups = useAccountLookups();
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [listError, setListError] = useState(null);
+  const [data, setData] = useState([]); // the entries on screen (record navigation in the form)
   const [viewMode, setViewMode] = useState('list');
   const [selected, setSelected] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      setRows(await entryService.getAll());
-    } catch (err) {
-      setListError(errorText(err, 'Failed to load the journal entries.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [activeCompanyId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const data = rows.map((m) => ({
+  /** A server row shaped for the columns. */
+  const mapRecord = useCallback((m) => ({
     ...m,
     number: m.name || '(draft)',
-    journal_label: lookups.name.journal(m.journal_id),
+    journal_label: m.journal_id__display || lookups.name.journal(m.journal_id),
     origin_label: m.is_manual ? 'Manual' : 'Stock',
     amount_label: fmtQty(m.amount_total),
     state_label: ENTRY_STATES[m.state] || m.state,
-  }));
+  }), [lookups]);
 
-  const open = (row) => {
-    setSelected(row ? rows.find((r) => r.id === row.id) || row : null);
-    setViewMode('form');
-  };
-  const close = () => {
-    setSelected(null);
-    setViewMode('list');
-    loadData();
-  };
+  const server = useMemo(() => ({
+    model: 'account_move',
+    mapRecord,
+    sortFields: { number: 'name', journal_label: 'journal_id', state_label: 'state' },
+    reloadKey: `${reloadKey}-${activeCompanyId}`, // the server filters by the active company: reload on a switch
+  }), [mapRecord, reloadKey, activeCompanyId]);
+
+  /** Opens an entry with its lines and reversal (the list rows have neither). */
   const openEntry = async (id) => {
     try {
-      const entry = await entryService.getById(id);
-      setRows((prev) => (prev.some((r) => r.id === entry.id) ? prev.map((r) => (r.id === entry.id ? entry : r)) : [entry, ...prev]));
-      setSelected(entry);
+      setSelected(await entryService.getById(id));
       setViewMode('form');
     } catch (err) {
       notify.error(errorText(err, 'The entry could not be opened.'));
     }
   };
-  useRecordRoute({ viewMode, selectedRecord: selected, data, loading, onOpen: open, onClose: close });
+  const open = (row) => {
+    if (row?.id) {
+      openEntry(row.id);
+      return;
+    }
+    setSelected(null);
+    setViewMode('form');
+  };
+  const close = () => {
+    setSelected(null);
+    setViewMode('list');
+    refresh();
+  };
+  // An entry opened by its URL may not be on the page loaded: it is loaded by id.
+  useRecordRoute({
+    viewMode, selectedRecord: selected, data, loading: false, onOpen: open, onClose: close,
+    lookup: (id) => data.find((item) => String(item.id) === String(id)) || { id: Number(id) },
+  });
 
   if (viewMode === 'form') {
     return (
@@ -446,7 +464,7 @@ export default function JournalEntries() {
         onSaved={(saved, created) => {
           setSelected(saved);
           if (created) notify.success('Entry created.');
-          setRows((prev) => (prev.some((r) => r.id === saved.id) ? prev.map((r) => (r.id === saved.id ? saved : r)) : [saved, ...prev]));
+          refresh();
         }}
       />
     );
@@ -456,11 +474,12 @@ export default function JournalEntries() {
     <DynamicListView
       config={listConfig}
       data={data}
-      loading={loading || !lookups.ready}
-      error={listError}
+      server={server}
+      onRowsChange={setData}
+      loading={!lookups.ready}
       onRowClick={open}
       onCreateClick={() => open(null)}
-      onRefresh={loadData}
+      onRefresh={refresh}
       breadcrumbs={[{ label: 'Accounting' }, { label: 'Journal Entries' }]}
     />
   );

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography,
 } from '@mui/material';
@@ -81,9 +81,12 @@ const savedPasswordConfig = withSavedPasswordHint(outgoingMailServersConfig);
 
 const decorate = (server) => ({
   ...server,
+  company_name: server.company_name ?? server.company_id__display ?? null,
   encryption_label: labelOf(ENCRYPTIONS, server.encryption),
   last_connection_status_label: STATUS_LABELS[server.last_connection_status] || server.last_connection_status,
 });
+// Display columns sorted on the server by a model field.
+const SORT_FIELDS = { last_connection_status_label: 'last_connection_status', encryption_label: 'encryption', company_name: 'company_id' };
 
 /** Send Test Email: recipient, optional sender (default: the server's username when it is an address). */
 function TestEmailDialog({ server, open, onClose, onSent }) {
@@ -147,8 +150,7 @@ function TestEmailDialog({ server, open, onClose, onSent }) {
 }
 
 export default function OutgoingMailServers() {
-  const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState([]); // the records on screen (record navigation in the form)
   const [listError, setListError] = useState(null);
   const [viewMode, setViewMode] = useState('list');
   const [selectedRecord, setSelectedRecord] = useState(null);
@@ -161,41 +163,52 @@ export default function OutgoingMailServers() {
   const { activeCompanyId } = useCompany();
   const pKey = outgoingMailServersConfig.primaryKey;
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      const records = await outgoingMailServerService.getAll();
-      setData(Array.isArray(records) ? records.map(decorate) : []);
-    } catch (err) {
-      setListError(err.message || 'Failed to load outgoing mail servers.');
-    } finally {
-      setLoading(false);
-    }
-  }, [activeCompanyId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
+  // One page at a time from the server (POST /records/<table>/search: never the password, only the active
+  // company's servers): reloaded when the active company changes.
+  const server = useMemo(() => ({
+    model: outgoingMailServersConfig.chatterModel, mapRecord: decorate, sortFields: SORT_FIELDS,
+    reloadKey: `${reloadKey}-${activeCompanyId}`,
+  }), [reloadKey, activeCompanyId]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const handleOpenForm = (record = null) => {
-    setSelectedRecord(record);
+  // The form shows the server as the API returns it (has_password...); a record opened by its URL may not be
+  // on the page loaded.
+  const openRequest = useRef(0);
+  const handleOpenForm = async (record = null) => {
+    const request = ++openRequest.current;
     setFormError(null);
     setFieldErrors({});
-    setViewMode('form');
+    if (!record?.[pKey]) {
+      setSelectedRecord(record);
+      setViewMode('form');
+      return;
+    }
+    try {
+      const fresh = decorate(await outgoingMailServerService.getById(record[pKey]));
+      if (request !== openRequest.current) return;
+      setSelectedRecord(fresh);
+      setViewMode('form');
+    } catch (err) {
+      if (request !== openRequest.current) return;
+      notify.error(err.message || 'Failed to load the server.');
+      handleBackToList();
+    }
   };
 
-  const handleBackToList = () => {
+  function handleBackToList() {
+    openRequest.current += 1;
     setSelectedRecord(null);
     setFormError(null);
     setFieldErrors({});
     setViewMode('list');
-  };
+  }
 
   const refreshSelected = async (id) => {
     const fresh = decorate(await outgoingMailServerService.getById(id));
     setSelectedRecord(fresh);
-    setData((prev) => prev.map((row) => (row[pKey] === id ? fresh : row)));
+    refresh();
+    return fresh;
   };
 
   const handleSave = async (formData) => {
@@ -225,7 +238,7 @@ export default function OutgoingMailServers() {
       const saved = isExisting
         ? await outgoingMailServerService.update(selectedRecord[pKey], payload)
         : await outgoingMailServerService.create(payload);
-      await loadData();
+      refresh();
       notify.success(isExisting ? MESSAGES.updated : MESSAGES.created);
       const nextRecord = savedRecordOf(saved, payload, selectedRecord);
       if (nextRecord) setSelectedRecord(decorate({ ...nextRecord, password: undefined }));
@@ -243,7 +256,7 @@ export default function OutgoingMailServers() {
     try {
       await outgoingMailServerService.delete(id);
       notify.success(MESSAGES.deleted);
-      setData((prev) => prev.filter((item) => item[pKey] !== id));
+      refresh();
     } catch (err) {
       setListError(err.message || 'Failed to delete the outgoing mail server.');
     }
@@ -277,7 +290,10 @@ export default function OutgoingMailServers() {
     notify.success(active ? 'Server activated.' : MESSAGES.archived);
   });
 
-  useRecordRoute({ viewMode, selectedRecord, data, loading, onOpen: handleOpenForm, onClose: handleBackToList });
+  useRecordRoute({
+    viewMode, selectedRecord, data, onOpen: handleOpenForm, onClose: handleBackToList,
+    lookup: (id) => data.find((item) => String(item[pKey]) === String(id)) || (/^\d+$/.test(id) ? { [pKey]: Number(id) } : null),
+  });
 
   const breadcrumbs = [
     { label: 'Settings' },
@@ -335,12 +351,14 @@ export default function OutgoingMailServers() {
     <DynamicListView
       config={outgoingMailServersConfig}
       data={data}
-      loading={loading}
+      server={server}
+      onRowsChange={setData}
       error={listError}
       onRowClick={(rec) => handleOpenForm(rec)}
       onCreateClick={() => handleOpenForm(null)}
       onEditClick={(rec) => handleOpenForm(rec)}
       onDeleteClick={handleDelete}
+      onRefresh={refresh}
       breadcrumbs={breadcrumbs}
     />
   );

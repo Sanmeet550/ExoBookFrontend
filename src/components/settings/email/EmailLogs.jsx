@@ -25,7 +25,8 @@ import { STEP_LABELS } from './EmailProcessingLogs';
 /**
  * Settings > Technical > Email > Email Logs: every email ExoBook sent or received (backend: api/mail_log.py).
  *
- * Read-only list (newest first; search / filters / group by from the standard list), and a detail screen:
+ * Read-only list (newest first; one page at a time from the generic search, POST /records/mail_message/search,
+ * with search / filters / sorting / group by on the server), and a detail screen (loaded by id):
  * the email (HTML sanitised by the backend AND shown in a sandboxed iframe, or plain text), attachments,
  * delivery attempts and technical information. Actions: Send Now (queued / failed / bounced: delivered at
  * once, without waiting for the mail worker), Retry (failed / bounced), Resend (sent, after a
@@ -59,7 +60,10 @@ const RECORD_PATHS = {
   partner: (id) => ['contacts', String(id)],
   helpdesk_ticket: (id) => ['helpdesk', 'tickets', String(id)],
 };
-const LIST_LIMIT = 1000;
+// Display columns sorted on the server by a model field ("Sent / Received": when the email was created).
+const SORT_FIELDS = {
+  date: 'created_at', direction_label: 'activity_type', status_label: 'email_status', company_name: 'company_id',
+};
 
 export const emailLogsConfig = {
   title: 'Email Logs',
@@ -80,11 +84,11 @@ export const emailLogsConfig = {
     { field: 'company_name', headerName: 'Company', width: 120, sortable: true },
     { field: 'direction_label', headerName: 'Direction', width: 95, sortable: true },
     {
-      field: 'status_label', headerName: 'Status', width: 100, type: 'chip',
+      field: 'status_label', headerName: 'Status', width: 100, type: 'chip', sortable: true,
       chipColors: Object.fromEntries(Object.values(STATUS).map((s) => [s.label, s.color])),
     },
     { field: 'date', headerName: 'Sent / Received', width: 150, sortable: true },
-    { field: 'thread_count', headerName: 'In Conversation', width: 110, sortable: true },
+    { field: 'thread_count', headerName: 'In Conversation', width: 110, sortable: false },
     { field: 'outgoing_server_name', headerName: 'Outgoing Server', width: 130 },
     { field: 'email_message_id', headerName: 'Message ID', width: 200 },
   ],
@@ -527,10 +531,9 @@ function EmailDetail({ row, rows, onOpen, onBack, onChanged }) {
 }
 
 export default function EmailLogs() {
-  const [rows, setRows] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [listError, setListError] = useState(null);
+  const [rows, setRows] = useState([]); // the emails on screen (record navigation in the detail)
+  const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
   const [viewMode, setViewMode] = useState('list');
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [health, setHealth] = useState(null);
@@ -538,27 +541,19 @@ export default function EmailLogs() {
   const { activeCompanyId } = useCompany();
   const notify = useNotify();
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      const [{ rows: data, total: count }, status] = await Promise.all([
-        mailLogService.list({ limit: LIST_LIMIT }),
-        mailLogService.status().catch(() => null), // the list still works if the health check fails
-      ]);
-      setRows(data.map(decorate));
-      setTotal(count);
-      setHealth(status);
-    } catch (err) {
-      setListError(err.message || 'Failed to load the email logs.');
-    } finally {
-      setLoading(false);
-    }
-  }, [activeCompanyId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const server = useMemo(() => ({
+    model: 'mail_message', mapRecord: decorate, sortFields: SORT_FIELDS,
+    reloadKey: `${reloadKey}-${activeCompanyId}`, // the server filters by the active company: reload on a switch
+  }), [reloadKey, activeCompanyId]);
 
+  // The health check (GET /mail_log/status) with every reload of the list.
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let alive = true;
+    mailLogService.status() // the list still works if the health check fails
+      .then((status) => alive && setHealth(status))
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [reloadKey, activeCompanyId]);
 
   const handleOpen = (record) => {
     setSelectedRecord(record);
@@ -567,9 +562,10 @@ export default function EmailLogs() {
   const handleBack = () => {
     setSelectedRecord(null);
     setViewMode('list');
-    loadData(); // statuses may have changed (retry, cancel, the worker sending)
+    refresh(); // statuses may have changed (retry, cancel, the worker sending)
   };
-  // An action changed the email (or created a copy): keep the list in step.
+  // An action changed the email (or created a copy): keep the record navigation in step (the list reloads
+  // from the server when it is shown again).
   const handleChanged = (result) => {
     if (!result?.id) return;
     setRows((prev) => (prev.some((r) => r.id === result.id)
@@ -588,12 +584,11 @@ export default function EmailLogs() {
     handleOpen(decorate(mail));
   };
 
-  useRecordRoute({ viewMode, selectedRecord, data: rows, loading, onOpen: handleOpen, onClose: handleBack });
-
-  const config = useMemo(() => ({
-    ...emailLogsConfig,
-    subtitle: total > rows.length ? `Newest ${rows.length} of ${total} emails` : emailLogsConfig.subtitle,
-  }), [total, rows.length]);
+  // An email opened by its URL may not be on the page loaded: the detail loads it by id.
+  useRecordRoute({
+    viewMode, selectedRecord, data: rows, onOpen: handleOpen, onClose: handleBack,
+    lookup: (id) => rows.find((item) => String(item.id) === String(id)) || (/^\d+$/.test(id) ? { id: Number(id) } : null),
+  });
 
   if (viewMode === 'form' && selectedRecord) {
     return <EmailDetail row={selectedRecord} rows={rows} onOpen={handleOpen} onBack={handleBack} onChanged={handleChanged} />;
@@ -609,13 +604,13 @@ export default function EmailLogs() {
         </Box>
       )}
       <DynamicListView
-        config={config}
+        config={emailLogsConfig}
         data={rows}
-        loading={loading}
-        error={listError}
+        server={server}
+        onRowsChange={setRows}
         onRowClick={handleOpen}
         onCreateClick={() => setComposing(true)}
-        onRefresh={loadData}
+        onRefresh={refresh}
         breadcrumbs={[{ label: 'Settings' }, { label: 'Email Logs' }]}
       />
       <NewEmailDialog open={composing} onClose={() => setComposing(false)} onSent={handleSent} />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert, Box, Button, CircularProgress, Grid, IconButton, Table, TableBody, TableCell, TableContainer, TableHead,
   TableRow, TextField, Typography,
@@ -14,7 +14,8 @@ import { useNotify } from '../../context/NotificationContext';
 import { adjustmentService } from '../../services/resources/stockService';
 import { formatDateTime } from '../../utils/dateTime';
 import {
-  ADJUSTMENT_STATES, ADJUSTMENT_STATE_COLORS, StateBar, actionSx, cellSx, errorText, fmtQty, headCellSx, sumQty, useStockLookups,
+  ADJUSTMENT_STATES, ADJUSTMENT_STATE_COLORS, StateBar, actionSx, cellSx, errorText, fmtQty, headCellSx, stockDomains, sumQty,
+  useStockLookups,
 } from './stockShared';
 
 /**
@@ -43,13 +44,23 @@ const listConfig = {
   ],
   columns: [
     { field: 'name', headerName: 'Reference', width: 150, sortable: true },
-    { field: 'warehouse_name', headerName: 'Warehouse', flex: 1, sortable: true },
+    { field: 'warehouse_name', headerName: 'Warehouse', flex: 1 },
     { field: 'location_name', headerName: 'Location', flex: 1.2 },
     { field: 'line_count', headerName: 'Lines', width: 80 },
     { field: 'date_done_label', headerName: 'Done On', width: 140, sortable: true },
     { field: 'state_label', headerName: 'Status', width: 140, type: 'chip', chipColors: ADJUSTMENT_STATE_COLORS },
   ],
 };
+const SORT_FIELDS = { date_done_label: 'date_done', state_label: 'state' };
+
+/** A server row shaped for the columns (line_count: computed on the server, models/stock.py). */
+const mapRecord = (a) => ({
+  ...a,
+  warehouse_name: a.warehouse_id__display || '',
+  location_name: a.location_id__display || '',
+  date_done_label: formatDateTime(a.date_done),
+  state_label: ADJUSTMENT_STATES[a.state] || a.state,
+});
 
 const lineOf = (l) => ({
   ...l,
@@ -214,11 +225,11 @@ function AdjustmentForm({ record, lookups, records, onNavigateRecord, onNew, onB
     >
       <Grid container spacing={2}>
         <Grid item xs={12} md={4}>
-          <Many2oneField label="Warehouse" options={lookups.options.warehouses} value={header.warehouse_id} disabled={!isNew}
+          <Many2oneField label="Warehouse" model="warehouse" value={header.warehouse_id} disabled={!isNew}
             onChange={(id) => { setHeader((h) => ({ ...h, warehouse_id: id })); setDirty(true); }} />
         </Grid>
         <Grid item xs={12} md={4}>
-          <Many2oneField label="Location (empty: the warehouse stock)" options={lookups.options.internalLocations}
+          <Many2oneField label="Location (empty: the warehouse stock)" model="location" domain={stockDomains.internalLocations}
             value={header.location_id} disabled={!isNew}
             onChange={(id) => { setHeader((h) => ({ ...h, location_id: id })); setDirty(true); }} />
         </Grid>
@@ -267,19 +278,22 @@ function AdjustmentForm({ record, lookups, records, onNavigateRecord, onNew, onB
                 <TableRow key={line.id || `new-${index}`} hover>
                   <TableCell sx={cellSx}>
                     {isAdded && editable ? (
-                      <Many2oneField inline options={lookups.options.products} value={line.product_id}
+                      <Many2oneField inline model="product" domain={stockDomains.products} value={line.product_id}
+                        selectedLabel={lookups.name.product(line.product_id) || undefined}
                         onChange={(id) => changeLine(index, 'product_id', id)} />
                     ) : lookups.name.product(line.product_id)}
                   </TableCell>
                   <TableCell sx={cellSx}>
                     {isAdded && editable ? (
-                      <Many2oneField inline options={lookups.options.internalLocations} value={line.location_id}
+                      <Many2oneField inline model="location" domain={stockDomains.internalLocations} value={line.location_id}
+                        selectedLabel={lookups.name.location(line.location_id) || undefined}
                         onChange={(id) => changeLine(index, 'location_id', id)} />
                     ) : lookups.name.location(line.location_id)}
                   </TableCell>
                   <TableCell sx={cellSx}>
                     {isAdded && editable && tracked ? (
-                      <Many2oneField inline options={lookups.options.lotsOf(line.product_id)} value={line.lot_id}
+                      <Many2oneField inline model="stock_lot" domain={stockDomains.lotsOf(line.product_id)} value={line.lot_id}
+                        selectedLabel={lookups.name.lot(line.lot_id) || undefined}
                         onChange={(id) => changeLine(index, 'lot_id', id)} />
                     ) : lookups.name.lot(line.lot_id)}
                   </TableCell>
@@ -297,7 +311,8 @@ function AdjustmentForm({ record, lookups, records, onNavigateRecord, onNew, onB
                   {showValues && <TableCell sx={cellSx} align="right">{fmtQty(line.value_difference)}</TableCell>}
                   <TableCell sx={cellSx}>
                     {editable && canWrite ? (
-                      <Many2oneField inline options={lookups.options.reasons('adjustment')} value={line.reason_id}
+                      <Many2oneField inline model="stock_adjustment_reason" domain={stockDomains.reasons('adjustment')} value={line.reason_id}
+                        selectedLabel={lookups.name.reason(line.reason_id) || undefined}
                         onChange={(id) => changeLine(index, 'reason_id', id)} />
                     ) : lookups.name.reason(line.reason_id)}
                   </TableCell>
@@ -344,47 +359,43 @@ export default function Adjustments() {
   const notify = useNotify();
   const { activeCompanyId } = useCompany();
   const lookups = useStockLookups();
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [listError, setListError] = useState(null);
+  const [data, setData] = useState([]);
   const [viewMode, setViewMode] = useState('list');
   const [selected, setSelected] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      setRows(await adjustmentService.getAll());
-    } catch (err) {
-      setListError(errorText(err, 'Failed to load the adjustments.'));
-    } finally {
-      setLoading(false);
+  const server = useMemo(() => ({
+    model: 'stock_inventory_adjustment',
+    mapRecord,
+    sortFields: SORT_FIELDS,
+    reloadKey: `${reloadKey}-${activeCompanyId}`,
+  }), [reloadKey, activeCompanyId]);
+
+  /** Opens an adjustment with its lines (list rows have none). */
+  const open = async (row) => {
+    if (!row) {
+      setSelected(null);
+      setViewMode('form');
+      return;
     }
-  }, [activeCompanyId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const data = rows.map((a) => ({
-    ...a,
-    warehouse_name: lookups.name.warehouse(a.warehouse_id),
-    location_name: lookups.name.location(a.location_id),
-    line_count: (a.line_ids || []).length,
-    date_done_label: formatDateTime(a.date_done),
-    state_label: ADJUSTMENT_STATES[a.state] || a.state,
-  }));
-
-  const open = (row) => {
-    setSelected(row ? rows.find((r) => r.id === row.id) || row : null);
-    setViewMode('form');
+    try {
+      setSelected(await adjustmentService.getById(row.id));
+      setViewMode('form');
+    } catch (err) {
+      notify.error(errorText(err, 'The adjustment could not be opened.'));
+    }
   };
   const close = () => {
     setSelected(null);
     setViewMode('list');
-    loadData();
+    refresh();
   };
-  useRecordRoute({ viewMode, selectedRecord: selected, data, loading, onOpen: open, onClose: close });
+  // An adjustment opened by its URL may not be on the page loaded: the form loads it by id.
+  useRecordRoute({
+    viewMode, selectedRecord: selected, data, onOpen: open, onClose: close,
+    lookup: (id) => data.find((item) => String(item.id) === String(id)) || { id: Number(id) },
+  });
 
   if (viewMode === 'form') {
     return (
@@ -399,7 +410,7 @@ export default function Adjustments() {
         onSaved={(saved, created) => {
           setSelected(saved);
           if (created) notify.success('Adjustment created.');
-          setRows((prev) => (prev.some((r) => r.id === saved.id) ? prev.map((r) => (r.id === saved.id ? saved : r)) : [saved, ...prev]));
+          refresh();
         }}
       />
     );
@@ -409,11 +420,11 @@ export default function Adjustments() {
     <DynamicListView
       config={listConfig}
       data={data}
-      loading={loading || !lookups.ready}
-      error={listError}
+      server={server}
+      onRowsChange={setData}
       onRowClick={open}
       onCreateClick={() => open(null)}
-      onRefresh={loadData}
+      onRefresh={refresh}
       breadcrumbs={[{ label: 'Inventory' }, { label: 'Inventory Adjustments' }]}
     />
   );

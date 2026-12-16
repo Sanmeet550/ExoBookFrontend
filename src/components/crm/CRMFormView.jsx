@@ -24,7 +24,7 @@ import StatusProgression from './StatusProgression';
 import { searchService } from '../../services/searchService';
 import { crmService } from '../../services/resources/crmService';
 import { currencyService } from '../../services/resources/currencyService';
-import { relationCacheService } from '../../services/relationCacheService';
+import apiClient from '../../services/apiClient';
 import { useCompany } from '../../context/CompanyContext';
 import { useAuth } from '../../context/AuthContext';
 
@@ -64,8 +64,7 @@ export default function CRMFormView({
   const activeCompanyId = propActiveCompanyId || companyContext.activeCompanyId;
   const activeCompany = propActiveCompany || companyContext.activeCompany;
 
-  const [currencies, setCurrencies] = useState([]);
-  const [loadingCurrencies, setLoadingCurrencies] = useState(false);
+  const [activeCurrency, setActiveCurrency] = useState(null); // the chosen currency (its symbol)
 
   // Form fields state and dirty tracking
   const [formData, setFormData] = useState({
@@ -99,15 +98,16 @@ export default function CRMFormView({
     tag_ids: [],
   });
 
-  const activeCurrency = useMemo(
-    () => currencies.find((c) => Number(c.id) === Number(formData.currency_id)),
-    [currencies, formData.currency_id]
-  );
+  // Only the chosen currency is loaded (its symbol); the dropdown searches currencies as you type.
+  useEffect(() => {
+    if (!formData.currency_id) { setActiveCurrency(null); return undefined; }
+    let cancelled = false;
+    currencyService.getById(Number(formData.currency_id))
+      .then((currency) => { if (!cancelled) setActiveCurrency(currency); })
+      .catch(() => { if (!cancelled) setActiveCurrency(null); });
+    return () => { cancelled = true; };
+  }, [formData.currency_id]);
   const activeCurrencySymbol = activeCurrency?.symbol || activeCurrency?.name || '';
-  const currencyOptions = useMemo(
-    () => currencies.map((c) => ({ value: c.id, label: `${c.name} - ${c.full_name || c.name} (${c.symbol || c.name})` })),
-    [currencies]
-  );
   const companyOptions = useMemo(() => companies.map((c) => ({ value: c.id, label: c.name })), [companies]);
 
   const [isDirty, setIsDirty] = useState(false);
@@ -119,64 +119,35 @@ export default function CRMFormView({
   const [stageUpdating, setStageUpdating] = useState(false);
   const [stageMessage, setStageMessage] = useState(null);
 
-  // Countries, each with its states (state_ids), for the customer address
-  const [countries, setCountries] = useState([]);
-  const [loadingCountries, setLoadingCountries] = useState(true);
-  useEffect(() => {
-    let mounted = true;
-    relationCacheService
-      .getRelationRecords('/country/view/all')
-      .then((data) => mounted && setCountries(data))
-      .finally(() => mounted && setLoadingCountries(false));
-    return () => {
-      mounted = false;
-    };
-  }, []);
-  const allStates = useMemo(
-    () => countries
-      .flatMap((c) => (c.state_ids || []).map((s) => ({ ...s, countryName: c.name })))
-      .sort((a, b) => a.name.localeCompare(b.name)),
-    [countries]
-  );
-  // With a country chosen, only its states are offered; otherwise every state, with its country's name.
-  const stateOptions = useMemo(
-    () => (formData.country_id
-      ? allStates
-        .filter((s) => Number(s.country_id) === Number(formData.country_id))
-        .map((s) => ({ value: s.id, label: s.name }))
-      : allStates.map((s) => ({ value: s.id, label: `${s.name}, ${s.countryName}` }))),
-    [allStates, formData.country_id]
-  );
-  const countryOptions = useMemo(() => countries.map((c) => ({ value: c.id, label: c.name })), [countries]);
+  // Customer address: country and state are searched on the server as you type (with a country chosen,
+  // only its states). The country of a state is looked up when the state is picked.
+  const stateCountries = useRef(new Map()); // state id -> country id
+  const countryOfState = async (stateId) => {
+    const id = Number(stateId);
+    if (!id) return null;
+    if (!stateCountries.current.has(id)) {
+      const result = await apiClient.post('/records/state/search', { domain: [['id', '=', id]], fields: ['country_id'], limit: 1 });
+      stateCountries.current.set(id, result.records?.[0]?.country_id ?? null);
+    }
+    return stateCountries.current.get(id);
+  };
+  const stateDomain = formData.country_id ? [['country_id', '=', Number(formData.country_id)]] : undefined;
 
-  // Customer / Partner: searched on the server as you type (contacts can be many); only its name is kept here
+  // Customer / Partner: searched on the server as you type (contacts can be many); only its name is kept here.
+  // Salesperson, sales team and tags: type-ahead searches too (nothing is loaded up front).
   const [partnerName, setPartnerName] = useState(null);
   const { user: currentUser } = useAuth();
-  const [users, setUsers] = useState([]);
-  const [salesTeams, setSalesTeams] = useState([]);
-  const [tags, setTags] = useState([]);
-  const [loadingPeople, setLoadingPeople] = useState(true);
+  // Odoo's default team for a new lead: the first sales team (one record, not the list).
+  const [defaultTeamId, setDefaultTeamId] = useState('');
   useEffect(() => {
     let mounted = true;
-    Promise.all([
-      relationCacheService.getRelationRecords('/view/users'),
-      relationCacheService.getRelationRecords('/sales_team/view/all'),
-      relationCacheService.getRelationRecords('/crm_tag/view/all'),
-    ])
-      .then(([userRecords, teamRecords, tagRecords]) => {
-        if (!mounted) return;
-        setUsers(userRecords);
-        setSalesTeams(teamRecords);
-        setTags(tagRecords);
-      })
-      .finally(() => mounted && setLoadingPeople(false));
+    apiClient.post('/records/sales_team/search', { fields: ['name'], limit: 1 })
+      .then((result) => mounted && setDefaultTeamId(result.records?.[0]?.id || ''))
+      .catch(() => {});
     return () => {
       mounted = false;
     };
   }, []);
-  const userOptions = useMemo(() => users.map((u) => ({ value: u.id, label: u.name })), [users]);
-  const salesTeamOptions = useMemo(() => salesTeams.map((t) => ({ value: t.id, label: t.name })), [salesTeams]);
-  const tagOptions = useMemo(() => tags.map((t) => ({ value: t.id, label: t.name })), [tags]);
 
   useEffect(() => {
     if (!formData.partner_id) { setPartnerName(null); return undefined; }
@@ -191,30 +162,6 @@ export default function CRMFormView({
   const currentIndex = isEditMode
     ? records.findIndex((r) => r.id === initialData.id)
     : -1;
-
-  // Load currencies on mount
-  useEffect(() => {
-    let mounted = true;
-    setLoadingCurrencies(true);
-
-    currencyService
-      .getAll()
-      .then((data) => {
-        if (mounted && Array.isArray(data)) {
-          setCurrencies(data);
-        }
-      })
-      .catch((err) => {
-        console.error('Failed to load currencies for CRM form:', err);
-      })
-      .finally(() => {
-        if (mounted) setLoadingCurrencies(false);
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
 
   // Stages a sales team uses: its own plus the shared ones (no team). No team chosen: every stage.
   const stagesForTeam = (teamId) => {
@@ -239,7 +186,7 @@ export default function CRMFormView({
 
       const activeStatusId = isOpp ? oppStatusId : leadStatusId;
       // A new record (no id; CRM passes starter values) gets the first sales team, like Odoo's default team.
-      const teamId = initialData.sales_team || (initialData.id ? '' : salesTeams[0]?.id || '');
+      const teamId = initialData.sales_team || (initialData.id ? '' : defaultTeamId);
       const teamStages = stagesForTeam(teamId);
 
       // Retain previously selected company or fallback to active company
@@ -281,7 +228,6 @@ export default function CRMFormView({
       setFormData(initialVals);
       setCurrentStageId(activeStatusId || (teamStages[0]?.id ?? null));
     } else {
-      const defaultTeamId = salesTeams[0]?.id || '';
       const defaultStageId = stagesForTeam(defaultTeamId)[0]?.id || null;
       // Default to active company and its configured currency
       const compId = activeCompanyId || (companies[0]?.id ?? '');
@@ -323,7 +269,7 @@ export default function CRMFormView({
     }
     initialValuesRef.current = { ...initialVals };
     setIsDirty(false);
-  }, [initialData, stages, recordType, activeCompanyId, activeCompany, companies, currencies, currentUser, salesTeams]);
+  }, [initialData, stages, recordType, activeCompanyId, activeCompany, companies, currentUser, defaultTeamId]);
 
   // Automatic currency update when company changes
   const handleCompanyChange = (e) => {
@@ -403,14 +349,21 @@ export default function CRMFormView({
   };
 
   // A state brings its country; a country that does not contain the chosen state clears it.
-  const handleStateSelect = (stateId) => {
-    const state = allStates.find((s) => Number(s.id) === Number(stateId));
-    updateFields(state ? { state_id: state.id, country_id: state.country_id } : { state_id: '' });
+  const handleStateSelect = async (stateId) => {
+    if (!stateId) {
+      updateFields({ state_id: '' });
+      return;
+    }
+    updateFields({ state_id: stateId });
+    const countryId = await countryOfState(stateId).catch(() => null);
+    if (countryId) updateFields({ state_id: stateId, country_id: countryId });
   };
-  const handleCountrySelect = (countryId) => {
-    const state = allStates.find((s) => Number(s.id) === Number(formData.state_id));
-    const keepState = countryId && state && Number(state.country_id) === Number(countryId);
-    updateFields({ country_id: countryId, state_id: keepState ? formData.state_id : '' });
+  const handleCountrySelect = async (countryId) => {
+    const stateId = formData.state_id;
+    updateFields({ country_id: countryId, ...(countryId ? {} : { state_id: '' }) });
+    if (!countryId || !stateId) return;
+    const stateCountry = await countryOfState(stateId).catch(() => null);
+    if (Number(stateCountry) !== Number(countryId)) updateFields({ country_id: countryId, state_id: '' });
   };
 
   const handleTeamChange = (teamId) => {
@@ -916,36 +869,33 @@ export default function CRMFormView({
                 <Many2oneField
                   label="Salesperson"
                   value={formData.user_id}
-                  options={userOptions}
+                  model="users"
                   onChange={(id) => updateFields({ user_id: id })}
                   error={Boolean(fieldErrors.user_id)}
                   helperText={fieldErrors.user_id}
                   disabled={loading}
-                  loading={loadingPeople}
                 />
               </Grid>
               <Grid item xs={12} sm={6}>
                 <Many2oneField
                   label="Sales Team"
                   value={formData.sales_team}
-                  options={salesTeamOptions}
+                  model="sales_team"
                   onChange={handleTeamChange}
                   error={Boolean(fieldErrors.sales_team)}
                   helperText={fieldErrors.sales_team}
                   disabled={loading}
-                  loading={loadingPeople}
                 />
               </Grid>
               <Grid item xs={12}>
                 <Many2manyField
                   label="Tags"
                   value={formData.tag_ids}
-                  options={tagOptions}
+                  model="crm_tag"
                   onChange={(ids) => updateFields({ tag_ids: ids })}
                   error={Boolean(fieldErrors.tag_ids)}
                   helperText={fieldErrors.tag_ids}
                   disabled={loading}
-                  loading={loadingPeople}
                 />
               </Grid>
               <Grid item xs={12}>
@@ -993,12 +943,11 @@ export default function CRMFormView({
                 <Many2oneField
                   label="Currency"
                   value={formData.currency_id}
-                  options={currencyOptions}
+                  model="currency"
                   onChange={(id) => updateFields({ currency_id: id })}
                   error={Boolean(fieldErrors.currency_id)}
                   helperText={fieldErrors.currency_id}
                   disabled={loading}
-                  loading={loadingCurrencies}
                 />
               </Grid>
             </Grid>
@@ -1059,12 +1008,12 @@ export default function CRMFormView({
                 <Many2oneField
                   label="State"
                   value={formData.state_id}
-                  options={stateOptions}
+                  model="state"
+                  domain={stateDomain}
                   onChange={handleStateSelect}
                   error={Boolean(fieldErrors.state_id)}
                   helperText={fieldErrors.state_id}
                   disabled={loading}
-                  loading={loadingCountries}
                 />
               </Grid>
               <Grid item xs={12} sm={6} md={3}>
@@ -1086,12 +1035,11 @@ export default function CRMFormView({
                 <Many2oneField
                   label="Country"
                   value={formData.country_id}
-                  options={countryOptions}
+                  model="country"
                   onChange={handleCountrySelect}
                   error={Boolean(fieldErrors.country_id)}
                   helperText={fieldErrors.country_id}
                   disabled={loading}
-                  loading={loadingCountries}
                 />
               </Grid>
             </Grid>

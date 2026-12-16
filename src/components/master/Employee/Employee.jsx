@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import useRecordRoute from '../../../navigation/useRecordRoute';
+import useServerRecords from '../useServerRecords';
 import { MESSAGES, savedRecordOf, useNotify } from '../../../context/NotificationContext';
 import { DynamicListView, DynamicFormView } from '../../common';
 import { employeeService } from '../../../services/resources/employeeService';
@@ -23,15 +24,22 @@ export const employeeConfig = {
     { field: 'name', headerName: 'Employee Name', flex: 1, sortable: true },
     { field: 'work_email', headerName: 'Work Email', width: 180 },
     { field: 'work_phone', headerName: 'Work Phone', width: 130 },
-    { field: 'department_id', headerName: 'Department ID', width: 120 },
-    { field: 'job_position_id', headerName: 'Job Position ID', width: 130 },
+    { field: 'department_id__display', headerName: 'Department', width: 150, sortable: false },
+    { field: 'job_position_id__display', headerName: 'Job Position', width: 150, sortable: false },
   ],
   formFields: MODEL_METADATA.employee.fields,
 };
 
+// One page at a time from the server (POST /records/employee/search). Only the listed columns: the
+// employee table also holds personal and bank details, which the form loads for one record.
+const SERVER = {
+  model: 'employee',
+  service: employeeService,
+  fields: ['name', 'work_email', 'work_phone', 'department_id', 'job_position_id'],
+};
+
 export default function Employee() {
-  const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const { data, setData, server, refresh, fetchRecord, lookup } = useServerRecords(SERVER);
   const [listError, setListError] = useState(null);
 
   const [viewMode, setViewMode] = useState('list');
@@ -41,27 +49,18 @@ export default function Employee() {
   const [fieldErrors, setFieldErrors] = useState({});
   const notify = useNotify();
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      const records = await employeeService.getAll();
-      setData(Array.isArray(records) ? records : []);
-    } catch (err) {
-      setListError(err.message || 'Failed to load employees.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const handleOpenForm = (record = null) => {
-    setSelectedRecord(record);
+  // The list rows hold the listed columns only: the form loads the whole record.
+  const handleOpenForm = async (record = null) => {
     setFormError(null);
     setFieldErrors({});
+    let full = record;
+    if (record?.id) {
+      setFormLoading(true);
+      full = await fetchRecord(record);
+      setFormLoading(false);
+      if (!full) return;
+    }
+    setSelectedRecord(full);
     setViewMode('form');
   };
 
@@ -97,7 +96,7 @@ export default function Employee() {
       } else {
         savedRecord = await employeeService.create(payload);
       }
-      await loadData();
+      refresh();
       notify.success(isExisting ? MESSAGES.updated : MESSAGES.created);
       // Stay on the form: a created record continues as an existing one (its id goes into the URL).
       const nextRecord = savedRecordOf(savedRecord, payload, selectedRecord);
@@ -118,14 +117,14 @@ export default function Employee() {
     try {
       await employeeService.delete(id);
       notify.success(MESSAGES.deleted);
-      setData((prev) => prev.filter((item) => item[employeeConfig.primaryKey] !== id));
+      refresh();
     } catch (err) {
       setListError(err.message || 'Failed to delete employee.');
     }
   };
 
   // URL <-> screen sync: refresh, deep links and Back/Forward reopen the same record.
-  useRecordRoute({ viewMode, selectedRecord, data, loading, onOpen: handleOpenForm, onClose: handleBackToList });
+  useRecordRoute({ viewMode, selectedRecord, data, lookup, onOpen: handleOpenForm, onClose: handleBackToList });
 
   const breadcrumbs = [
     { label: 'Master' },
@@ -158,7 +157,9 @@ export default function Employee() {
     <DynamicListView
       config={employeeConfig}
       data={data}
-      loading={loading}
+      server={server}
+      onRowsChange={setData}
+      loading={formLoading}
       error={listError}
       onRowClick={(rec) => handleOpenForm(rec)}
       onCreateClick={() => handleOpenForm(null)}

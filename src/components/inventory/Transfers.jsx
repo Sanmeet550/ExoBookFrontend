@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Box, Chip } from '@mui/material';
+import { Box, Chip, CircularProgress } from '@mui/material';
 import { DynamicListView } from '../common';
 import { orderCrumbs, transferFilter } from '../../navigation/recordLinks';
 import useRecordRoute from '../../navigation/useRecordRoute';
@@ -8,12 +8,15 @@ import { useNotify } from '../../context/NotificationContext';
 import { pickingService } from '../../services/resources/stockService';
 import { formatDateTime } from '../../utils/dateTime';
 import TransferForm from './TransferForm';
-import { PICKING_CODES, PICKING_STATES, PICKING_STATE_COLORS, errorText, useStockLookups } from './stockShared';
+import {
+  PICKING_CODES, PICKING_STATES, PICKING_STATE_COLORS, clearStockLookups, errorText, searchRecords, useStockLookups,
+} from './stockShared';
 
 /**
  * Inventory > Receipts / Deliveries / Internal Transfers / All Transfers: the transfers of one Operation Type
  * (`operation` = the operation type's code: incoming, outgoing, internal; none = all), including those created
- * from sales and purchase orders and the steps of multi-step routes (backend: api/stock.py, filter `code`).
+ * from sales and purchase orders and the steps of multi-step routes. The list loads one page at a time from the
+ * server (POST /records/stock_picking/search); the operation type is a filter on the types of that code.
  *
  * Opened from a purchase / sales order's smart button, the list shows that order's transfers (a removable chip;
  * navigation/recordLinks.js): all of them, returns included (a delivery's return is a receipt), as Odoo's smart
@@ -30,8 +33,10 @@ const byState = (key, label, states) => ({
   key, label, group: 'state',
   domain: { match: 'any', conditions: states.map((value) => ({ field: 'state', operator: '=', value })) },
 });
-const byCode = (key, label, code) => ({
-  key, label, group: 'code', domain: { match: 'all', conditions: [{ field: 'picking_type_code', operator: '=', value: code }] },
+// The operation type's code is not a column of the transfer: filter on the operation types of that code.
+const byCode = (key, label, typeIds) => ({
+  key, label, group: 'code',
+  domain: { match: 'all', conditions: [{ field: 'picking_type_id', operator: 'in', value: typeIds }] },
 });
 
 export const transfersConfig = {
@@ -45,9 +50,6 @@ export const transfersConfig = {
     byState('waiting', 'Waiting', ['confirmed', 'waiting']),
     byState('draft', 'Draft', ['draft']),
     byState('done', 'Done', ['done']),
-    byCode('receipts', 'Receipts', 'incoming'),
-    byCode('deliveries', 'Deliveries', 'outgoing'),
-    byCode('internal', 'Internal', 'internal'),
   ],
   columns: [
     { field: 'name', headerName: 'Reference', width: 150, sortable: true },
@@ -60,67 +62,89 @@ export const transfersConfig = {
     { field: 'state_label', headerName: 'Status', width: 130, type: 'chip', chipColors: PICKING_STATE_COLORS },
   ],
 };
+const SORT_FIELDS = { type_name: 'picking_type_id', partner_name: 'partner_id', scheduled_label: 'scheduled_date', state_label: 'state' };
 
 /** The list of one operation type: no Receipts / Deliveries / Internal filters there (the menu is the filter). */
-const configFor = (operation) => {
+const configFor = (operation, types) => {
   const op = OPERATIONS[operation];
-  if (!op) return transfersConfig;
+  const idsOf = (code) => types.filter((t) => t.code === code).map((t) => t.id);
+  if (!op) {
+    return {
+      ...transfersConfig,
+      searchFilters: [
+        ...transfersConfig.searchFilters,
+        byCode('receipts', 'Receipts', idsOf('incoming')),
+        byCode('deliveries', 'Deliveries', idsOf('outgoing')),
+        byCode('internal', 'Internal', idsOf('internal')),
+      ],
+    };
+  }
   return {
     ...transfersConfig,
     title: op.title,
     subtitle: op.subtitle,
     createButtonText: op.create,
-    searchFilters: transfersConfig.searchFilters.filter((f) => f.group !== 'code'),
   };
 };
 
+/** A server row shaped for the columns (names of the related records come with it). */
+const mapRecord = (p) => ({
+  ...p,
+  type_name: p.picking_type_id__display || '',
+  code_label: PICKING_CODES[p.picking_type_code] || '',
+  location_name: p.location_id__display || '',
+  location_dest_name: p.location_dest_id__display || '',
+  partner_name: p.partner_id__display || '',
+  scheduled_label: formatDateTime(p.scheduled_date),
+  state_label: PICKING_STATES[p.state] || p.state,
+});
+
 export default function Transfers({ operation = null }) {
   const op = OPERATIONS[operation] || ALL;
-  const config = useMemo(() => configFor(operation), [operation]);
   const notify = useNotify();
   const { activeCompanyId } = useCompany();
-  const [reload, setReload] = useState(0);
-  const lookups = useStockLookups({ reload });
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const lookups = useStockLookups();
+  const [data, setData] = useState([]);
+  const [types, setTypes] = useState(null); // [{ id, code }] of the company's operation types
   const [listError, setListError] = useState(null);
   const [viewMode, setViewMode] = useState('list');
   const [selected, setSelected] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
   const [filter, setFilter] = useState(() => transferFilter.get());
   // The filter belongs to this visit: leaving the screen forgets it (a page refresh keeps it).
   useEffect(() => () => transferFilter.clear(), []);
 
-  const decorate = useCallback((p) => ({
-    ...p,
-    type_name: lookups.name.pickingType(p.picking_type_id),
-    code_label: PICKING_CODES[p.picking_type_code] || '',
-    location_name: lookups.name.location(p.location_id),
-    location_dest_name: lookups.name.location(p.location_dest_id),
-    partner_name: lookups.name.partner(p.partner_id),
-    scheduled_label: formatDateTime(p.scheduled_date),
-    state_label: PICKING_STATES[p.state] || p.state,
-  }), [lookups]);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      const { label, ...params } = filter || {};
-      // The menu's Operation Type; opened from an order, all of the order's transfers (returns included).
-      if (OPERATIONS[operation] && !params.sales_order_id && !params.purchase_order_id) params.code = operation;
-      setRows(await pickingService.list(params));
-    } catch (err) {
-      setListError(errorText(err, 'Failed to load transfers.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [activeCompanyId, filter, operation]); // eslint-disable-line react-hooks/exhaustive-deps
-
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let alive = true;
+    setTypes(null);
+    searchRecords('stock_picking_type', [], { fields: ['id', 'code'] })
+      .then((rows) => alive && setTypes(rows))
+      .catch((err) => {
+        if (!alive) return;
+        setTypes([]);
+        setListError(errorText(err, 'Failed to load the operation types.'));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [activeCompanyId]);
 
-  const data = rows.map(decorate);
+  const config = useMemo(() => configFor(operation, types || []), [operation, types]);
+  const domain = useMemo(() => {
+    // Opened from an order: all of the order's transfers (returns included); else the menu's Operation Type.
+    if (filter?.sales_order_id) return [['sales_order_id', '=', Number(filter.sales_order_id)]];
+    if (filter?.purchase_order_id) return [['purchase_order_id', '=', Number(filter.purchase_order_id)]];
+    if (OPERATIONS[operation]) return [['picking_type_id', 'in', (types || []).filter((t) => t.code === operation).map((t) => t.id)]];
+    return [];
+  }, [filter, operation, types]);
+  const server = useMemo(() => ({
+    model: 'stock_picking',
+    domain,
+    mapRecord,
+    sortFields: SORT_FIELDS,
+    reloadKey: `${reloadKey}-${activeCompanyId}`,
+  }), [domain, reloadKey, activeCompanyId]);
 
   /** Opens a transfer with its moves (list rows have none). */
   const open = async (row) => {
@@ -139,10 +163,14 @@ export default function Transfers({ operation = null }) {
   const close = () => {
     setSelected(null);
     setViewMode('list');
-    loadData();
+    refresh();
   };
 
-  useRecordRoute({ viewMode, selectedRecord: selected, data, loading, onOpen: open, onClose: close });
+  // A transfer opened by its URL may not be on the page loaded: the form loads it by id.
+  useRecordRoute({
+    viewMode, selectedRecord: selected, data, loading: types === null, onOpen: open, onClose: close,
+    lookup: (id) => data.find((item) => String(item.id) === String(id)) || { id: Number(id) },
+  });
 
   if (viewMode === 'form') {
     return (
@@ -160,15 +188,11 @@ export default function Transfers({ operation = null }) {
         onSaved={(saved, created) => {
           setSelected(saved);
           if (created) notify.success(`${op.record} created.`);
-          setRows((prev) => (prev.some((r) => r.id === saved.id)
-            ? prev.map((r) => (r.id === saved.id ? { ...r, ...saved } : r)) : [saved, ...prev]));
+          refresh();
         }}
-        onOpenPicking={async (id, refreshList) => {
-          if (refreshList) await loadData();
-          open({ id });
-        }}
+        onOpenPicking={(id) => open({ id })}
         onDeleted={close}
-        onLookupsChanged={() => setReload((n) => n + 1)}
+        onLookupsChanged={() => clearStockLookups(['lots'])}
       />
     );
   }
@@ -186,18 +210,23 @@ export default function Transfers({ operation = null }) {
             sx={{ fontSize: '0.7rem' }} />
         </Box>
       )}
-      <DynamicListView
-      config={config}
-      data={data}
-      loading={loading || !lookups.ready}
-      error={listError}
-      onRowClick={open}
-      onCreateClick={() => open(null)}
-      onRefresh={loadData}
-      breadcrumbs={filter && orderCrumbs(filter).length
-        ? [...orderCrumbs(filter), { label: op.menu || op.title }]
-        : [{ label: 'Inventory' }, { label: op.menu || op.title }]}
-      />
+      {types === null ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={24} /></Box>
+      ) : (
+        <DynamicListView
+          config={config}
+          data={data}
+          server={server}
+          onRowsChange={setData}
+          error={listError}
+          onRowClick={open}
+          onCreateClick={() => open(null)}
+          onRefresh={refresh}
+          breadcrumbs={filter && orderCrumbs(filter).length
+            ? [...orderCrumbs(filter), { label: op.menu || op.title }]
+            : [{ label: 'Inventory' }, { label: op.menu || op.title }]}
+        />
+      )}
     </Box>
   );
 }

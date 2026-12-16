@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { DynamicListView, DynamicFormView } from '../common';
 import { relationCacheService } from '../../services/relationCacheService';
 import useRecordRoute from '../../navigation/useRecordRoute';
@@ -9,10 +9,14 @@ import { MESSAGES, savedRecordOf, useNotify } from '../../context/NotificationCo
  *
  * Generic Configuration screen for a Helpdesk master (Teams, Stages, Priorities, ...).
  * Driven entirely by a definition from helpdeskConfig.js and rendered with the shared
- * DynamicListView / DynamicFormView.
+ * DynamicListView (server mode: one page at a time from POST /records/<chatterModel>/search, search,
+ * filters, sorting and grouping on the server) / DynamicFormView (the record is loaded by id).
  */
 export default function HelpdeskMaster({ definition }) {
-  const { title, singular, service, columns, fields, toRow, toPayload, draggable, refreshEndpoints = [], nameField = 'name', chatterModel } = definition;
+  const {
+    title, singular, service, columns, fields, toRow, toPayload, draggable, refreshEndpoints = [], nameField = 'name',
+    chatterModel, sortFields,
+  } = definition;
 
   const config = useMemo(
     () => ({
@@ -29,9 +33,10 @@ export default function HelpdeskMaster({ definition }) {
     [title, draggable, columns, fields, chatterModel]
   );
 
-  const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState([]); // the records on screen (record navigation in the form)
   const [listError, setListError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
   const [viewMode, setViewMode] = useState('list');
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [formLoading, setFormLoading] = useState(false);
@@ -39,43 +44,52 @@ export default function HelpdeskMaster({ definition }) {
   const [fieldErrors, setFieldErrors] = useState({});
   const notify = useNotify();
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      const records = await service.getAll();
-      setData((Array.isArray(records) ? records : []).map((record) => (toRow ? toRow(record) : record)));
-    } catch (err) {
-      setListError(err.message || `Failed to load ${title.toLowerCase()}.`);
-      setData([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [service, toRow, title]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  const server = useMemo(() => ({
+    model: chatterModel,
+    mapRecord: toRow,
+    sortFields,
+    reloadKey,
+  }), [chatterModel, toRow, sortFields, reloadKey]);
 
   /** Dropdowns elsewhere cache this master; drop the cached copy after every change. */
   const afterChange = async () => {
     refreshEndpoints.forEach((endpoint) => relationCacheService.clear(endpoint));
-    await loadData();
+    refresh();
   };
 
-  const openForm = (record = null) => {
-    setSelectedRecord(record);
+  // The form shows the record as the API returns it (the list rows only hold the list's columns).
+  const openRequest = useRef(0);
+  const openForm = async (record = null) => {
+    const request = ++openRequest.current;
     setFormError(null);
     setFieldErrors({});
-    setViewMode('form');
+    if (!record?.id) {
+      setSelectedRecord(record);
+      setViewMode('form');
+      return;
+    }
+    setFormLoading(true);
+    try {
+      const detailed = await service.getById(record.id);
+      if (request !== openRequest.current) return;
+      setSelectedRecord(toRow ? toRow(detailed) : detailed);
+      setViewMode('form');
+    } catch (err) {
+      if (request !== openRequest.current) return;
+      notify.error(err.message || `Failed to load the ${singular.toLowerCase()}.`);
+      backToList();
+    } finally {
+      if (request === openRequest.current) setFormLoading(false);
+    }
   };
 
-  const backToList = () => {
+  function backToList() {
+    openRequest.current += 1;
     setSelectedRecord(null);
     setFormError(null);
     setFieldErrors({});
     setViewMode('list');
-  };
+  }
 
   const handleSave = async (formData) => {
     setFormLoading(true);
@@ -113,27 +127,36 @@ export default function HelpdeskMaster({ definition }) {
     }
   };
 
-  /** Persists a drag-and-drop reorder as new sequence values. */
+  /**
+   * Persists a drag-and-drop reorder of the page on screen as new sequence values. The page's rows keep
+   * the sequence numbers they already span (in the new order), so records on other pages keep their place;
+   * when those numbers repeat, the page is numbered upwards from its smallest one.
+   */
   const handleReorderRows = async (fromIndex, toIndex, currentList) => {
     if (fromIndex === toIndex || !Array.isArray(currentList)) return;
     const reordered = [...currentList];
     const [moved] = reordered.splice(fromIndex, 1);
     reordered.splice(toIndex, 0, moved);
-    const resequenced = reordered.map((item, index) => ({ ...item, sequence: (index + 1) * 10 }));
-    const previous = data;
-    setData(resequenced);
+    const current = currentList.map((item) => Number(item.sequence) || 0).sort((a, b) => a - b);
+    const distinct = new Set(current).size === current.length;
+    const resequenced = reordered.map((item, index) => ({
+      ...item, sequence: distinct ? current[index] : current[0] + index,
+    }));
     try {
       const changed = resequenced.filter((item) => currentList.find((c) => c.id === item.id)?.sequence !== item.sequence);
       await Promise.all(changed.map((item) => service.update(item.id, { sequence: item.sequence })));
-      await afterChange();
     } catch (err) {
       setListError(err.message || 'Failed to update the order.');
-      setData(previous);
     }
+    await afterChange();
   };
 
-  // URL <-> screen sync: refresh, deep links and Back/Forward reopen the same record.
-  useRecordRoute({ viewMode, selectedRecord, data, loading, onOpen: openForm, onClose: backToList });
+  // URL <-> screen sync: refresh, deep links and Back/Forward reopen the same record. A record opened by
+  // its URL may not be on the page loaded: the form loads it by id.
+  useRecordRoute({
+    viewMode, selectedRecord, data, onOpen: openForm, onClose: backToList,
+    lookup: (id) => data.find((item) => String(item.id) === String(id)) || (/^\d+$/.test(id) ? { id: Number(id) } : null),
+  });
 
   const breadcrumbs = [
     { label: 'Helpdesk' },
@@ -163,7 +186,8 @@ export default function HelpdeskMaster({ definition }) {
     <DynamicListView
       config={config}
       data={data}
-      loading={loading}
+      server={server}
+      onRowsChange={setData}
       error={listError}
       onRowClick={openForm}
       onCreateClick={() => openForm(null)}

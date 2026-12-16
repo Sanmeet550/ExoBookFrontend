@@ -1,19 +1,21 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import useRecordRoute from '../../navigation/useRecordRoute';
 import { MESSAGES, savedRecordOf, useNotify } from '../../context/NotificationContext';
+import { useCompany } from '../../context/CompanyContext';
 import { DynamicListView, DynamicKanbanView, ViewSwitcher } from '../common';
 import SaleOrderFormView, { SALE_STATE_LABELS } from './SaleOrderFormView';
 import { saleOrderService } from '../../services/resources/saleOrderService';
-import { contactService } from '../../services/resources/contactService';
+import { currencyService } from '../../services/resources/currencyService';
 
 /**
  * SaleOrder Component
- * 
- * Fetches real live data exclusively from the FastAPI backend:
- * - GET /sales/view/all
+ *
+ * The list and the board load one page (one column) at a time from the server
+ * (POST /records/sales_order/search: filters, sorting, grouping and totals run there).
+ * Forms and actions use the FastAPI sales endpoints:
  * - GET /sales/view/{id}
  * - POST /sales/create
- * - POST /sales/update/{id}
+ * - PATCH /sales/update/{id}
  * - DELETE /sales/delete/{id}
  */
 export const saleOrderConfig = {
@@ -25,11 +27,13 @@ export const saleOrderConfig = {
   columns: [
     { field: 'id', headerName: 'Order ID', width: 110, sortable: true },
     { field: 'name', headerName: 'Order Number', width: 150, sortable: true },
-    { field: 'customer_name', headerName: 'Customer / Partner', flex: 1, sortable: true },
+    { field: 'customer_name', headerName: 'Customer / Partner', flex: 1, sortable: false },
     { field: 'validity_date', headerName: 'Order Date', width: 130, sortable: true },
     { field: 'state_label', headerName: 'Status', width: 130, sortable: true },
-    { field: 'totalAmount', headerName: 'Total Amount', width: 140, sortable: true, type: 'currency' },
+    // amount_untaxed is computed from the lines on the server: shown, not sortable
+    { field: 'totalAmount', headerName: 'Total Amount', width: 140, sortable: false, type: 'currency' },
   ],
+  searchGroupBys: ['state', 'partner_id', 'user_id', 'validity_date', 'date_order', 'company_id'],
 
   // Kanban View Configuration
   kanban: {
@@ -50,7 +54,8 @@ export const saleOrderConfig = {
     kanbanCard: {
       titleField: 'name',
       subtitleField: 'customer_name',
-      monetaryField: 'totalAmount',
+      // no monetaryField: the board's column totals are sums of a stored column on the server, and the
+      // order total is computed from the lines; the card still shows it (the 'currency' column).
       dateField: 'validity_date',
       extraFields: [
         { name: 'id', label: 'Order ID' },
@@ -60,7 +65,8 @@ export const saleOrderConfig = {
 };
 
 export default function SaleOrder() {
-  const [data, setData] = useState([]);
+  const { activeCompanyId } = useCompany();
+  const [data, setData] = useState([]); // the records on screen (record navigation in the form)
   const [loading, setLoading] = useState(false);
   const [listError, setListError] = useState(null);
 
@@ -68,58 +74,35 @@ export default function SaleOrder() {
   const [selectedRecord, setSelectedRecord] = useState(null);
   const notify = useNotify();
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      // Fetch live sales orders and partner names concurrently
-      const [records, partners] = await Promise.all([
-        saleOrderService.getAll(),
-        contactService.getAll().catch(() => []),
-      ]);
-
-      const partnerMap = {};
-      if (Array.isArray(partners)) {
-        partners.forEach((p) => {
-          if (p && p.id) {
-            partnerMap[p.id] = p.name;
-          }
-        });
-      }
-
-      if (Array.isArray(records)) {
-        const formatted = records.map((r, index) => {
-          const lines = Array.isArray(r.order_lines) ? r.order_lines : [];
-          // The server computes subtotals (discounts included); amount_untaxed is their sum.
-          const calculatedTotal = r.amount_untaxed ?? lines.reduce((acc, l) => acc + (Number(l.subtotal) || 0), 0);
-
-          return {
-            ...r,
-            id: r.id || index + 1,
-            name: r.name || `SO-${1000 + (r.id || index + 1)}`,
-            customer_name: partnerMap[r.partner_id] || (r.partner_id ? `Partner #${r.partner_id}` : '—'),
-            totalAmount: calculatedTotal,
-            validity_date: r.validity_date || '—',
-            state_label: SALE_STATE_LABELS[r.state] || r.state || '—',
-          };
-        });
-
-        setData(formatted);
-      } else {
-        setData([]);
-      }
-    } catch (err) {
-      console.error('FastAPI sales order fetch error:', err);
-      setListError(err.message || 'Failed to load live sale orders from backend.');
-      setData([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // The orders load page by page from the server; this screen keeps the currency symbols (a small table).
+  const [currencySymbols, setCurrencySymbols] = useState({});
+  const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    currencyService.getAll()
+      .then((rows) => setCurrencySymbols(Object.fromEntries((Array.isArray(rows) ? rows : [])
+        .filter((c) => c && c.id).map((c) => [c.id, c.symbol || c.name]))))
+      .catch(() => {});
+  }, []);
+
+  /** A server row shaped for the columns and cards. */
+  const mapRecord = useCallback((r) => ({
+    ...r,
+    name: r.name || `SO-${1000 + r.id}`,
+    customer_name: r.partner_id__display || (r.partner_id ? `Partner #${r.partner_id}` : '—'),
+    totalAmount: r.amount_untaxed ?? 0,
+    currency_symbol: currencySymbols[r.currency_id] || r.currency_id__display || '',
+    validity_date: r.validity_date || '—',
+    state_label: SALE_STATE_LABELS[r.state] || r.state || '—',
+  }), [currencySymbols]);
+
+  const server = useMemo(() => ({
+    model: 'sales_order',
+    mapRecord,
+    sortFields: { state_label: 'state' },
+    reloadKey: `${reloadKey}-${activeCompanyId}`, // the server filters by the active company: reload on a switch
+  }), [mapRecord, reloadKey, activeCompanyId]);
 
   const handleOpenForm = async (record = null) => {
     if (record && record.id) {
@@ -152,7 +135,7 @@ export default function SaleOrder() {
       ? await saleOrderService.update(selectedRecord[pKey], orderPayload)
       : await saleOrderService.create(orderPayload);
 
-    await loadData();
+    refresh();
     notify.success(isExisting ? MESSAGES.updated : MESSAGES.created);
     // Stay on the form: a created order continues as an existing one (its id goes into the URL).
     const nextRecord = savedRecordOf(savedRecord, orderPayload, selectedRecord, pKey);
@@ -163,7 +146,7 @@ export default function SaleOrder() {
   const handleStateChange = async (state, message) => {
     const saved = await saleOrderService.setState(selectedRecord.id, state);
     setSelectedRecord(saved);
-    await loadData();
+    refresh();
     notify.success(message);
   };
 
@@ -172,44 +155,25 @@ export default function SaleOrder() {
     try {
       await saleOrderService.delete(id);
       notify.success(MESSAGES.deleted);
-      setData((prev) => prev.filter((item) => item[saleOrderConfig.primaryKey] !== id));
+      refresh();
     } catch (err) {
       console.error('Failed to delete sales order:', err);
       setListError(err.message || 'Failed to delete sales order.');
     }
   };
 
-  /**
-   * Handles optimistic drag-and-drop card move between stages
-   */
-  const handleRecordMove = async (record, targetValue, groupField) => {
-    const previousValue = record[groupField];
-    const recordId = record[saleOrderConfig.primaryKey];
-
-    // Optimistically update local state
-    setData((prev) =>
-      prev.map((item) =>
-        item[saleOrderConfig.primaryKey] === recordId ? { ...item, [groupField]: targetValue } : item
-      )
-    );
-
-    try {
-      // Moving a card changes the status (the server checks the workflow and the user's rights).
-      await saleOrderService.setState(recordId, targetValue);
-      await loadData();
-    } catch (err) {
-      // Revert local state on failure
-      setData((prev) =>
-        prev.map((item) =>
-          item[saleOrderConfig.primaryKey] === recordId ? { ...item, [groupField]: previousValue } : item
-        )
-      );
-      throw err;
-    }
+  /** Moving a card changes the status (the server checks the workflow and the user's rights). */
+  const handleRecordMove = async (record, targetValue) => {
+    await saleOrderService.setState(record[saleOrderConfig.primaryKey], targetValue);
+    refresh(); // the board reloads its columns (counts) from the server
   };
 
   // URL <-> screen sync: refresh, deep links and Back/Forward reopen the same order.
-  useRecordRoute({ viewMode, selectedRecord, data, loading, onOpen: handleOpenForm, onClose: handleBackToList });
+  // An order opened by its URL may not be on the page loaded: the form loads it by id.
+  useRecordRoute({
+    viewMode, selectedRecord, data, loading, onOpen: handleOpenForm, onClose: handleBackToList,
+    lookup: (id) => data.find((item) => String(item.id) === String(id)) || { id: Number(id) },
+  });
 
   const breadcrumbs = [
     { label: 'Sale Order', onClick: viewMode === 'form' ? handleBackToList : undefined },
@@ -249,6 +213,8 @@ export default function SaleOrder() {
       <DynamicKanbanView
         config={saleOrderConfig}
         data={data}
+        server={server}
+        onRowsChange={setData}
         loading={loading}
         error={listError}
         onCardClick={(rec) => handleOpenForm(rec)}
@@ -265,12 +231,15 @@ export default function SaleOrder() {
     <DynamicListView
       config={saleOrderConfig}
       data={data}
+      server={server}
+      onRowsChange={setData}
       loading={loading}
       error={listError}
       onRowClick={(rec) => handleOpenForm(rec)}
       onCreateClick={() => handleOpenForm(null)}
       onEditClick={(rec) => handleOpenForm(rec)}
       onDeleteClick={handleDelete}
+      onRefresh={refresh}
       breadcrumbs={breadcrumbs}
       viewSwitchControl={viewSwitchControl}
     />

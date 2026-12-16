@@ -13,10 +13,9 @@ import { openTransfers } from '../../navigation/recordLinks';
 import { useAuth } from '../../context/AuthContext';
 import { todayInUserZone } from '../../utils/dateTime';
 import { useCompany } from '../../context/CompanyContext';
-import { contactService } from '../../services/resources/contactService';
 import { currencyService } from '../../services/resources/currencyService';
-import { companyService } from '../../services/resources/companyService';
 import { productService } from '../../services/resources/productService';
+import { searchService } from '../../services/searchService';
 
 /**
  * PurchaseOrderFormView: a request for quotation / purchase order (backend: models/purchase.py).
@@ -27,6 +26,9 @@ import { productService } from '../../services/resources/productService';
  *
  * Lines are saved with the order. The subtotals shown while editing are a preview: the server computes
  * the stored subtotals and the total (quantity x unit price x (1 - discount)).
+ *
+ * Dropdowns (vendor, currency, company, line products) search the server as you type (Many2oneField `model`);
+ * picking a product loads that product (GET /product/view/{id}) for its description and unit.
  *
  * Receipts: confirming the order creates its receipt (Inventory > Transfers). The Receipts smart button opens
  * it (or the list of the order's receipts, backorders and returns); the Received column and the receipt status
@@ -68,6 +70,8 @@ const preview = (line) => {
   return Math.round(amount * 100) / 100;
 };
 
+// the line's product suggestions: purchasable products (an unset flag counts as purchasable, as before)
+const PURCHASABLE = [['is_purchasable', 'in', [true, null]]];
 const cellInput = { disableUnderline: true, sx: { fontSize: '0.8rem' } };
 const numberInput = { disableUnderline: true, sx: { fontSize: '0.8rem', input: { textAlign: 'right' } } };
 
@@ -86,13 +90,10 @@ function StateBar({ state }) {
 
 export default function PurchaseOrderFormView({ initialData = null, records = [], onNavigateRecord, onNew, onSave, onStateChange, onBack }) {
   const isEditMode = Boolean(initialData?.id);
-  const { activeCompanyId } = useCompany();
+  const { activeCompanyId, companies } = useCompany();
   const { can } = useAuth();
   const [tab, setTab] = useState(0);
-  const [partners, setPartners] = useState([]);
-  const [currencies, setCurrencies] = useState([]);
-  const [companies, setCompanies] = useState([]);
-  const [products, setProducts] = useState([]);
+  const [symbol, setSymbol] = useState('');
   const [header, setHeader] = useState(() => headerFrom(initialData, activeCompanyId));
   const [lines, setLines] = useState(() => linesFrom(initialData));
   const [isDirty, setIsDirty] = useState(false);
@@ -111,15 +112,23 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
     setFormError(null);
   }, [initialData, activeCompanyId]);
 
-  useEffect(() => {
-    contactService.getAll().then((d) => setPartners(Array.isArray(d) ? d : [])).catch(() => {});
-    currencyService.getAll().then((d) => setCurrencies(Array.isArray(d) ? d : [])).catch(() => {});
-    companyService.getAll().then((d) => setCompanies(Array.isArray(d) ? d : [])).catch(() => {});
-    productService.getAll().then((d) => setProducts(Array.isArray(d) ? d.filter((p) => p.is_purchasable !== false) : [])).catch(() => {});
-  }, []);
+  // Names of the lines' products, asked for once for the whole order (before the line fields mount, so
+  // their own name requests join this one instead of one request per line).
+  useMemo(() => {
+    const ids = (initialData?.order_lines || []).map((line) => line.product_id).filter(Boolean);
+    if (ids.length) searchService.names('product', ids).catch(() => {});
+  }, [initialData]);
 
-  const productOptions = useMemo(() => products.map((p) => ({ value: p.id, label: p.code ? `[${p.code}] ${p.name}` : p.name })), [products]);
-  const symbol = currencies.find((c) => c.id === Number(header.currency_id))?.symbol || '';
+  // The currency symbol of the amounts: the selected currency only.
+  useEffect(() => {
+    if (!header.currency_id) { setSymbol(''); return undefined; }
+    let cancelled = false;
+    currencyService.getById(header.currency_id)
+      .then((currency) => { if (!cancelled) setSymbol(currency?.symbol || ''); })
+      .catch(() => { if (!cancelled) setSymbol(''); });
+    return () => { cancelled = true; };
+  }, [header.currency_id]);
+
   const money = (value) => `${symbol ? `${symbol} ` : ''}${Number(value || 0).toFixed(2)}`;
   const total = lines.reduce((sum, line) => sum + preview(line), 0);
 
@@ -149,18 +158,25 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
 
   const changeLine = (index, field, value) => {
     setIsDirty(true);
-    setLines((prev) => prev.map((line, i) => {
-      if (i !== index) return line;
-      const next = { ...line, [field]: value };
-      if (field === 'product_id') {
-        const product = products.find((p) => p.id === Number(value));
-        if (product) {
-          next.description = product.purchase_description || product.name;
-          next.product_uom_id = product.uom_id || null;
-        }
-      }
-      return next;
-    }));
+    setLines((prev) => prev.map((line, i) => (i === index ? { ...line, [field]: value } : line)));
+  };
+
+  /** Picking a product loads that product (not the whole catalogue) for its description and unit. */
+  const changeProduct = async (index, productId) => {
+    const key = lines[index]?.key;
+    changeLine(index, 'product_id', productId);
+    if (!productId) return;
+    try {
+      const product = await productService.getById(productId);
+      if (!product) return;
+      setLines((prev) => prev.map((line) => (
+        line.key === key && Number(line.product_id) === Number(productId) // not changed meanwhile
+          ? { ...line, description: product.purchase_description || product.name, product_uom_id: product.uom_id || null }
+          : line
+      )));
+    } catch {
+      // the line keeps the product; its description stays as typed
+    }
   };
 
   const addLine = () => {
@@ -315,7 +331,7 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
       <Grid container spacing={2} sx={{ mb: 2 }}>
         <Grid item xs={12} md={6}>
           <Many2oneField label="Vendor" required value={header.partner_id} disabled={locked}
-            options={partners.map((p) => ({ value: p.id, label: p.email ? `${p.name} (${p.email})` : p.name }))}
+            model="partner"
             onChange={(id) => changeHeader('partner_id', id)} />
         </Grid>
         <Grid item xs={12} md={6}>
@@ -324,12 +340,12 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
           <Many2oneField label="Currency" value={header.currency_id} disabled={locked}
-            options={currencies.map((c) => ({ value: c.id, label: `${c.name} (${c.symbol})` }))}
+            model="currency"
             onChange={(id) => changeHeader('currency_id', id)} />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
           <Many2oneField label="Company" value={header.company_id} disabled={locked}
-            options={companies.map((c) => ({ value: c.id, label: c.name }))}
+            model="company"
             onChange={(id) => changeHeader('company_id', id)} />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
@@ -374,8 +390,8 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
                 ) : lines.map((line, index) => (
                   <TableRow key={line.key} hover>
                     <TableCell sx={{ py: 0.75 }}>
-                      <Many2oneField inline placeholder="Search a product" value={line.product_id} options={productOptions}
-                        disabled={locked} onChange={(id) => changeLine(index, 'product_id', id)} fontSize="0.8rem"
+                      <Many2oneField inline placeholder="Search a product" value={line.product_id} model="product"
+                        domain={PURCHASABLE} disabled={locked} onChange={(id) => changeProduct(index, id)} fontSize="0.8rem"
                         InputProps={{ disableUnderline: true }} />
                     </TableCell>
                     <TableCell sx={{ py: 0.75 }}>

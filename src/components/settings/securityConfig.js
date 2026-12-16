@@ -2,7 +2,10 @@ import { createResourceService } from '../../services/apiService';
 
 /**
  * Settings > Groups / Privileges / Access Rules: list and form of each (SecurityMaster.jsx; groups: GroupForm.jsx).
- * Backend: /{table}/create, /view/all, /view/{id}, /update/{id}, /delete/{id} (api/access.py).
+ * Backend: /{table}/create, /view/{id}, /update/{id}, /delete/{id} (api/access.py). The lists load page by page
+ * from the generic search (POST /records/{serverModel}/search; `mapRecord` shapes a row for the columns,
+ * `sortFields` sorts a display column by a model field). Relations in the forms are type-ahead searches
+ * (FormField server mode: the table comes from the endpoint, config/relationModels.js).
  */
 export const LOOKUP_ENDPOINTS = {
   models: '/ir_model/view/all',
@@ -29,7 +32,6 @@ const yesNo = (params) => (params.value ? 'Yes' : 'No');
 const ids = (value) => (Array.isArray(value) ? value.map(Number) : []);
 const idOrNull = (value) => (value ? Number(value) : null);
 const text = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null);
-const nameOf = (rows, id, field = 'name') => rows.find((row) => row.id === id)?.[field] || '';
 const PERM_COLUMNS = [
   ['perm_create', 'Create'], ['perm_read', 'Read'], ['perm_write', 'Update'], ['perm_unlink', 'Delete'],
 ].map(([field, headerName]) => ({ field, headerName, width: 76, renderCell: yesNo }));
@@ -52,13 +54,14 @@ export const SECURITY_SCREENS = {
     createButtonText: 'New',
     model: 'resGroups',
     registryModel: 'res_groups',
+    serverModel: 'res_groups',
     chatterModel: 'res_groups',
     deleteConfirm: 'Delete this group? Its users lose the rights it gives.',
     columns: [
       { field: 'privilege_name', headerName: 'Privilege', flex: 1, sortable: true },
       { field: 'name', headerName: 'Group', flex: 1.5, sortable: true },
       { field: 'key', headerName: 'Key', flex: 1, sortable: true, visible: false },
-      { field: 'user_count', headerName: 'Users', width: 90, sortable: true },
+      { field: 'user_count', headerName: 'Users', width: 90, sortable: false },
     ],
     formFields: [
       { name: 'name', label: 'Group Name', type: 'text', required: true, cols: 2 },
@@ -74,8 +77,9 @@ export const SECURITY_SCREENS = {
         relation: { endpoint: '/view/users', value_field: 'id', label_field: 'name' } },
       { name: 'comment', label: 'Notes', type: 'textarea', rows: 3, cols: 1 },
     ],
-    decorate: (row, { privileges }) => ({
-      ...row, privilege_name: nameOf(privileges, row.privilege_id), user_count: (row.user_ids || []).length,
+    sortFields: { privilege_name: 'privilege_id' },
+    mapRecord: (row) => ({
+      ...row, privilege_name: row.privilege_id__display || '', user_count: (row.user_ids || []).length,
     }),
     toPayload: (f) => ({
       name: text(f.name), key: text(f.key), privilege_id: idOrNull(f.privilege_id), sequence: Number(f.sequence) || 10,
@@ -89,6 +93,7 @@ export const SECURITY_SCREENS = {
     createButtonText: 'New',
     model: 'resGroupsPrivilege',
     registryModel: 'res_groups_privilege',
+    serverModel: 'res_groups_privilege',
     chatterModel: 'res_groups_privilege',
     deleteConfirm: 'Delete this privilege? Its groups stay, without a privilege.',
     columns: [
@@ -111,12 +116,13 @@ export const SECURITY_SCREENS = {
     createButtonText: 'New',
     model: 'irAccess',
     registryModel: 'ir_access',
+    serverModel: 'ir_access',
     chatterModel: 'ir_access',
     deleteConfirm: 'Delete this access rule?',
     columns: [
       { field: 'name', headerName: 'Name', flex: 1.3, sortable: true },
-      { field: 'model_label', headerName: 'Model', flex: 1, sortable: true },
-      { field: 'group_name', headerName: 'Group', flex: 1.3, sortable: true },
+      { field: 'model_label', headerName: 'Model', flex: 1, sortable: false },
+      { field: 'group_name', headerName: 'Group', flex: 1.3, sortable: false },
       ...PERM_COLUMNS,
       ...EXTENDED_PERM_COLUMNS,
       { field: 'domain', headerName: 'Domain', flex: 1.8 },
@@ -144,9 +150,11 @@ export const SECURITY_SCREENS = {
           + 'Permissions are combined with OR (also across groups), restrictions with AND.' },
       { name: 'notes', label: 'Notes', type: 'textarea', rows: 2, cols: 1 },
     ],
-    decorate: (row, { models, groups }) => ({
-      ...row, model_label: nameOf(models, row.model_id, 'label'),
-      group_name: row.group_id ? nameOf(groups, row.group_id, 'full_name') : '',
+    sortFields: { type_label: 'group_id' },
+    // model_label / group_full_name: computed by the backend (models/access.py _search_computed)
+    mapRecord: (row) => ({
+      ...row, model_label: row.model_label || row.model_id__display || '',
+      group_name: row.group_id ? (row.group_full_name || row.group_id__display || '') : '',
       type_label: row.group_id ? 'Permission' : 'Restriction',
     }),
     toPayload: (f) => ({

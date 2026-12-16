@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Box, FormControlLabel, MenuItem, Switch, TextField } from '@mui/material';
+import { Box, FormControlLabel, MenuItem, Switch, TextField } from '@mui/material';
 import { DynamicKanbanView, DynamicListView, ViewSwitcher } from '../common';
 import TicketFormView from './TicketFormView';
 import {
@@ -10,14 +10,26 @@ import useRecordRoute from '../../navigation/useRecordRoute';
 import { formatDate } from '../../utils/dateTime';
 import { MESSAGES, useNotify } from '../../context/NotificationContext';
 
-const PAGE_SIZE = 500;
 const STAGE_COLORS = ['#3B82F6', '#EAB308', '#8B5CF6', '#06B6D4', '#10B981', '#64748B', '#EC4899', '#F97316'];
 const DUE_SOON_MS = 2 * 60 * 60 * 1000;
 
 const MODES = {
-  mine: { title: 'My Tickets', params: { mine: true } },
-  all: { title: 'All Tickets', params: {} },
-  ratings: { title: 'Customer Ratings', params: { rated: true } },
+  mine: { title: 'My Tickets' },
+  all: { title: 'All Tickets' },
+  ratings: { title: 'Customer Ratings' },
+};
+
+// Columns loaded per ticket (the generic search, POST /records/helpdesk_ticket/search): no long texts.
+const TICKET_FIELDS = [
+  'name', 'subject', 'customer_id', 'team_id', 'assigned_user_id', 'priority_id', 'stage_id', 'sla_status',
+  'response_deadline', 'resolution_deadline', 'rating', 'rating_comment', 'tag_ids', 'tag_names', 'active', 'created_at',
+];
+
+// Display columns sorted on the server by a model field.
+const SORT_FIELDS = {
+  created_label: 'created_at', sla_label: 'sla_status', rating_label: 'rating',
+  customer_label: 'customer_id', team_label: 'team_id', agent_label: 'assigned_user_id',
+  priority_label: 'priority_id', stage_name: 'stage_id',
 };
 
 const BASE_COLUMNS = [
@@ -46,17 +58,22 @@ const slaWarning = (ticket) => {
   return Math.min(...deadlines) - Date.now() < DUE_SOON_MS ? 'SLA due soon' : null;
 };
 
-const toRow = (ticket) => ({
-  ...ticket,
-  customer_label: ticket.customer_name || '—',
-  team_label: ticket.team_name || '—',
-  agent_label: ticket.assigned_user_name || 'Unassigned',
-  priority_label: ticket.priority_name || '—',
-  sla_label: SLA_STATUS_LABELS[ticket.sla_status] || 'No SLA',
-  created_label: formatDate(ticket.created_at, '—'),
-  rating_label: ticket.rating ? `${ticket.rating} / 5` : '—',
-  kanban_tags: [ticket.priority_name, slaWarning(ticket), ...(ticket.tags || []).map((tag) => tag.name)].filter(Boolean),
-});
+/** A server row (many2one names as `<field>__display`) shaped for the columns and Kanban cards. */
+const toRow = (ticket) => {
+  const priorityName = ticket.priority_id__display || null;
+  return {
+    ...ticket,
+    stage_name: ticket.stage_id__display || '—',
+    customer_label: ticket.customer_id__display || '—',
+    team_label: ticket.team_id__display || '—',
+    agent_label: ticket.assigned_user_id__display || 'Unassigned',
+    priority_label: priorityName || '—',
+    sla_label: SLA_STATUS_LABELS[ticket.sla_status] || 'No SLA',
+    created_label: formatDate(ticket.created_at, '—'),
+    rating_label: ticket.rating ? `${ticket.rating} / 5` : '—',
+    kanban_tags: [priorityName, slaWarning(ticket), ...(ticket.tag_names || [])].filter(Boolean),
+  };
+};
 
 function FilterSelect({ label, value, onChange, options }) {
   return (
@@ -82,18 +99,19 @@ function FilterSelect({ label, value, onChange, options }) {
  * Tickets
  *
  * Ticket workspace for one saved filter ("My Tickets", "All Tickets", "Customer Ratings"):
- * shared ListView + Kanban, server-side filters, and the ticket form.
+ * shared ListView + Kanban in server mode (one page / the first cards of each column load at a time;
+ * search, filters, sorting and grouping run on the server), and the ticket form.
  */
 export default function Tickets({ mode = 'all', me }) {
   const modeConfig = MODES[mode] || MODES.all;
   const notify = useNotify();
 
-  const [tickets, setTickets] = useState([]);
-  const [total, setTotal] = useState(0);
+  const [tickets, setTickets] = useState([]); // the records on screen (record navigation in the form)
   const [lookups, setLookups] = useState({ stages: [], priorities: [], teams: [], agents: [] });
   const [filters, setFilters] = useState({ stage_id: '', team_id: '', priority_id: '', sla_status: '', assigned_user_id: '', archived: false });
-  const [loading, setLoading] = useState(false);
   const [listError, setListError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
   const [viewMode, setViewMode] = useState(mode === 'ratings' ? 'list' : 'kanban');
   const [formState, setFormState] = useState(null); // { ticketId, defaults, key } when the form is open
 
@@ -107,28 +125,31 @@ export default function Tickets({ mode = 'all', me }) {
     setLookups({ stages, priorities, teams, agents });
   }, []);
 
-  const loadTickets = useCallback(async ({ silent = false } = {}) => {
-    if (!silent) setLoading(true);
-    setListError(null);
-    try {
-      const page = await helpdeskTicketService.getPage({ page_size: PAGE_SIZE, ...modeConfig.params, ...filters });
-      setTickets((page.items || []).map(toRow));
-      setTotal(page.total || 0);
-    } catch (err) {
-      setListError(err.message || 'Failed to load tickets.');
-      setTickets([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [modeConfig, filters]);
-
   useEffect(() => {
     loadLookups().catch((err) => setListError(err.message || 'Failed to load Helpdesk configuration.'));
   }, [loadLookups]);
 
-  useEffect(() => {
-    loadTickets();
-  }, [loadTickets]);
+  // The saved filter and the filter bar, as a server domain (the search bar's facets are added to it).
+  const domain = useMemo(() => {
+    const terms = [['active', '=', !filters.archived]];
+    if (mode === 'mine') terms.push(['assigned_user_id', '=', me?.user_id ?? 0]);
+    if (mode === 'ratings') terms.push(['rating', '!=', false]);
+    ['stage_id', 'team_id', 'priority_id', 'assigned_user_id'].forEach((name) => {
+      if (filters[name] !== '' && filters[name] !== null && filters[name] !== undefined) terms.push([name, '=', Number(filters[name])]);
+    });
+    if (filters.sla_status) terms.push(['sla_status', '=', filters.sla_status]);
+    return terms;
+  }, [filters, mode, me]);
+
+  const server = useMemo(() => ({
+    model: 'helpdesk_ticket',
+    domain,
+    fields: TICKET_FIELDS,
+    mapRecord: toRow,
+    sortFields: SORT_FIELDS,
+    order: 'created_at desc',
+    reloadKey,
+  }), [domain, reloadKey]);
 
   const config = useMemo(() => {
     const stageColumns = lookups.stages.map((stage, index) => ({
@@ -145,6 +166,8 @@ export default function Tickets({ mode = 'all', me }) {
       createButtonText: 'New Ticket',
       modelName: `helpdesk_ticket_${mode}`,
       registryModel: 'helpdesk_ticket',
+      defaultOrderBy: 'created_label',
+      defaultOrder: 'desc',
       columns: mode === 'ratings' ? [...BASE_COLUMNS.slice(0, 5), ...RATING_COLUMNS] : BASE_COLUMNS,
       kanban: {
         defaultGroupField: 'stage_id',
@@ -184,7 +207,7 @@ export default function Tickets({ mode = 'all', me }) {
     try {
       await helpdeskTicketService.delete(id);
       notify.success(MESSAGES.deleted);
-      await loadTickets();
+      refresh();
     } catch (err) {
       setListError(err.message || 'Failed to delete the ticket.');
       throw err;
@@ -195,20 +218,13 @@ export default function Tickets({ mode = 'all', me }) {
   const handleRecordMove = async (record, targetValue, groupField) => {
     const target = targetValue ? Number(targetValue) : null;
     if (!target) return;
-    const previous = tickets;
-    setTickets((current) => current.map((item) => (item.id === record.id ? { ...item, [groupField]: target } : item)));
-    try {
-      if (groupField === 'stage_id') {
-        await helpdeskTicketService.action('stage', record.id, { stage_id: target });
-      } else {
-        await helpdeskTicketService.update(record.id, { [groupField]: target });
-      }
-      // Reload quietly: the backend also updates dates and SLA status when the stage changes.
-      await loadTickets({ silent: true });
-    } catch (err) {
-      setTickets(previous);
-      throw err;
+    if (groupField === 'stage_id') {
+      await helpdeskTicketService.action('stage', record.id, { stage_id: target });
+    } else {
+      await helpdeskTicketService.update(record.id, { [groupField]: target });
     }
+    // The board reloads its columns (counts, cards): the backend also updates dates and SLA status.
+    refresh();
   };
 
   const setFilter = (name) => (value) => setFilters((current) => ({ ...current, [name]: value }));
@@ -228,7 +244,7 @@ export default function Tickets({ mode = 'all', me }) {
         onNavigateRecord={(record) => record && openForm(record)}
         onNew={() => openForm(null)}
         onChanged={(saved) => {
-          loadTickets();
+          refresh();
           // A ticket that was just created keeps the form open under its new id.
           if (saved?.id && !formState.ticketId) setFormState((current) => current && { ...current, ticketId: saved.id });
         }}
@@ -264,16 +280,12 @@ export default function Tickets({ mode = 'all', me }) {
   return (
     <Box sx={{ width: '100%', minWidth: 0 }}>
       {filterBar}
-      {total > tickets.length && (
-        <Alert severity="info" sx={{ mb: 1.5, py: 0.25, fontSize: '0.6875rem' }}>
-          Showing the {tickets.length} most recent of {total} tickets. Use the filters to narrow the list.
-        </Alert>
-      )}
       {viewMode === 'kanban' ? (
         <DynamicKanbanView
           config={config}
           data={tickets}
-          loading={loading}
+          server={server}
+          onRowsChange={setTickets}
           error={listError}
           onCardClick={(record) => openForm(record)}
           onCreateClick={(defaults) => openForm(null, defaults || {})}
@@ -285,7 +297,8 @@ export default function Tickets({ mode = 'all', me }) {
         <DynamicListView
           config={config}
           data={tickets}
-          loading={loading}
+          server={server}
+          onRowsChange={setTickets}
           error={listError}
           onRowClick={(record) => openForm(record)}
           onCreateClick={() => openForm(null)}
@@ -297,7 +310,7 @@ export default function Tickets({ mode = 'all', me }) {
           onBulkDuplicate={async (ids) => {
             await Promise.all(ids.map((id) => helpdeskTicketService.action('duplicate', id)));
           }}
-          onRefresh={loadTickets}
+          onRefresh={refresh}
           breadcrumbs={breadcrumbs}
           viewSwitchControl={viewSwitchControl}
         />

@@ -1,13 +1,14 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { DynamicListView } from '../../common';
 import { navigate } from '../../../navigation/router';
 import { useCompany } from '../../../context/CompanyContext';
-import { mailAliasService } from '../../../services/resources/mailAliasService';
 
 /**
  * Settings > Technical > Email > Email Processing Logs: what the router decided for every received email
  * (bounce, reply to a record, record created, follow-up, inbox, not routed, error) and why.
- * Read-only; a row opens the email in the Email Logs.
+ * Read-only; a row opens the email in the Email Logs. The list loads one page at a time from the generic search
+ * (POST /records/mail_processing_log/search: administrators; the email's subject, sender, record and the
+ * alias come with each row, api/mail_alias.py).
  */
 export const STEP_LABELS = {
   bounce: 'Bounce', reply: 'Reply to a record', alias: 'Alias', create: 'Record created', followup: 'Follow-up',
@@ -25,9 +26,9 @@ const config = {
   primaryKey: 'id',
   columns: [
     { field: 'created_at', headerName: 'When', width: 150, sortable: true },
-    { field: 'level_label', headerName: 'Level', width: 90, type: 'chip', chipColors: { Info: 'default', Warning: 'warning', Error: 'error' } },
+    { field: 'level_label', headerName: 'Level', width: 90, sortable: true, type: 'chip', chipColors: { Info: 'default', Warning: 'warning', Error: 'error' } },
     { field: 'step_label', headerName: 'Decision', width: 140, sortable: true },
-    { field: 'subject', headerName: 'Email Subject', flex: 1, sortable: true },
+    { field: 'subject', headerName: 'Email Subject', flex: 1, sortable: false },
     { field: 'email_from', headerName: 'From', flex: 1 },
     { field: 'alias_email', headerName: 'Alias', width: 170 },
     { field: 'record', headerName: 'Record', width: 150 },
@@ -35,42 +36,30 @@ const config = {
   ],
 };
 
+const SORT_FIELDS = { level_label: 'level', step_label: 'step' };
+
+const toRow = (log) => ({
+  ...log,
+  level_label: LEVEL_LABELS[log.level] || log.level,
+  step_label: STEP_LABELS[log.step] || log.step,
+  record: log.model_name && log.record_id ? `${log.model_name} #${log.record_id}` : '',
+});
+
 export default function EmailProcessingLogs() {
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
   const { activeCompanyId } = useCompany();
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await mailAliasService.processingLogs({ limit: 1000 });
-      setRows((Array.isArray(data) ? data : []).map((log) => ({
-        ...log,
-        level_label: LEVEL_LABELS[log.level] || log.level,
-        step_label: STEP_LABELS[log.step] || log.step,
-        record: log.model_name && log.record_id ? `${log.model_name} #${log.record_id}` : '',
-      })));
-    } catch (err) {
-      setError(err.message || 'Failed to load the processing logs.');
-    } finally {
-      setLoading(false);
-    }
-  }, [activeCompanyId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
+  const server = useMemo(() => ({
+    model: 'mail_processing_log', mapRecord: toRow, sortFields: SORT_FIELDS,
+    reloadKey: `${reloadKey}-${activeCompanyId}`, // the server filters by the active company: reload on a switch
+  }), [reloadKey, activeCompanyId]);
 
   return (
     <DynamicListView
       config={config}
-      data={rows}
-      loading={loading}
-      error={error}
+      server={server}
       onRowClick={(row) => navigate(['settings', 'email', 'logs', String(row.message_id)])}
-      onRefresh={load}
+      onRefresh={refresh}
       breadcrumbs={[{ label: 'Settings' }, { label: 'Email Processing Logs' }]}
     />
   );

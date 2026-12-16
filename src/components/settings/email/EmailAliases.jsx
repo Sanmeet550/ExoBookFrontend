@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Box, Button, Typography } from '@mui/material';
 import { ArchiveOutlined, UnarchiveOutlined } from '@mui/icons-material';
 import useRecordRoute from '../../../navigation/useRecordRoute';
@@ -16,6 +16,8 @@ import { actionButtonSx } from './mailServerShared';
  * Routing rules: who may write (everyone / known contacts), follow-ups without reply headers join the
  * existing record, and the defaults for created records (team, assignee). Replies to any email of a
  * record always go back to that record, alias or not.
+ * The list loads one page at a time from the generic search (POST /records/mail_alias/search); the form's
+ * relations (company, teams, user) are type-ahead searches (FormField server mode).
  */
 const CONTACT_POLICIES = [
   { value: 'everyone', label: 'Everyone' },
@@ -34,8 +36,8 @@ const buildConfig = (targets) => ({
     { field: 'email', headerName: 'Email Address', flex: 1.3, sortable: true },
     { field: 'model_label', headerName: 'Destination', flex: 1, sortable: true },
     { field: 'company_name', headerName: 'Company', width: 130, sortable: true },
-    { field: 'contact_policy_label', headerName: 'Accepts', width: 150 },
-    { field: 'active', headerName: 'Active', width: 80, type: 'boolean' },
+    { field: 'contact_policy_label', headerName: 'Accepts', width: 150, sortable: true },
+    { field: 'active', headerName: 'Active', width: 80, type: 'boolean', sortable: true },
   ],
   formFields: [
     { name: 'section_alias', label: 'Alias', type: 'section', cols: 1 },
@@ -78,12 +80,15 @@ const decorate = (alias) => ({
   ...alias,
   contact_policy_label: CONTACT_POLICIES.find((p) => p.value === alias.contact_policy)?.label || alias.contact_policy,
 });
+// Display columns sorted on the server by a model field.
+const SORT_FIELDS = { model_label: 'model_name', company_name: 'company_id', contact_policy_label: 'contact_policy' };
 
 export default function EmailAliases() {
-  const [data, setData] = useState([]);
+  const [data, setData] = useState([]); // the records on screen (record navigation in the form)
   const [targets, setTargets] = useState(FALLBACK_TARGETS);
-  const [loading, setLoading] = useState(false);
   const [listError, setListError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
   const [viewMode, setViewMode] = useState('list');
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [formLoading, setFormLoading] = useState(false);
@@ -100,32 +105,43 @@ export default function EmailAliases() {
       .catch(() => {});
   }, []);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      const records = await mailAliasService.getAll();
-      setData(Array.isArray(records) ? records.map(decorate) : []);
-    } catch (err) {
-      setListError(err.message || 'Failed to load email aliases.');
-    } finally {
-      setLoading(false);
-    }
-  }, [activeCompanyId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A server row: the destination's label from the targets, the company's name from the search.
+  const mapRecord = useCallback((row) => decorate({
+    ...row,
+    model_label: targets.find((t) => t.value === row.model_name)?.label || row.model_name,
+    company_name: row.company_id__display || null,
+  }), [targets]);
+  const server = useMemo(() => ({
+    model: 'mail_alias', mapRecord, sortFields: SORT_FIELDS,
+    reloadKey: `${reloadKey}-${activeCompanyId}`, // the server filters by the active company: reload on a switch
+  }), [mapRecord, reloadKey, activeCompanyId]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const handleOpenForm = (record = null) => {
-    setSelectedRecord(record);
-    setFormError(null);
-    setFieldErrors({});
-    setViewMode('form');
-  };
+  // The form shows the alias as the API returns it (a record opened by its URL may not be on the page).
+  const openRequest = useRef(0);
   const handleBackToList = () => {
+    openRequest.current += 1;
     setSelectedRecord(null);
     setViewMode('list');
+  };
+  const handleOpenForm = async (record = null) => {
+    const request = ++openRequest.current;
+    setFormError(null);
+    setFieldErrors({});
+    if (!record?.id) {
+      setSelectedRecord(record);
+      setViewMode('form');
+      return;
+    }
+    try {
+      const fresh = await mailAliasService.getById(record.id);
+      if (request !== openRequest.current) return;
+      setSelectedRecord(decorate(fresh));
+      setViewMode('form');
+    } catch (err) {
+      if (request !== openRequest.current) return;
+      notify.error(err.message || 'Failed to load the alias.');
+      handleBackToList();
+    }
   };
 
   const handleSave = async (formData) => {
@@ -152,7 +168,7 @@ export default function EmailAliases() {
       const saved = isExisting
         ? await mailAliasService.update(selectedRecord.id, payload)
         : await mailAliasService.create(payload);
-      await loadData();
+      refresh();
       notify.success(isExisting ? MESSAGES.updated : MESSAGES.created);
       const next = savedRecordOf(saved, payload, selectedRecord);
       if (next) setSelectedRecord(decorate(next));
@@ -170,7 +186,7 @@ export default function EmailAliases() {
     try {
       await mailAliasService.delete(id);
       notify.success(MESSAGES.deleted);
-      setData((prev) => prev.filter((item) => item.id !== id));
+      refresh();
     } catch (err) {
       setListError(err.message || 'Failed to delete the alias.');
     }
@@ -180,14 +196,17 @@ export default function EmailAliases() {
     try {
       const saved = await mailAliasService.update(selectedRecord.id, { active: !selectedRecord.active });
       setSelectedRecord(decorate(saved));
-      await loadData();
+      refresh();
       notify.success(saved.active ? 'Alias activated.' : MESSAGES.archived);
     } catch (err) {
       notify.error(err.message);
     }
   };
 
-  useRecordRoute({ viewMode, selectedRecord, data, loading, onOpen: handleOpenForm, onClose: handleBackToList });
+  useRecordRoute({
+    viewMode, selectedRecord, data, onOpen: handleOpenForm, onClose: handleBackToList,
+    lookup: (id) => data.find((item) => String(item.id) === String(id)) || (/^\d+$/.test(id) ? { id: Number(id) } : null),
+  });
 
   if (viewMode === 'form') {
     return (
@@ -218,12 +237,14 @@ export default function EmailAliases() {
     <DynamicListView
       config={config}
       data={data}
-      loading={loading}
+      server={server}
+      onRowsChange={setData}
       error={listError}
       onRowClick={handleOpenForm}
       onCreateClick={() => handleOpenForm(null)}
       onEditClick={handleOpenForm}
       onDeleteClick={handleDelete}
+      onRefresh={refresh}
       breadcrumbs={[{ label: 'Settings' }, { label: 'Email Aliases' }]}
     />
   );

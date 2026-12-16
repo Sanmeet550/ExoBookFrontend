@@ -14,7 +14,8 @@ import { pickingService } from '../../services/resources/stockService';
 import { formatDateTime } from '../../utils/dateTime';
 import { openPurchaseOrder, openSaleOrder } from '../../navigation/recordLinks';
 import {
-  MOVE_STATES, PICKING_CODES, PICKING_STATES, StateBar, actionSx, cellSx, clearStockLookups, errorText, fmtQty, headCellSx, isPositive, sumQty,
+  MOVE_STATES, PICKING_CODES, PICKING_STATES, StateBar, actionSx, cellSx, clearStockLookups, errorText, fmtQty, headCellSx, isPositive,
+  searchRecords, stockDomains, sumQty,
 } from './stockShared';
 
 /**
@@ -94,8 +95,8 @@ function LotLinesDialog({ open, move, product, lookups, incoming, onClose, onApp
   const serial = product?.tracking === 'serial';
   const demand = move ? sumQty([move.product_qty || '0']) : '0';
   const demandUnits = Math.max(0, Math.floor(Number(demand)));
-  const lotOptions = lookups.options.lotsOf(move?.product_id);
-  const lotNames = useMemo(() => new Map(lotOptions.map((o) => [o.label.toLowerCase(), o.value])), [lotOptions]);
+  // Receipts: the typed numbers that are existing lots of the product (looked up on the server as they are typed)
+  const [lotNames, setLotNames] = useState(() => new Map()); // lower-case name -> lot id
   const blank = () => ({ lot_id: '', lot_name: '', quantity: serial ? '1' : '' });
 
   useEffect(() => {
@@ -109,10 +110,27 @@ function LotLinesDialog({ open, move, product, lookups, incoming, onClose, onApp
       }))
       // Nothing yet: one line for the whole demand (lots); serial numbers start from the generator.
       : (serial && incoming ? [] : [{ ...blank(), quantity: serial ? '1' : fmtQty(demand).replace(/,/g, '') }]));
+    setLotNames(new Map());
     setFirst('');
     setCount(demandUnits ? String(demandUnits) : '');
     setPasted('');
   }, [open, move]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const typedNames = incoming && open && move
+    ? [...new Set(rows.map((r) => r.lot_name.trim()).filter(Boolean))].sort().join('\n') : '';
+  useEffect(() => {
+    if (!typedNames) return undefined;
+    let alive = true;
+    const timer = setTimeout(() => {
+      searchRecords('stock_lot', [['product_id', '=', Number(move.product_id)], ['name', 'in', typedNames.split('\n')]], { fields: ['id', 'name'] })
+        .then((found) => alive && setLotNames(new Map(found.map((l) => [String(l.name).toLowerCase(), l.id]))))
+        .catch(() => {});
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [typedNames, move?.product_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const update = (index, key, value) => setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
   const keyOf = (row) => (row.lot_id ? `id:${row.lot_id}` : `name:${row.lot_name.trim().toLowerCase()}`);
@@ -205,7 +223,8 @@ function LotLinesDialog({ open, move, product, lookups, incoming, onClose, onApp
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setRows((prev) => [...prev, blank()]); } }}
                         InputProps={{ sx: { fontSize: '0.75rem' } }} FormHelperTextProps={{ sx: { fontSize: '0.625rem', m: 0 } }} />
                     ) : (
-                      <Many2oneField inline options={lotOptions} value={row.lot_id}
+                      <Many2oneField inline model="stock_lot" domain={stockDomains.lotsOf(move?.product_id)} value={row.lot_id}
+                        selectedLabel={lookups.name.lot(row.lot_id) || undefined}
                         onChange={(id) => update(index, 'lot_id', id)} />
                     )}
                   </TableCell>
@@ -374,30 +393,36 @@ export default function TransferForm({
   const canValidate = can('stock_picking', 'validate');
   const canCancel = can('stock_picking', 'cancel');
   // Opened from Receipts / Deliveries / Internal Transfers: a new transfer is of that Operation Type.
-  const typeOptions = useMemo(() => (operation && !record?.id
-    ? lookups.options.pickingTypes.filter((o) => lookups.byId.pickingTypes.get(Number(o.value))?.code === operation)
-    : lookups.options.pickingTypes), [operation, record, lookups]);
+  const typeDomain = stockDomains.pickingTypes(operation && !record?.id ? operation : null);
   useEffect(() => {
-    if (record?.id || !operation || form.picking_type_id || !typeOptions.length) return;
-    const type = lookups.byId.pickingTypes.get(Number(typeOptions[0].value));
-    setForm((prev) => ({ ...prev, picking_type_id: type.id,
-      location_id: type.default_location_src_id || '', location_dest_id: type.default_location_dest_id || '' }));
-  }, [record, operation, typeOptions, form.picking_type_id]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (record?.id || !operation || form.picking_type_id) return undefined;
+    let alive = true;
+    searchRecords('stock_picking_type', stockDomains.pickingTypes(operation), {
+      fields: ['id', 'default_location_src_id', 'default_location_dest_id'], order: 'sequence asc', limit: 1,
+    }).then(([type]) => {
+      if (!alive || !type) return;
+      setForm((prev) => (prev.picking_type_id ? prev : { ...prev, picking_type_id: type.id,
+        location_id: type.default_location_src_id || '', location_dest_id: type.default_location_dest_id || '' }));
+    }).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [record, operation, form.picking_type_id]);
   const movesById = useMemo(() => new Map((record?.move_ids || []).map((m) => [m.id, m])), [record]);
 
   const change = (key, value) => {
-    setForm((prev) => {
-      const next = { ...prev, [key]: value };
-      if (key === 'picking_type_id') {
-        const type = lookups.byId.pickingTypes.get(Number(value));
-        if (type) {
-          next.location_id = type.default_location_src_id || '';
-          next.location_dest_id = type.default_location_dest_id || '';
-        }
-      }
-      return next;
-    });
+    setForm((prev) => ({ ...prev, [key]: value }));
     setDirty(true);
+    if (key === 'picking_type_id' && value) {
+      // the type's default locations (the type picked in the dropdown is loaded by id)
+      lookups.load('pickingTypes', [value]).then((types) => {
+        const type = types.get(Number(value));
+        if (!type) return;
+        setForm((prev) => (String(prev.picking_type_id) !== String(value) ? prev : {
+          ...prev, location_id: type.default_location_src_id || '', location_dest_id: type.default_location_dest_id || '',
+        }));
+      });
+    }
   };
   const changeMove = (index, key, value) => {
     setForm((prev) => ({
@@ -405,11 +430,23 @@ export default function TransferForm({
       moves: prev.moves.map((m, i) => {
         if (i !== index) return m;
         const next = { ...m, [key]: value };
-        if (key === 'product_id') next.product_uom_id = lookups.byId.products.get(Number(value))?.uom_id || '';
+        if (key === 'product_id') next.product_uom_id = lookups.byId.products.get(value)?.uom_id || '';
         return next;
       }),
     }));
     setDirty(true);
+    if (key === 'product_id' && value) {
+      // the product's unit, once the product picked is loaded
+      lookups.load('products', [value]).then((products) => {
+        const uomId = products.get(Number(value))?.uom_id;
+        if (!uomId) return;
+        setForm((prev) => ({
+          ...prev,
+          moves: prev.moves.map((m, i) => (i === index && String(m.product_id) === String(value) && !m.product_uom_id
+            ? { ...m, product_uom_id: uomId } : m)),
+        }));
+      });
+    }
   };
 
   const payload = () => {
@@ -497,7 +534,7 @@ export default function TransferForm({
   const validateNow = (backorder) => run('validate', async (current) => {
     const body = backorder === undefined ? {} : { backorder };
     const result = await pickingService.validate(current.id, body);
-    clearStockLookups();
+    clearStockLookups(['lots']);
     onLookupsChanged?.();
     return result;
   }, 'Transfer validated.');
@@ -517,7 +554,7 @@ export default function TransferForm({
     const move = lotMove;
     setLotMove(null);
     await run('lots', () => pickingService.setQuantities(record.id, [{ move_id: move.id, lines }]));
-    clearStockLookups(); // new lot / serial numbers
+    clearStockLookups(['lots']); // new lot / serial numbers
     onLookupsChanged?.();
   };
 
@@ -618,12 +655,13 @@ export default function TransferForm({
     >
       <Grid container spacing={2}>
         <Grid item xs={12} md={4}>
-          <Many2oneField label="Operation Type" required options={typeOptions} value={form.picking_type_id}
+          <Many2oneField label="Operation Type" required model="stock_picking_type" domain={typeDomain} value={form.picking_type_id}
+            selectedLabel={lookups.name.pickingType(form.picking_type_id) || undefined}
             disabled={!isNew} onChange={(id) => change('picking_type_id', id)} />
         </Grid>
         <Grid item xs={12} md={4}>
           <Many2oneField label={code === 'incoming' ? 'Receive From' : code === 'outgoing' ? 'Deliver To' : 'Contact'}
-            options={lookups.options.partners} value={form.partner_id} disabled={isFinished || !canWrite}
+            model="partner" value={form.partner_id} disabled={isFinished || !canWrite}
             onChange={(id) => change('partner_id', id)} />
         </Grid>
         <Grid item xs={12} md={4}>
@@ -631,11 +669,13 @@ export default function TransferForm({
             disabled={isFinished || !canWrite} onChange={(e) => change('scheduled_date', e.target.value)} {...fieldSx} />
         </Grid>
         <Grid item xs={12} md={4}>
-          <Many2oneField label="Source Location" options={lookups.options.locations} value={form.location_id}
+          <Many2oneField label="Source Location" model="location" domain={stockDomains.locations} value={form.location_id}
+            selectedLabel={lookups.name.location(form.location_id) || undefined}
             disabled={headerLocked} onChange={(id) => change('location_id', id)} />
         </Grid>
         <Grid item xs={12} md={4}>
-          <Many2oneField label="Destination Location" options={lookups.options.locations} value={form.location_dest_id}
+          <Many2oneField label="Destination Location" model="location" domain={stockDomains.locations} value={form.location_dest_id}
+            selectedLabel={lookups.name.location(form.location_dest_id) || undefined}
             disabled={headerLocked} onChange={(id) => change('location_dest_id', id)} />
         </Grid>
         <Grid item xs={12} md={4}>
@@ -669,7 +709,7 @@ export default function TransferForm({
                 <span key={r.label}>
                   {'  ·  '}{r.label}{' '}
                   <Button size="small" sx={{ ...actionSx, height: 20, minWidth: 0, p: 0.25 }} onClick={() => onOpenPicking(r.id)}>
-                    {records.find((p) => p.id === r.id)?.name || `#${r.id}`}
+                    {records.find((p) => p.id === r.id)?.name || lookups.name.picking(r.id) || `#${r.id}`}
                   </Button>
                 </span>
               ))}
@@ -710,7 +750,8 @@ export default function TransferForm({
                 <TableRow key={line.id || `new-${index}`} hover>
                   <TableCell sx={cellSx}>
                     {editable ? (
-                      <Many2oneField inline options={lookups.options.products} value={line.product_id}
+                      <Many2oneField inline model="product" domain={stockDomains.products} value={line.product_id}
+                        selectedLabel={lookups.name.product(line.product_id) || undefined}
                         onChange={(id) => changeMove(index, 'product_id', id)} />
                     ) : lookups.name.product(line.product_id)}
                     {tracked && (
@@ -727,7 +768,8 @@ export default function TransferForm({
                   </TableCell>
                   <TableCell sx={cellSx}>
                     {editable ? (
-                      <Many2oneField inline options={lookups.options.uoms} value={line.product_uom_id}
+                      <Many2oneField inline model="uom" value={line.product_uom_id}
+                        selectedLabel={lookups.name.uom(line.product_uom_id) || undefined}
                         onChange={(id) => changeMove(index, 'product_uom_id', id)} />
                     ) : lookups.name.uom(line.product_uom_id)}
                   </TableCell>

@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import useRecordRoute from '../../../navigation/useRecordRoute';
+import useServerRecords from '../useServerRecords';
 import { MESSAGES, savedRecordOf, useNotify } from '../../../context/NotificationContext';
 import { DynamicListView, DynamicFormView } from '../../common';
 import { uomService } from '../../../services/resources/productService';
@@ -22,14 +23,16 @@ export const uomConfig = {
     { field: 'name', headerName: 'UOM Name', flex: 1, sortable: true },
     { field: 'quantity', headerName: 'Ratio Quantity', width: 130, sortable: true },
     { field: 'rounding', headerName: 'Rounding', width: 110, sortable: true },
-    { field: 'reference_unit_id', headerName: 'Reference Unit ID', width: 160 },
+    { field: 'reference_unit_id__display', headerName: 'Reference Unit', width: 160, sortable: false },
   ],
   formFields: MODEL_METADATA.uom.fields,
 };
 
+// One page at a time from the server (POST /records/uom/search).
+const SERVER = { model: 'uom', service: uomService };
+
 export default function UOM() {
-  const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const { data, setData, server, refresh, fetchRecord, lookup } = useServerRecords(SERVER);
   const [listError, setListError] = useState(null);
 
   const [viewMode, setViewMode] = useState('list');
@@ -39,27 +42,18 @@ export default function UOM() {
   const [fieldErrors, setFieldErrors] = useState({});
   const notify = useNotify();
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      const records = await uomService.getAll();
-      setData(Array.isArray(records) ? records : []);
-    } catch (err) {
-      setListError(err.message || 'Failed to load UOM records.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const handleOpenForm = (record = null) => {
-    setSelectedRecord(record);
+  // The list rows hold the listed columns only: the form loads the whole record.
+  const handleOpenForm = async (record = null) => {
     setFormError(null);
     setFieldErrors({});
+    let full = record;
+    if (record?.id) {
+      setFormLoading(true);
+      full = await fetchRecord(record);
+      setFormLoading(false);
+      if (!full) return;
+    }
+    setSelectedRecord(full);
     setViewMode('form');
   };
 
@@ -93,7 +87,7 @@ export default function UOM() {
       } else {
         savedRecord = await uomService.create(payload);
       }
-      await loadData();
+      refresh();
       notify.success(isExisting ? MESSAGES.updated : MESSAGES.created);
       // Stay on the form: a created record continues as an existing one (its id goes into the URL).
       const nextRecord = savedRecordOf(savedRecord, payload, selectedRecord);
@@ -114,14 +108,14 @@ export default function UOM() {
     try {
       await uomService.delete(id);
       notify.success(MESSAGES.deleted);
-      setData((prev) => prev.filter((item) => item[uomConfig.primaryKey] !== id));
+      refresh();
     } catch (err) {
       setListError(err.message || 'Failed to delete UOM.');
     }
   };
 
   // URL <-> screen sync: refresh, deep links and Back/Forward reopen the same record.
-  useRecordRoute({ viewMode, selectedRecord, data, loading, onOpen: handleOpenForm, onClose: handleBackToList });
+  useRecordRoute({ viewMode, selectedRecord, data, lookup, onOpen: handleOpenForm, onClose: handleBackToList });
 
   const breadcrumbs = [
     { label: 'Master' },
@@ -154,7 +148,9 @@ export default function UOM() {
     <DynamicListView
       config={uomConfig}
       data={data}
-      loading={loading}
+      server={server}
+      onRowsChange={setData}
+      loading={formLoading}
       error={listError}
       onRowClick={(rec) => handleOpenForm(rec)}
       onCreateClick={() => handleOpenForm(null)}

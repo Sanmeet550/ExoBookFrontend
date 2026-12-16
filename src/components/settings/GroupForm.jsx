@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Box, Button, Checkbox, Chip, Grid, IconButton, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs,
   TextField, Tooltip, Typography,
@@ -8,7 +8,7 @@ import { FormView } from '../common';
 import Many2oneField from '../common/Many2oneField';
 import Many2manyField from '../common/Many2manyField';
 import { useNotify, MESSAGES, savedRecordOf } from '../../context/NotificationContext';
-import { relationCacheService } from '../../services/relationCacheService';
+import apiClient from '../../services/apiClient';
 import { securityServices } from './securityConfig';
 
 // Create / Read / Update / Delete, then the operations that follow one of them unless ticked otherwise
@@ -44,12 +44,13 @@ const toForm = (record) => ({
  *   Users          the group's members
  *   Dependencies   groups it implies (its users get them too) and the groups that imply it
  *   Access Rights  its access rules (permissions): operations per model, limited to a domain when one is set
+ * Users, groups, privileges and models are type-ahead searches on the server (nothing is loaded up front).
  */
-export default function GroupForm({ record, records, lookups, onNavigate, onNew, onBack, onSaved }) {
+export default function GroupForm({ record, records, onNavigate, onNew, onBack, onSaved }) {
   const [form, setForm] = useState(() => toForm(record));
   const [initial, setInitial] = useState(() => JSON.stringify(toForm(record)));
   const [tab, setTab] = useState(2);
-  const [users, setUsers] = useState([]);
+  const [implying, setImplying] = useState([]); // groups that imply this one
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const notify = useNotify();
@@ -62,8 +63,17 @@ export default function GroupForm({ record, records, lookups, onNavigate, onNew,
   }, [record]);
 
   useEffect(() => {
-    relationCacheService.getRelationRecords('/view/users').then(setUsers);
-  }, []);
+    let alive = true;
+    if (!record?.id) {
+      setImplying([]);
+      return undefined;
+    }
+    apiClient.post('/records/res_groups/search', {
+      domain: [['implied_ids', 'in', [record.id]]], fields: ['name', 'full_name'], order: 'sequence asc', limit: 500,
+    }).then((result) => alive && setImplying(result.records || []))
+      .catch(() => alive && setImplying([]));
+    return () => { alive = false; };
+  }, [record]);
 
   const set = (changes) => setForm((current) => ({ ...current, ...changes }));
   const setLine = (index, changes) => setForm((current) => ({
@@ -71,12 +81,7 @@ export default function GroupForm({ record, records, lookups, onNavigate, onNew,
   }));
   const isDirty = JSON.stringify(form) !== initial;
 
-  const modelOptions = useMemo(() => lookups.models.map((m) => ({ value: m.id, label: m.label })), [lookups.models]);
-  const groupOptions = useMemo(
-    () => lookups.groups.filter((g) => g.id !== record?.id).map((g) => ({ value: g.id, label: g.full_name })),
-    [lookups.groups, record?.id]
-  );
-  const implying = lookups.groups.filter((g) => record?.id && (g.implied_ids || []).includes(record.id));
+  const otherGroups = record?.id ? [['id', '!=', record.id]] : [];
 
   const handleSave = async () => {
     setSaving(true);
@@ -142,7 +147,7 @@ export default function GroupForm({ record, records, lookups, onNavigate, onNew,
           <Many2oneField
             label="Privilege"
             value={form.privilege_id}
-            options={lookups.privileges.map((p) => ({ value: p.id, label: p.name }))}
+            model="res_groups_privilege"
             onChange={(id) => set({ privilege_id: id || '' })}
             helperText="Its groups are the levels to choose from on the user form."
           />
@@ -171,7 +176,7 @@ export default function GroupForm({ record, records, lookups, onNavigate, onNew,
         <Many2manyField
           label="Users"
           value={form.user_ids}
-          options={users.map((u) => ({ value: u.id, label: u.name }))}
+          model="users"
           onChange={(ids) => set({ user_ids: ids })}
         />
       )}
@@ -181,7 +186,8 @@ export default function GroupForm({ record, records, lookups, onNavigate, onNew,
           <Many2manyField
             label="Implied groups"
             value={form.implied_ids}
-            options={groupOptions}
+            model="res_groups"
+            domain={otherGroups}
             onChange={(ids) => set({ implied_ids: ids })}
             helperText="Users of this group automatically get these groups too."
           />
@@ -190,7 +196,7 @@ export default function GroupForm({ record, records, lookups, onNavigate, onNew,
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
               {implying.length === 0 && <Typography sx={{ fontSize: '0.6875rem', color: '#94A3B8' }}>None</Typography>}
               {implying.map((g) => (
-                <Chip key={g.id} size="small" label={g.full_name} sx={{ height: 20, fontSize: '0.625rem' }} />
+                <Chip key={g.id} size="small" label={g.full_name || g.name} sx={{ height: 20, fontSize: '0.625rem' }} />
               ))}
             </Box>
           </Box>
@@ -222,7 +228,7 @@ export default function GroupForm({ record, records, lookups, onNavigate, onNew,
                         onChange={(e) => setLine(index, { name: e.target.value })} inputProps={inputSx} />
                     </TableCell>
                     <TableCell sx={cellSx}>
-                      <Many2oneField inline placeholder="Model" value={line.model_id} options={modelOptions}
+                      <Many2oneField inline placeholder="Model" value={line.model_id} model="ir_model"
                         onChange={(id) => setLine(index, { model_id: id || '' })} />
                     </TableCell>
                     {PERMS.map(([perm, label]) => (
