@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Box, Card, Typography } from '@mui/material';
 import FormViewToolbar from './FormViewToolbar';
 import Chatter from './Chatter';
-import { relationCacheService } from '../../services/relationCacheService';
+import { searchService } from '../../services/searchService';
 import { formatDateTime } from '../../utils/dateTime';
 import { useAuth } from '../../context/AuthContext';
 
@@ -10,17 +10,21 @@ import { useAuth } from '../../context/AuthContext';
 function RecordStamp({ record }) {
   const [users, setUsers] = useState({});
   const hasStamp = Boolean(record?.create_uid || record?.write_uid);
+  const createUid = record?.create_uid;
+  const writeUid = record?.write_uid;
   useEffect(() => {
     if (!hasStamp) return undefined;
     let alive = true;
-    relationCacheService
-      .getRelationRecords('/view/users')
-      .then((rows) => alive && setUsers(Object.fromEntries(rows.map((u) => [u.id, u.name]))))
+    // Only these two users' names (not the whole user list)
+    const ids = [createUid, writeUid].filter(Boolean);
+    searchService
+      .names('users', ids)
+      .then((cache) => alive && setUsers(Object.fromEntries(ids.map((id) => [id, cache.get(id)]))))
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [hasStamp]);
+  }, [hasStamp, createUid, writeUid]);
   if (!hasStamp) return null;
   const part = (label, uid, when) => {
     if (!uid) return null;

@@ -12,6 +12,7 @@ import Many2oneField from './Many2oneField';
 import Many2manyField from './Many2manyField';
 import AccessGroupsField from './AccessGroupsField';
 import { formatDateTime } from '../../utils/dateTime';
+import { modelForEndpoint } from '../../config/relationModels';
 
 /**
  * FormField Component
@@ -22,6 +23,8 @@ import { formatDateTime } from '../../utils/dateTime';
  *   readOnly: true   shown, not editable (e.g. status written by the server); with type 'datetime'
  *                    the timestamp is shown in the user's time zone
  */
+const parentValueOf = (formData, dependsOn) => (dependsOn?.field ? formData[dependsOn.field] : null);
+
 export default function FormField({
   field,
   value,
@@ -45,8 +48,18 @@ export default function FormField({
   const [relationRecords, setRelationRecords] = useState([]);
   const [loadingRelation, setLoadingRelation] = useState(false);
 
-  // relation.model on a many2one: searched on the server as you type (big tables), nothing loaded up front
-  const serverSearch = type === 'many2one' && Boolean(relation?.model);
+  // Relations are searched on the server as you type (POST /records/{model}/name_search): nothing is
+  // loaded up front. The table comes from relation.model, or from the list endpoint (relationModels.js).
+  const serverModel = (type === 'many2one' || type === 'many2many')
+    ? (relation?.model || modelForEndpoint(relation?.endpoint))
+    : null;
+  const serverSearch = Boolean(serverModel);
+  // relation.domain: a fixed filter (e.g. [['type', '=', 'storable']]); depends_on adds the parent's value
+  const parentFilter = serverSearch && depends_on && parentValueOf(formData, depends_on)
+    ? [[depends_on.filter_field || depends_on.field, '=', parentValueOf(formData, depends_on)]]
+    : [];
+  const fixedFilter = serverSearch && Array.isArray(relation?.domain) ? relation.domain : [];
+  const serverDomain = parentFilter.length || fixedFilter.length ? [...fixedFilter, ...parentFilter] : undefined;
 
   useEffect(() => {
     let isMounted = true;
@@ -168,10 +181,8 @@ export default function FormField({
         label={label}
         value={value}
         options={dropdownOptions}
-        model={serverSearch ? relation.model : undefined}
-        domain={serverSearch && depends_on && parentValue
-          ? [[depends_on.filter_field || depends_on.field, '=', parentValue]]
-          : undefined}
+        model={serverModel || undefined}
+        domain={serverDomain}
         onChange={(id) => onChange(name, id === '' ? '' : Number(id))}
         required={required}
         disabled={disabled || waitingForParent}
@@ -190,6 +201,8 @@ export default function FormField({
         label={label}
         value={value}
         options={dropdownOptions}
+        model={serverModel || undefined}
+        domain={serverDomain}
         onChange={(ids) => onChange(name, ids.map(Number))}
         required={required}
         disabled={disabled}

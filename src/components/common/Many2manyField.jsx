@@ -1,6 +1,10 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Autocomplete, Chip, CircularProgress, TextField } from '@mui/material';
 import { rankedFilter } from './Many2oneField';
+import { searchService } from '../../services/searchService';
+
+const SUGGESTIONS = 8;
+const TYPING_PAUSE_MS = 250;
 
 // Odoo-like tag colours: each record keeps the same colour (picked from its id).
 const BADGE_COLORS = [
@@ -21,6 +25,10 @@ const badgeColor = (value) => BADGE_COLORS[Math.abs(Number(value) || String(valu
  *   options   [{ value, label }]  value = the record id
  *   value     array of selected ids
  *   onChange  (ids) => void
+ *
+ * Server mode (any table): give `model` instead of `options`: suggestions come from the server as you
+ * type (POST /records/{model}/name_search, 8 at a time), names of the selected ids are fetched.
+ *   domain    extra filter for the suggestions
  */
 export default function Many2manyField({
   label,
@@ -36,29 +44,82 @@ export default function Many2manyField({
   noOptionsText = 'No matches',
   limit = 100,
   fontSize = '0.75rem',
+  model,
+  domain,
 }) {
-  const filterOptions = useMemo(() => rankedFilter(limit), [limit]);
-  const selected = useMemo(() => {
-    const ids = Array.isArray(value) ? value : [];
+  const remote = Boolean(model);
+  const [remoteOptions, setRemoteOptions] = useState([]);
+  const [remoteLoading, setRemoteLoading] = useState(false);
+  const [input, setInput] = useState('');
+  const [open, setOpen] = useState(false);
+  const [names, setNames] = useState({}); // id -> name of selected records (server mode)
+  const latest = useRef(0);
+  const domainKey = JSON.stringify(domain || []);
+
+  const ids = useMemo(() => (Array.isArray(value) ? value : []), [value]);
+  const idsKey = ids.join(',');
+
+  useEffect(() => {
+    if (!remote || !ids.length) return undefined;
+    let alive = true;
+    searchService.names(model, ids).then((cache) => {
+      if (alive) setNames(Object.fromEntries(ids.map((id) => [id, cache.get(id)])));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [remote, model, idsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!remote || !open) return undefined;
+    const ticket = ++latest.current;
+    setRemoteLoading(true);
+    const timer = setTimeout(() => {
+      searchService.nameSearch(model, input, SUGGESTIONS + ids.length, domain || [])
+        .then((rows) => {
+          if (ticket === latest.current) setRemoteOptions(rows.map((row) => ({ value: row.id, label: row.display_name })));
+        })
+        .catch(() => { if (ticket === latest.current) setRemoteOptions([]); })
+        .finally(() => { if (ticket === latest.current) setRemoteLoading(false); });
+    }, TYPING_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [remote, model, input, open, domainKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const shownOptions = remote ? remoteOptions : options;
+  const filterOptions = useMemo(
+    () => (remote ? (items) => items.slice(0, SUGGESTIONS) : rankedFilter(limit)),
+    [remote, limit],
+  );
+  const selected = useMemo(() => ids.map((id) => {
+    const known = shownOptions.find((o) => String(o.value) === String(id));
+    if (known) return known;
+    if (remote && names[id]) return { value: id, label: names[id] };
     // Keep ids that are not loaded (yet) visible instead of silently dropping them.
-    return ids.map((id) => options.find((o) => String(o.value) === String(id)) || { value: id, label: `#${id}` });
-  }, [options, value]);
+    return { value: id, label: `#${id}` };
+  }), [shownOptions, ids, names, remote]);
+  const busy = loading || (remote && remoteLoading);
 
   return (
     <Autocomplete
       multiple
       fullWidth
       size="small"
-      options={options}
+      options={shownOptions}
       value={selected}
-      onChange={(_, items) => onChange(items.map((item) => item.value))}
+      onChange={(_, items) => {
+        if (remote) setNames((current) => ({ ...current, ...Object.fromEntries(items.map((i) => [i.value, i.label])) }));
+        onChange(items.map((item) => item.value));
+      }}
+      open={remote ? open : undefined}
+      onOpen={() => setOpen(true)}
+      onClose={() => setOpen(false)}
+      inputValue={remote ? input : undefined}
+      onInputChange={remote ? (_, text, reason) => { if (reason !== 'reset') setInput(text); } : undefined}
       getOptionLabel={(option) => option?.label ?? ''}
       isOptionEqualToValue={(option, current) => String(option.value) === String(current.value)}
       filterOptions={filterOptions}
       filterSelectedOptions
       disableCloseOnSelect
       disabled={disabled}
-      loading={loading}
+      loading={busy}
       loadingText="Loading…"
       noOptionsText={noOptionsText}
       ListboxProps={{ style: { fontSize } }}
@@ -107,7 +168,7 @@ export default function Many2manyField({
             sx: { fontSize, ...(params.InputProps.sx || {}) },
             endAdornment: (
               <>
-                {loading ? <CircularProgress size={14} sx={{ color: 'text.secondary' }} /> : null}
+                {busy ? <CircularProgress size={14} sx={{ color: 'text.secondary' }} /> : null}
                 {params.InputProps.endAdornment}
               </>
             ),

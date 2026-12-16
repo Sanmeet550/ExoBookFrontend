@@ -15,7 +15,9 @@ import {
 import AppBreadcrumbs from '../AppBreadcrumbs';
 import SearchFacets from '../common/SearchFacets';
 import useFacetSearch from '../common/useFacetSearch';
-import { useServerKanban } from '../common/useServerList';
+import useServerList, { ALL_RECORDS, useServerKanban } from '../common/useServerList';
+
+const NO_GROUPS = [];
 
 const NO_ROWS = []; // server mode: the search bar works from the model's fields, not from rows in the browser
 import KanbanColumn from './KanbanColumn';
@@ -102,7 +104,7 @@ export default function DynamicKanbanView({
 
     if (distinctVals.length === 0) {
       return [
-        { value: 'default', label: 'All Records', color: '#262755' },
+        { value: ALL_RECORDS, label: 'All Records', color: '#262755' },
       ];
     }
 
@@ -121,11 +123,17 @@ export default function DynamicKanbanView({
     server, facets, fieldsByName, context, field: isGrouped ? activeGroupField : null, columns,
     monetaryField: config?.kanban?.kanbanCard?.monetaryField, ready: fieldsReady,
   });
-  const loading = loadingProp || board.loading;
-  const error = errorProp || board.error;
+  // Server mode without columns: a card grid paged on the server, like the list view
+  const grid = useServerList({
+    server: server && !isGrouped ? server : null, facets, fieldsByName, context,
+    page, rowsPerPage, groupBy: NO_GROUPS, ready: fieldsReady,
+  });
+  const loading = loadingProp || board.loading || grid.loading;
+  const error = errorProp || board.error || grid.error;
   useEffect(() => {
-    if (server) onRowsChange?.(Object.values(board.cards).flat());
-  }, [server, board.cards]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!server) return;
+    onRowsChange?.(isGrouped ? Object.values(board.cards).flat() : grid.rows);
+  }, [server, isGrouped, board.cards, grid.rows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Group filtered records by column (for grouped mode)
   const groupedRecords = useMemo(() => {
@@ -162,9 +170,11 @@ export default function DynamicKanbanView({
   // Paginated records for ungrouped card grid mode
   const paginatedGridData = useMemo(() => {
     if (isGrouped) return filteredData;
+    if (server) return grid.rows; // already this page
     const start = page * rowsPerPage;
     return filteredData.slice(start, start + rowsPerPage);
-  }, [isGrouped, filteredData, page, rowsPerPage]);
+  }, [isGrouped, server, grid.rows, filteredData, page, rowsPerPage]);
+  const gridTotal = server ? grid.total : filteredData.length;
 
   // Drag-and-drop handlers (grouped mode only)
   const handleDragStart = (e, record) => {
@@ -392,7 +402,7 @@ export default function DynamicKanbanView({
           )}
 
           {/* Grid Pagination */}
-          {filteredData.length > rowsPerPage && (
+          {gridTotal > rowsPerPage && (
             <Box
               sx={{
                 display: 'flex',
@@ -405,7 +415,7 @@ export default function DynamicKanbanView({
             >
               <TablePagination
                 component="div"
-                count={filteredData.length}
+                count={gridTotal}
                 page={page}
                 onPageChange={(e, newPage) => setPage(newPage)}
                 rowsPerPage={rowsPerPage}

@@ -12,12 +12,15 @@ import { and, facetsToDomain, groupDomain } from './serverDomain';
  *   domain: [['type', '=', 'lead']],       always applied (with the facets of the search bar)
  *   mapRecord: (row) => row,               shapes a server row for the columns (names of related records...)
  *   sortFields: { stage_name: 'lead_status' }   sorting a display column by a model field (optional)
+ *   fields: ['name', 'state', ...]          columns (and computed values) to load; default: all but large texts
  *   reloadKey,                             change it to reload (after a save, a delete...)
  * }
  * Not grouped: { rows, total } of the requested page. Grouped: first-level groups with their counts; opening a
  * group loads its next level, or its records (up to GROUP_ROWS), from the server.
  */
 export const GROUP_ROWS = 200;
+// A board's only column when there is nothing to group by yet (e.g. no stages): every record, no filter
+export const ALL_RECORDS = '__all_records__';
 const DATE_TYPES = new Set(['date', 'datetime']);
 
 const nameSearchIds = async (relation, text) => {
@@ -64,7 +67,11 @@ export default function useServerList({ server, facets, fieldsByName, context, o
     return `${field} ${order === 'desc' ? 'desc' : 'asc'}`;
   }, [orderBy, order, fieldsByName, server?.sortFields]);
 
-  const search = useCallback((body) => apiClient.post(`/records/${model}/search`, body), [model]);
+  const fieldsKey = JSON.stringify(server?.fields || null);
+  const search = useCallback(
+    (body) => apiClient.post(`/records/${model}/search`, server?.fields ? { ...body, fields: server.fields } : body),
+    [model, fieldsKey], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const shape = useCallback((list) => (mapRecord ? list.map(mapRecord) : list), [mapRecord]);
 
   const levelGroups = useCallback(async (parentDomain, level, parentId) => {
@@ -171,12 +178,16 @@ export function useServerKanban({ server, facets, fieldsByName, context, field, 
   const enabled = Boolean(server?.model && field);
   const model = server?.model;
   const mapRecord = server?.mapRecord;
-  const search = useCallback((body) => apiClient.post(`/records/${model}/search`, body), [model]);
+  const fieldsKey = JSON.stringify(server?.fields || null);
+  const search = useCallback(
+    (body) => apiClient.post(`/records/${model}/search`, server?.fields ? { ...body, fields: server.fields } : body),
+    [model, fieldsKey], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const columnKey = JSON.stringify((columns || []).map((col) => col.value));
   const firstValue = columns?.[0]?.value;
 
   const columnDomain = useCallback((base, value) => (
-    value === firstValue ? and([base, ['|', [field, '=', value], [field, '=', false]]]) : and([base, [[field, '=', value]]])
+    value === ALL_RECORDS ? base : value === firstValue ? and([base, ['|', [field, '=', value], [field, '=', false]]]) : and([base, [[field, '=', value]]])
   ), [field, firstValue]);
 
   const loadColumn = useCallback(async (base, value, limit) => {
@@ -203,7 +214,8 @@ export function useServerKanban({ server, facets, fieldsByName, context, field, 
         const nextSums = {};
         values.forEach((value) => { nextCounts[value] = 0; nextSums[value] = 0; });
         (grouped.groups || []).forEach((group) => {
-          const value = group[field] ?? firstValue; // no value: shown in the first column
+          // no value: shown in the first column; the "all records" column counts everything
+          const value = values.includes(ALL_RECORDS) ? ALL_RECORDS : (group[field] ?? firstValue);
           if (!(value in nextCounts)) return;
           nextCounts[value] += group.__count;
           nextSums[value] += Number(group[`${monetaryField}:sum`]) || 0;
