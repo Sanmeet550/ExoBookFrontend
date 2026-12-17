@@ -646,6 +646,7 @@ export const MODEL_METADATA = {
       { name: 'sequence', label: 'Sequence / Order', type: 'number', cols: 2 },
       { name: 'fold', label: 'Folded in Kanban', type: 'boolean', cols: 2 },
       { name: 'is_won', label: 'Won Stage', type: 'boolean', cols: 2 },
+      { name: 'probability', label: 'Probability (%)', type: 'number', default: 10, cols: 2 },
       {
         name: 'team_ids',
         label: 'Sales Teams',
@@ -665,6 +666,7 @@ export const MODEL_METADATA = {
       { name: 'sequence', label: 'Sequence / Order', type: 'number', cols: 2 },
       { name: 'fold', label: 'Folded in Kanban', type: 'boolean', cols: 2 },
       { name: 'is_won', label: 'Won Stage', type: 'boolean', cols: 2 },
+      { name: 'probability', label: 'Probability (%)', type: 'number', default: 10, cols: 2 },
       {
         name: 'team_ids',
         label: 'Sales Teams',
@@ -672,6 +674,44 @@ export const MODEL_METADATA = {
         cols: 1,
         relation: { endpoint: '/sales_team/view/all', value_field: 'id', label_field: 'name' },
       },
+    ],
+  },
+
+  activityType: {
+    model: 'mail_activity_type',
+    title: 'Activity Types',
+    endpoint: '/activity_type',
+    fields: [
+      { name: 'name', label: 'Name', type: 'text', required: true, cols: 2 },
+      {
+        name: 'category',
+        label: 'Kind',
+        type: 'selection',
+        required: true,
+        default: 'todo',
+        cols: 3,
+        options: [
+          { label: 'Phone Call', value: 'call' },
+          { label: 'Meeting', value: 'meeting' },
+          { label: 'Email', value: 'email' },
+          { label: 'To-Do', value: 'todo' },
+        ],
+      },
+      { name: 'default_days', label: 'Due After (days)', type: 'number', default: 0, cols: 3 },
+      { name: 'sequence', label: 'Sequence', type: 'number', default: 10, cols: 3 },
+      { name: 'active', label: 'Active', type: 'boolean', default: true, cols: 3 },
+      { name: 'default_summary', label: 'Default Summary', type: 'text', cols: 2 },
+      { name: 'default_note', label: 'Default Note', type: 'textarea', rows: 2, cols: 1 },
+    ],
+  },
+
+  lostReason: {
+    model: 'crm_lost_reason',
+    title: 'Lost Reasons',
+    endpoint: '/crm_lost_reason',
+    fields: [
+      { name: 'name', label: 'Reason', type: 'text', required: true, cols: 2 },
+      { name: 'active', label: 'Active', type: 'boolean', default: true, cols: 2 },
     ],
   },
 

@@ -5,6 +5,8 @@ import {
 } from '@mui/material';
 import { crmService } from '../../services/resources/crmService';
 import { formatDate } from '../../utils/dateTime';
+import apiClient from '../../services/apiClient';
+import Many2oneField from '../common/Many2oneField';
 
 const cellSx = { fontSize: '0.7rem', py: 0.6 };
 
@@ -14,6 +16,9 @@ const cellSx = { fontSize: '0.7rem', py: 0.6 };
  *   ( ) Convert to a new opportunity
  *   ( ) Merge with an existing opportunity  → pick one: the customer's opportunities when the lead has
  *                                              a customer, otherwise all opportunities (searchable)
+ *
+ * Customer (CRM_ROADMAP.md point 5): create a new customer from the lead's details, link an existing one
+ * (proposed when one has the lead's email, phone or name), or none.
  *
  * onDone(opportunity, action) receives the resulting opportunity (the converted lead or the merge target).
  */
@@ -25,6 +30,9 @@ export default function ConvertLeadDialog({ open, lead, customerName, onClose, o
   const [search, setSearch] = useState('');
   const [error, setError] = useState(null);
   const [working, setWorking] = useState(false);
+  const [customer, setCustomer] = useState('nothing');
+  const [customerMatch, setCustomerMatch] = useState(null);
+  const [partnerId, setPartnerId] = useState('');
 
   useEffect(() => {
     if (!open || !lead?.id) return undefined;
@@ -34,6 +42,13 @@ export default function ConvertLeadDialog({ open, lead, customerName, onClose, o
     setSearch('');
     setError(null);
     setLoading(true);
+    setCustomerMatch(null);
+    apiClient.get(`/crm/customer_match/${lead.id}`).then((match) => {
+      if (!mounted) return;
+      setCustomerMatch(match);
+      setCustomer(match.action);
+      setPartnerId(match.partner_id || '');
+    }).catch(() => {});
     crmService
       .mergeCandidates(lead.id)
       .then((list) => mounted && setCandidates(Array.isArray(list) ? list : []))
@@ -54,15 +69,16 @@ export default function ConvertLeadDialog({ open, lead, customerName, onClose, o
   const scope = lead?.partner_id
     ? `Opportunities of ${customerName || 'this customer'}`
     : 'All opportunities (the lead has no customer)';
-  const canConfirm = action === 'convert' || Boolean(selectedId);
+  const canConfirm = (action === 'convert' || Boolean(selectedId)) && (customer !== 'exist' || Boolean(partnerId));
 
   const handleConfirm = async () => {
     setWorking(true);
     setError(null);
     try {
+      const customerVals = { customer, partner_id: customer === 'exist' ? Number(partnerId) : null };
       const result = await crmService.convert(lead.id, action === 'merge'
-        ? { action: 'merge', opportunity_id: selectedId }
-        : { action: 'convert' });
+        ? { action: 'merge', opportunity_id: selectedId, ...customerVals }
+        : { action: 'convert', ...customerVals });
       onDone?.(result, action);
     } catch (err) {
       setError(err.message || 'The conversion failed.');
@@ -97,6 +113,24 @@ export default function ConvertLeadDialog({ open, lead, customerName, onClose, o
             )}
           />
         </RadioGroup>
+
+        <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.06em', mt: 1.5 }}>
+          Customer
+        </Typography>
+        <RadioGroup value={customer} onChange={(e) => setCustomer(e.target.value)}>
+          <FormControlLabel value="create" disabled={!customerMatch?.new_name && customer !== 'create'} control={<Radio size="small" />}
+            label={<Typography sx={{ fontSize: '0.8rem' }}>Create a new customer{customerMatch?.new_name ? `: ${customerMatch.new_name}` : ' (fill in Company Name or Contact Person first)'}</Typography>} />
+          <FormControlLabel value="exist" control={<Radio size="small" />}
+            label={<Typography sx={{ fontSize: '0.8rem' }}>Link to an existing customer{customerMatch?.matched_on && customerMatch.matched_on !== 'lead' ? ` (same ${customerMatch.matched_on} found)` : ''}</Typography>} />
+          <FormControlLabel value="nothing" control={<Radio size="small" />}
+            label={<Typography sx={{ fontSize: '0.8rem' }}>Do not link to a customer</Typography>} />
+        </RadioGroup>
+        {customer === 'exist' && (
+          <Box sx={{ maxWidth: 360, ml: 4, mb: 1 }}>
+            <Many2oneField label="Customer" model="partner" value={partnerId} selectedLabel={partnerId && Number(partnerId) === customerMatch?.partner_id ? customerMatch.partner_name : undefined}
+              onChange={(id) => setPartnerId(id)} />
+          </Box>
+        )}
 
         {action === 'merge' && (
           <Box sx={{ mt: 1.5 }}>

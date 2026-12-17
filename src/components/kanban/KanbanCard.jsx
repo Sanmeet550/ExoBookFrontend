@@ -72,6 +72,8 @@ export default function KanbanCard({
   }, [cardConfig.extraFields, columns, primaryKey, titleField, subtitleField, monetaryField, dateField]);
 
   const tagsField = cardConfig.tagsField;
+  // renderFooter(record): an extra indicator at the footer's left (e.g. the CRM's next activity)
+  const footerExtra = cardConfig.renderFooter ? cardConfig.renderFooter(record) : null;
   const avatarField = cardConfig.avatarField;
 
   const id = record[primaryKey];
@@ -228,7 +230,7 @@ export default function KanbanCard({
       </Box>
 
       {/* Footer: Date on left, Money / Key Metric on right */}
-      {(dateValue || formattedMoney) && (
+      {(dateValue || formattedMoney || footerExtra) && (
         <Box
           sx={{
             display: 'flex',
@@ -239,18 +241,19 @@ export default function KanbanCard({
             mt: 0.5,
           }}
         >
-          {dateValue && dateValue !== '—' ? (
-            <Tooltip title={`Date: ${dateValue}`}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: '#64748B' }}>
-                <CalendarIcon sx={{ fontSize: '0.8rem', color: '#94A3B8' }} />
-                <Typography sx={{ fontSize: '0.65rem', fontWeight: 500 }}>
-                  {dateValue}
-                </Typography>
-              </Box>
-            </Tooltip>
-          ) : (
-            <Box />
-          )}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            {dateValue && dateValue !== '—' ? (
+              <Tooltip title={`Date: ${dateValue}`}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: '#64748B' }}>
+                  <CalendarIcon sx={{ fontSize: '0.8rem', color: '#94A3B8' }} />
+                  <Typography sx={{ fontSize: '0.65rem', fontWeight: 500 }}>
+                    {dateValue}
+                  </Typography>
+                </Box>
+              </Tooltip>
+            ) : null}
+            {footerExtra}
+          </Box>
 
           {formattedMoney && (
             <Typography

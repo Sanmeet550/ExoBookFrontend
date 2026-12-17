@@ -10,6 +10,11 @@ import { MODEL_METADATA } from '../../config/modelMetadata';
 import useRecordRoute from '../../navigation/useRecordRoute';
 import { navigate } from '../../navigation/router';
 import { MESSAGES, useNotify } from '../../context/NotificationContext';
+import NextActivity from './NextActivity';
+import { PriorityStars } from './CrmFormExtras';
+import CrmImportDialog from './CrmImportDialog';
+import { Box, Button, Tooltip } from '@mui/material';
+import apiClient from '../../services/apiClient';
 
 /**
  * CRM Lead / Opportunity Module Configuration
@@ -37,6 +42,18 @@ export const baseCrmConfig = {
       domain: { match: 'all', conditions: [{ field: 'expected_closing_date', operator: 'between', value: '$month_start', value2: '$month_end' }] } },
     { key: 'overdue', label: 'Overdue', group: 'closing',
       domain: { match: 'all', conditions: [{ field: 'expected_closing_date', operator: '<', value: '$today' }] } },
+    // Planned activities (searched through activity_ids on the server)
+    { key: 'my_activities', label: 'My Activities', group: 'activities',
+      domain: { match: 'all', conditions: [{ field: 'activity_ids.user_id', operator: 'in', value: '$uid' }] } },
+    { key: 'late_activities', label: 'Late Activities', group: 'activities',
+      domain: { match: 'all', conditions: [{ field: 'activity_ids.date_deadline', operator: '<', value: '$today' }] } },
+    { key: 'today_activities', label: "Today's Activities", group: 'activities',
+      domain: { match: 'all', conditions: [{ field: 'activity_ids.date_deadline', operator: '=', value: '$today' }] } },
+    { key: 'future_activities', label: 'Future Activities', group: 'activities',
+      domain: { match: 'all', conditions: [{ field: 'activity_ids.date_deadline', operator: '>', value: '$today' }] } },
+    // Priority, won, lost (lost records are archived: only the Lost filter shows them)
+    { key: 'high_priority', label: 'High Priority (2-3 stars)', group: 'priority',
+      domain: { match: 'all', conditions: [{ field: 'priority', operator: 'in', value: ['2', '3'] }] } },
   ],
   columns: [
     { field: 'id', headerName: 'ID', width: 80, sortable: true },
@@ -71,6 +88,7 @@ export default function CRM({ recordType = 'lead' }) {
   const [listError, setListError] = useState(null);
 
   const [viewMode, setViewMode] = useState('list'); // 'list' | 'kanban' | 'form'
+  const [importOpen, setImportOpen] = useState(false); // CSV import dialog
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [formLoading, setFormLoading] = useState(false);
   const [formError, setFormError] = useState(null);
@@ -153,10 +171,18 @@ export default function CRM({ recordType = 'lead' }) {
       ...baseCrmConfig,
       title: typeLabel === 'Opportunity' ? 'Opportunities' : 'Leads',
       createButtonText: `New ${typeLabel}`,
+      searchFilters: [
+        ...baseCrmConfig.searchFilters,
+        { key: 'won', label: 'Won', group: 'won_lost',
+          domain: { match: 'all', conditions: [{ field: `${statusFieldKey}_id.is_won`, operator: 'true' }] } },
+        { key: 'lost', label: 'Lost', group: 'won_lost',
+          domain: { match: 'all', conditions: [{ field: 'active', operator: 'false' }] } },
+      ],
       // Quick Group By choices (any other field: "Add Custom Group")
       searchGroupBys: [
         isOpportunity ? 'opportunity_status' : 'lead_status', 'user_id', 'sales_team', 'partner_id',
-        'expected_closing_date', 'date_conversion', 'created_at',
+        'source_id', 'medium_id', 'campaign_id', 'lost_reason_id', 'priority',
+        'expected_closing_date', 'date_conversion', 'date_closed', 'created_at',
       ],
       columns: [
         { field: 'id', headerName: 'ID', width: 80, sortable: true },
@@ -169,7 +195,14 @@ export default function CRM({ recordType = 'lead' }) {
         { field: 'email', headerName: 'Email', flex: 1, sortable: true },
         { field: 'phone', headerName: 'Phone', width: 120, sortable: true },
         { field: 'expected_revenue', headerName: 'Expected Revenue', width: 130, sortable: true, type: 'currency' },
+        { field: 'probability', headerName: 'Probability', width: 100, sortable: true,
+          render: (row) => (row.probability === undefined || row.probability === null ? '—' : `${Math.round(row.probability)}%`) },
+        { field: 'prorated_revenue', headerName: 'Weighted Revenue', width: 140, sortable: true, type: 'currency' },
+        { field: 'priority', headerName: 'Priority', width: 90, sortable: true,
+          render: (row) => <PriorityStars value={row.priority} size={14} /> },
         { field: 'expected_closing_date', headerName: 'Closing Date', width: 110, sortable: true },
+        { field: 'activity_date_deadline', headerName: 'Next Activity', width: 190, sortable: false,
+          render: (row) => <NextActivity record={row} /> },
         { field: 'reference', headerName: 'Reference', width: 110, sortable: true },
       ],
       kanban: {
@@ -189,6 +222,12 @@ export default function CRM({ recordType = 'lead' }) {
           monetaryField: 'expected_revenue',
           dateField: 'expected_closing_date',
           badgeField: 'stage_name',
+          renderFooter: (record) => (
+            <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+              <PriorityStars value={record.priority} size={13} />
+              <NextActivity record={record} compact />
+            </Box>
+          ),
           extraFields: [
             { name: 'company_name', label: 'Company' },
             { name: 'currency_name', label: 'Currency' },
@@ -198,7 +237,7 @@ export default function CRM({ recordType = 'lead' }) {
         },
       },
     };
-  }, [stages, typeLabel, statusFieldKey]);
+  }, [stages, typeLabel, statusFieldKey]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * Opens the FormView for creating or editing a lead
@@ -260,6 +299,15 @@ export default function CRM({ recordType = 'lead' }) {
       });
     }
     setViewMode('form');
+  };
+
+  /** The open record again from the server (after save, Won, Lost, Restore). */
+  const reloadRecord = async (recordId) => {
+    try {
+      const fresh = await crmService.getById(recordId);
+      setSelectedRecord((prev) => ({ ...prev, ...fresh }));
+    } catch { /* the form keeps what it has */ }
+    refresh();
   };
 
   const handleBackToList = () => {
@@ -324,6 +372,12 @@ export default function CRM({ recordType = 'lead' }) {
       user_id: id(formData.user_id),
       sales_team: id(formData.sales_team),
       tag_ids: (formData.tag_ids || []).map(Number),
+      priority: formData.priority || '0',
+      // typed over: that value; otherwise null = the stage's (CRM_ROADMAP.md point 3)
+      probability: formData.probability_manual && formData.probability !== '' ? Number(formData.probability) : null,
+      source_id: id(formData.source_id),
+      medium_id: id(formData.medium_id),
+      campaign_id: id(formData.campaign_id),
     };
 
     try {
@@ -337,10 +391,11 @@ export default function CRM({ recordType = 'lead' }) {
       notify.success(isExisting ? MESSAGES.updated : MESSAGES.created);
       // Stay on form view: update selectedRecord with saved data instead of navigating away
       if (isExisting) {
-        setSelectedRecord((prev) => ({ ...prev, ...payload }));
+        await reloadRecord(selectedRecord[pKey]); // probability, weighted revenue, won date come from the server
       } else if (savedRecord && savedRecord.id) {
-        // For new records, navigate to the created record's form
-        setSelectedRecord({ ...payload, id: savedRecord.id });
+        // For new records, the created record's form, as the server computed it (probability, weighted revenue)
+        setSelectedRecord({ ...payload, ...savedRecord });
+        await reloadRecord(savedRecord.id);
       } else {
         handleBackToList();
       }
@@ -428,6 +483,7 @@ export default function CRM({ recordType = 'lead' }) {
           );
           refresh();
         }}
+        onRecordChanged={() => selectedRecord?.id && reloadRecord(selectedRecord.id)}
         onTypeConverted={(opportunity) => {
           // Open the resulting opportunity (the converted lead, or the one it was merged into).
           if (opportunity?.id) navigate(['crm', 'opportunities', String(opportunity.id)]);
@@ -438,11 +494,30 @@ export default function CRM({ recordType = 'lead' }) {
   }
 
   // View Switcher component to pass into both List and Kanban views
+  const assignLeads = async () => {
+    try {
+      const result = await apiClient.post('/crm/assign', {});
+      notify.success(`${result.assigned} assigned by the assignment rules${result.left ? `, ${result.left} left unassigned` : ''}.`);
+      refresh();
+    } catch (err) {
+      setListError(err.message || 'Assignment failed.');
+    }
+  };
+  const toolButton = { textTransform: 'none', fontSize: '0.72rem', height: 28, mr: 0.5 };
   const viewSwitchControl = (
-    <ViewSwitcher
-      currentView={viewMode}
-      onViewChange={(newMode) => setViewMode(newMode)}
-    />
+    <Box sx={{ display: 'inline-flex', alignItems: 'center' }}>
+      <Tooltip title="Import leads from a CSV file">
+        <Button size="small" variant="outlined" sx={toolButton} onClick={() => setImportOpen(true)}>Import</Button>
+      </Tooltip>
+      <Tooltip title="Give unassigned leads a salesperson (CRM > Settings > Assignment Rules)">
+        <Button size="small" variant="outlined" sx={toolButton} onClick={assignLeads}>Assign</Button>
+      </Tooltip>
+      <ViewSwitcher
+        currentView={viewMode}
+        onViewChange={(newMode) => setViewMode(newMode)}
+      />
+      <CrmImportDialog open={importOpen} leadType={typeValue} onClose={() => setImportOpen(false)} onImported={refresh} />
+    </Box>
   );
 
   // Render Dynamic Kanban View

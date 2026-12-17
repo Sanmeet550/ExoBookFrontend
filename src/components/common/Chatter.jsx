@@ -10,9 +10,11 @@ import {
 import { chatterService, fileToUpload } from '../../services/chatterService';
 import { formatDate, formatDateTime } from '../../utils/dateTime';
 import RichTextEditor from './RichTextEditor';
+import apiClient from '../../services/apiClient';
 import { ConversationPicker, QuotedHistory } from './EmailThreadParts';
 import { mailThreadService } from '../../services/resources/mailThreadService';
 import { ConversationDialog } from './EmailConversation';
+import ActivityPanel from './ActivityPanel';
 
 /**
  * Chatter
@@ -27,8 +29,13 @@ import { ConversationDialog } from './EmailConversation';
  * - Log Note:    an internal note with optional attachments. Never emailed.
  * - Timeline:    notes, emails sent and received, field changes; filters by type.
  *
+ * - Activities (when `activities` is set): Schedule Activity, and the record's planned calls, meetings,
+ *                emails and to-dos above the timeline (ActivityPanel). Done ones appear in the timeline.
+ *
  * Props: model, recordId, refreshKey (change it to reload, e.g. after the record is saved),
- *        onActivity (called after a note or email is posted).
+ *        onActivity (called after a note or email is posted),
+ *        activities (show planned activities), scheduleRequest ({ category, at }: opens Schedule Activity),
+ *        onActivitiesChange(list) (the planned activities, whenever they change).
  */
 const COMPOSERS = [
   { id: 'email', label: 'Send Message' },
@@ -40,6 +47,7 @@ const FILTERS = [
   { id: 'email', label: 'Emails', types: ['email_incoming', 'email_outgoing'] },
   { id: 'log_note', label: 'Log Notes', types: ['log_note'] },
   { id: 'message', label: 'Messages', types: ['message'] }, // older plain messages: only shown when there are some
+  { id: 'activity', label: 'Activities', types: ['activity_done'] }, // only shown when there are some
   { id: 'field_change', label: 'Field Changes', types: ['field_change'] },
 ];
 
@@ -50,6 +58,7 @@ const TYPE_STYLES = {
   message_public: { label: 'Message · customer-facing', color: '#065F46', bg: '#ECFDF5', border: '#A7F3D0' },
   email_incoming: { label: 'Email received', color: '#5B21B6', bg: '#F5F3FF', border: '#DDD6FE' },
   email_outgoing: { label: 'Email sent', color: '#1D4ED8', bg: '#F8FAFF', border: '#C7D2FE' },
+  activity_done: { label: 'Activity done', color: '#047857', bg: '#F0FDF4', border: '#BBF7D0' },
 };
 
 const EMAIL_STATUS = {
@@ -383,6 +392,25 @@ export function EmailComposer({
   const [subject, setSubject] = useState('');
   const [html, setHtml] = useState('');
   const [resetKey, setResetKey] = useState(0);
+  // Email templates (CRM leads; CRM_ROADMAP.md point 18): choosing one fills the subject and the body.
+  const [templates, setTemplates] = useState([]);
+  const [templateHtml, setTemplateHtml] = useState('');
+  useEffect(() => {
+    if (standalone || model !== 'crm_lead') return;
+    apiClient.get('/mail_template/view/all').then((rows) => setTemplates(rows || [])).catch(() => setTemplates([]));
+  }, [model, standalone]);
+  const applyTemplate = async (templateId) => {
+    if (!templateId) return;
+    try {
+      const rendered = await apiClient.get(`/mail_template/render/${templateId}/${model}/${recordId}`);
+      setSubject(rendered.subject);
+      setTemplateHtml(rendered.body_html);
+      setHtml(rendered.body_html);
+      setResetKey((key) => key + 1);
+    } catch (err) {
+      onError?.(err.message || 'Could not use the template.');
+    }
+  };
   const [emailFrom, setEmailFrom] = useState('');
   const [serverId, setServerId] = useState('');
   const [files, setFiles] = useState([]);
@@ -482,6 +510,7 @@ export function EmailComposer({
 
   const resetAfterSend = () => {
     setHtml('');
+    setTemplateHtml('');
     setResetKey((k) => k + 1);
     setFiles([]);
     setCc([]);
@@ -607,8 +636,13 @@ export function EmailComposer({
           onChange={pickConversation} include={includeHistory} onIncludeChange={setIncludeHistory}
           disabled={disabled} recordMode={!standalone} />
       )}
+      {templates.length > 0 && (
+        <TextField select label="Use a template" value="" onChange={(e) => applyTemplate(e.target.value)} disabled={disabled} fullWidth {...fieldProps}>
+          {templates.map((t) => <MenuItem key={t.id} value={t.id} sx={{ fontSize: '0.75rem' }}>{t.name}</MenuItem>)}
+        </TextField>
+      )}
       <TextField label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} disabled={disabled} fullWidth {...fieldProps} />
-      <RichTextEditor resetKey={resetKey} onChange={setHtml} disabled={disabled}
+      <RichTextEditor resetKey={resetKey} initialHtml={templateHtml} onChange={setHtml} disabled={disabled}
         placeholder={forwarding ? 'Add a message (optional)...' : 'Write your email...'} />
       {history && (includeHistory || forwarding) && history.quoteHtml && (
         <QuotedHistory quoteHtml={history.quoteHtml} forward={forwarding} mode={history.mode} count={history.count} disabled={disabled}
@@ -711,7 +745,8 @@ function NoteComposer({ model, recordId, onPosted, onError }) {
   );
 }
 
-export default function Chatter({ model, recordId, refreshKey = null, onActivity }) {
+export default function Chatter({ model, recordId, refreshKey = null, onActivity, activities: withActivities = false,
+  scheduleRequest = null, onActivitiesChange }) {
   const [activities, setActivities] = useState([]);
   const [available, setAvailable] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -719,6 +754,11 @@ export default function Chatter({ model, recordId, refreshKey = null, onActivity
   const [composer, setComposer] = useState('email');
   const [filter, setFilter] = useState('all');
   const [conversation, setConversation] = useState(null); // { threadId, focusId, replyRequest }
+  // Schedule Activity: the chatter's own button, or a request from the form (e.g. its Meeting button)
+  const [ownScheduleRequest, setOwnScheduleRequest] = useState(null);
+  const [panelRequest, setPanelRequest] = useState(null);
+  useEffect(() => { if (scheduleRequest) setPanelRequest(scheduleRequest); }, [scheduleRequest]);
+  useEffect(() => { if (ownScheduleRequest) setPanelRequest(ownScheduleRequest); }, [ownScheduleRequest]);
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!model || !recordId) return;
@@ -749,7 +789,8 @@ export default function Chatter({ model, recordId, refreshKey = null, onActivity
   }, [pending, load]);
 
   const filters = useMemo(
-    () => FILTERS.filter((f) => f.id !== 'message' || activities.some((a) => a.activity_type === 'message')),
+    () => FILTERS.filter((f) => !['message', 'activity'].includes(f.id)
+      || activities.some((a) => f.types.includes(a.activity_type))),
     [activities],
   );
   const visible = useMemo(() => {
@@ -794,6 +835,9 @@ export default function Chatter({ model, recordId, refreshKey = null, onActivity
         {COMPOSERS.map((item) => (
           <ToggleButton key={item.id} label={item.label} active={composer === item.id} onClick={() => { setError(null); setComposer(item.id); }} />
         ))}
+        {withActivities && (
+          <ToggleButton label="Schedule Activity" active={false} onClick={() => setOwnScheduleRequest({ category: null, at: Date.now() })} />
+        )}
       </Box>
 
       {composer === 'email'
@@ -801,6 +845,11 @@ export default function Chatter({ model, recordId, refreshKey = null, onActivity
         : <NoteComposer model={model} recordId={recordId} onPosted={afterPost} onError={setError} />}
 
       {error && <Alert severity="error" sx={{ mt: 1, py: 0.25, fontSize: '0.6875rem' }} onClose={() => setError(null)}>{error}</Alert>}
+
+      {withActivities && (
+        <ActivityPanel model={model} recordId={recordId} refreshKey={refreshKey} scheduleRequest={panelRequest}
+          onActivitiesChange={onActivitiesChange} onTimelineChanged={afterPost} />
+      )}
 
       <Box sx={{ display: 'flex', gap: 0.5, mt: 2, mb: 1, pt: 1, borderTop: '1px solid #E2E8F0', flexWrap: 'wrap' }}>
         {filters.map((item) => (

@@ -65,7 +65,8 @@ function RecordStamp({ record }) {
  *   error                         message shown above the sheet
  *   bodyPadding                   padding inside the sheet (0 when the children draw their own sections)
  *   statSlot, extraRightSlot      extra header content (smart buttons, status chevrons)
- *   chatter                       { model, recordId, refreshKey, onActivity } for saved records, or null
+ *   chatter                       { model, recordId, refreshKey, onActivity, activities, scheduleRequest,
+ *                                   onActivitiesChange } for saved records (Chatter.jsx), or null
  *   record                        the saved record: shows who created / last updated it (create_uid, write_uid)
  *   model                         backend model (e.g. "crm_lead"): without the Create / Edit right the form
  *                                 has no New button and cannot be saved (access rights)
@@ -162,6 +163,9 @@ export default function FormView({
           recordId={chatter.recordId}
           refreshKey={chatter.refreshKey}
           onActivity={chatter.onActivity}
+          activities={chatter.activities}
+          scheduleRequest={chatter.scheduleRequest}
+          onActivitiesChange={chatter.onActivitiesChange}
         />
       ) : null}
     </Box>

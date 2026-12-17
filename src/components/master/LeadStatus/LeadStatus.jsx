@@ -42,6 +42,7 @@ export const createStatusConfig = (statusType = 'lead') => {
         visible: false,
         renderCell: (params) => (params.value ? 'Yes' : 'No'),
       },
+      { field: 'probability', headerName: 'Probability (%)', width: 130, sortable: true, visible: true },
     ],
     formFields: MODEL_METADATA[modelKey]?.fields || MODEL_METADATA.leadStatus.fields,
   };
@@ -104,6 +105,8 @@ export default function LeadStatus({ parentBreadcrumb = 'Master', statusType = '
       sequence: formData.sequence !== '' && formData.sequence !== null && formData.sequence !== undefined ? Number(formData.sequence) : 10,
       fold: Boolean(formData.fold),
       is_won: Boolean(formData.is_won),
+      probability: formData.probability !== '' && formData.probability !== null && formData.probability !== undefined
+        ? Math.min(100, Math.max(0, Number(formData.probability))) : 10,
       team_ids: Array.isArray(formData.team_ids) ? formData.team_ids.map(Number) : [],
     };
 

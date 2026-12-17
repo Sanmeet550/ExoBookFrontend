@@ -18,11 +18,18 @@ import FormView from '../common/FormView';
 import Many2oneField from '../common/Many2oneField';
 import Many2manyField from '../common/Many2manyField';
 import ConvertLeadDialog from './ConvertLeadDialog';
+import {
+  Customer360Dialog, LostDialog, PriorityStars, QuickPartnerDialog, QuotationsDialog, SequenceDialog,
+  SimilarLeadsDialog, WonLostRibbon,
+} from './CrmFormExtras';
+import { navigate } from '../../navigation/router';
+import { SALE_ORDERS_PATH } from '../../navigation/recordLinks';
 import { formatDateTime } from '../../utils/dateTime';
 import useUnsavedWarning from '../../navigation/useUnsavedWarning';
 import StatusProgression from './StatusProgression';
 import { searchService } from '../../services/searchService';
 import { crmService } from '../../services/resources/crmService';
+import { deadlineState, deadlineText, STATE_COLORS } from '../../services/resources/activityService';
 import { currencyService } from '../../services/resources/currencyService';
 import apiClient from '../../services/apiClient';
 import { useCompany } from '../../context/CompanyContext';
@@ -51,6 +58,7 @@ export default function CRMFormView({
   stages = [],
   onStageUpdated,
   onTypeConverted,
+  onRecordChanged,
   recordType = 'lead',
   activeCompanyId: propActiveCompanyId = null,
   activeCompany: propActiveCompany = null,
@@ -96,6 +104,12 @@ export default function CRMFormView({
     user_id: '',
     sales_team: '',
     tag_ids: [],
+    priority: '0',
+    probability: '',
+    probability_manual: false,
+    source_id: '',
+    medium_id: '',
+    campaign_id: '',
   });
 
   // Only the chosen currency is loaded (its symbol); the dropdown searches currencies as you type.
@@ -136,7 +150,11 @@ export default function CRMFormView({
   // Customer / Partner: searched on the server as you type (contacts can be many); only its name is kept here.
   // Salesperson, sales team and tags: type-ahead searches too (nothing is loaded up front).
   const [partnerName, setPartnerName] = useState(null);
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, can } = useAuth();
+  // "Create …" in a dropdown only for who may create that record (a sales rep may not add sources...)
+  const quickCreate = (table) => (can(table, 'create')
+    ? async (name) => { const r = await apiClient.post(`/${table}/create`, { name }); return { value: r.id, label: r.name }; }
+    : undefined);
   // Odoo's default team for a new lead: the first sales team (one record, not the list).
   const [defaultTeamId, setDefaultTeamId] = useState('');
   useEffect(() => {
@@ -224,6 +242,12 @@ export default function CRMFormView({
         user_id: initialData.user_id || (initialData.id ? '' : currentUser?.id || ''),
         sales_team: teamId,
         tag_ids: (initialData.tag_ids || []).map(Number),
+        priority: initialData.priority || '0',
+        probability: initialData.probability ?? '',
+        probability_manual: Boolean(initialData.probability_manual),
+        source_id: initialData.source_id || '',
+        medium_id: initialData.medium_id || '',
+        campaign_id: initialData.campaign_id || '',
       };
       setFormData(initialVals);
       setCurrentStageId(activeStatusId || (teamStages[0]?.id ?? null));
@@ -263,6 +287,12 @@ export default function CRMFormView({
         user_id: currentUser?.id || '',
         sales_team: defaultTeamId,
         tag_ids: [],
+        priority: '0',
+        probability: '',
+        probability_manual: false,
+        source_id: '',
+        medium_id: '',
+        campaign_id: '',
       };
       setFormData(initialVals);
       setCurrentStageId(defaultStageId);
@@ -444,24 +474,70 @@ export default function CRMFormView({
     }
   };
 
+  // Won / Lost (CRM_ROADMAP.md point 2): Won moves to the team's won stage, Lost archives with a reason.
+  const wonStatus = initialData?.won_status || 'pending';
+  const isLost = wonStatus === 'lost';
+  const [lostOpen, setLostOpen] = useState(false);
+  const requireSaved = (what) => {
+    if (!isEditMode) { setStageMessage(`Save the record before ${what}.`); return false; }
+    if (isDirty) { setStageMessage(`Save your changes before ${what}.`); return false; }
+    return true;
+  };
   const handleWon = async () => {
-    // Dynamic won stage finding based on is_won boolean
-    const wonStage = stages.find((s) => Boolean(s.is_won));
-    if (wonStage) {
-      await handleStageChange(wonStage.id);
-    } else {
-      setStageMessage('No stage is marked as Won in the status master configuration.');
+    if (!requireSaved('marking it won')) return;
+    if ((formData.type || recordType) !== 'opportunity') {
+      setStageMessage('Convert the lead to an opportunity before marking it won.');
+      return;
+    }
+    try {
+      await crmService.markWon(initialData.id);
+      setStageMessage('Marked as won.');
+      onRecordChanged?.();
+    } catch (err) {
+      setStageMessage(err.message || 'Could not mark it won.');
+    }
+  };
+  const handleLost = () => {
+    if (requireSaved('marking it lost')) setLostOpen(true);
+  };
+  const handleLostDone = () => {
+    setLostOpen(false);
+    setStageMessage('Marked as lost: it no longer shows in the lists (filter "Lost" finds it).');
+    onRecordChanged?.();
+  };
+  const handleRestore = async () => {
+    try {
+      await crmService.restore(initialData.id);
+      setStageMessage('Restored.');
+      onRecordChanged?.();
+    } catch (err) {
+      setStageMessage(err.message || 'Could not restore it.');
     }
   };
 
-  const handleLost = async () => {
-    // Find stage containing 'lost'
-    const lostStage = stages.find((s) => /lost/i.test(s.name));
-    if (lostStage) {
-      await handleStageChange(lostStage.id);
-    } else {
-      setStageMessage('Record marked as Lost');
-    }
+  // Similar leads (point 4): same email, phone, customer or company name.
+  const [similar, setSimilar] = useState([]);
+  const [similarOpen, setSimilarOpen] = useState(false);
+  useEffect(() => {
+    if (!initialData?.id) { setSimilar([]); return undefined; }
+    let cancelled = false;
+    crmService.similar(initialData.id).then((rows) => { if (!cancelled) setSimilar(rows || []); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [initialData]);
+
+  // Quotations (point 6), Customer 360 (point 17), sequences (point 18), quick customer (point 12)
+  const [quotationsOpen, setQuotationsOpen] = useState(false);
+  const isOpportunityForm = (formData.type || recordType) === 'opportunity';
+  const [c360Open, setC360Open] = useState(false);
+  const [sequenceOpen, setSequenceOpen] = useState(false);
+  const [quickPartner, setQuickPartner] = useState(null); // typed name while the dialog is open
+  const quickCreatePartner = async (name) => {
+    const created = await apiClient.post('/partner/create', { name, is_customer: true });
+    return { value: created.id, label: created.name };
+  };
+  const pickPartner = (option) => {
+    setPartnerName(option?.label ?? null);
+    updateFields({ partner_id: option?.value ?? '' });
   };
 
   // "Convert to Opportunity" opens the wizard: a new opportunity, or merge into an existing one.
@@ -482,10 +558,40 @@ export default function CRMFormView({
     onTypeConverted?.(opportunity);
   };
 
-  const handleNewQuotation = () => {
-    setStageMessage('New quotation creation initiated');
+  // Activities: the chatter's panel reports the planned ones; the Meeting button shows the next meeting
+  // and schedules one (the panel's dialog, Meeting preselected).
+  const [plannedActivities, setPlannedActivities] = useState([]);
+  const [scheduleRequest, setScheduleRequest] = useState(null);
+  useEffect(() => { setPlannedActivities([]); }, [initialData?.id]);
+  const meetings = plannedActivities.filter((a) => a.category === 'meeting');
+  const nextMeeting = meetings[0] || null;
+  const meetingColor = nextMeeting ? STATE_COLORS[deadlineState(nextMeeting.date_deadline)]?.color : '#475569';
+  const handleMeeting = () => {
+    if (!isEditMode) {
+      setStageMessage('Save the record before scheduling a meeting.');
+      return;
+    }
+    setScheduleRequest({ category: 'meeting', at: Date.now() });
   };
 
+  const handleNewQuotation = async () => {
+    if (!requireSaved('making a quotation')) return;
+    if (!formData.partner_id) {
+      setStageMessage('Set the Customer first: the quotation is made for this customer.');
+      return;
+    }
+    try {
+      const order = await apiClient.post(`/crm/new_quotation/${initialData.id}`, {});
+      navigate([...SALE_ORDERS_PATH, String(order.id)]);
+    } catch (err) {
+      setStageMessage(err.message || 'Could not create the quotation.');
+    }
+  };
+
+  const statButtonSx = {
+    height: 28, px: 1, py: 0, fontSize: '0.6875rem', fontWeight: 600, color: '#475569', borderColor: '#CBD5E1',
+    bgcolor: '#FFFFFF', textTransform: 'none', borderRadius: '4px', '&:hover': { bgcolor: '#F8FAFC', borderColor: '#94A3B8' },
+  };
   // Odoo-style smart stat buttons in the toolbar
   const statSlot = (
     <Box sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 0.75, mr: 1 }}>
@@ -493,6 +599,8 @@ export default function CRMFormView({
         variant="outlined"
         size="small"
         startIcon={<CalendarTodayIcon sx={{ fontSize: '0.8125rem !important', color: '#714B67' }} />}
+        onClick={handleMeeting}
+        title={nextMeeting ? `${nextMeeting.label} · ${nextMeeting.user_name}` : 'Schedule a meeting'}
         sx={{
           height: 28,
           px: 1,
@@ -508,12 +616,19 @@ export default function CRMFormView({
           '&:hover': { bgcolor: '#F8FAFC', borderColor: '#94A3B8' },
         }}
       >
-        No Meeting
+        {nextMeeting ? (
+          <>
+            Meeting
+            <Box component="span" sx={{ ml: 0.5, color: meetingColor, fontWeight: 700 }}>{deadlineText(nextMeeting.date_deadline)}</Box>
+            {meetings.length > 1 && <Box component="span" sx={{ ml: 0.5, color: '#94A3B8' }}>+{meetings.length - 1}</Box>}
+          </>
+        ) : 'No Meeting'}
       </Button>
 
       <Button
         variant="outlined"
         size="small"
+        onClick={() => (isEditMode ? setQuotationsOpen(true) : setStageMessage('Save the record first.'))}
         startIcon={<DescriptionOutlinedIcon sx={{ fontSize: '0.875rem !important', color: '#714B67' }} />}
         sx={{
           height: 28,
@@ -530,12 +645,14 @@ export default function CRMFormView({
           '&:hover': { bgcolor: '#F8FAFC', borderColor: '#94A3B8' },
         }}
       >
-        Quotations <Box component="span" sx={{ ml: 0.5, color: '#714B67', fontWeight: 700 }}>1</Box>
+        Quotations <Box component="span" sx={{ ml: 0.5, color: '#714B67', fontWeight: 700 }}>{initialData?.quotation_count ?? 0}</Box>
       </Button>
 
       <Button
         variant="outlined"
         size="small"
+        onClick={() => setSimilarOpen(true)}
+        disabled={!isEditMode}
         startIcon={<StarBorderIcon sx={{ fontSize: '0.875rem !important', color: '#D97706' }} />}
         sx={{
           height: 28,
@@ -552,8 +669,15 @@ export default function CRMFormView({
           '&:hover': { bgcolor: '#F8FAFC', borderColor: '#94A3B8' },
         }}
       >
-        Similar Leads <Box component="span" sx={{ ml: 0.5, color: '#475569', fontWeight: 700 }}>6</Box>
+        Similar Leads <Box component="span" sx={{ ml: 0.5, color: similar.length ? '#D97706' : '#475569', fontWeight: 700 }}>{similar.length}</Box>
       </Button>
+      {isEditMode && (
+        <Button variant="outlined" size="small" onClick={() => setSequenceOpen(true)} sx={statButtonSx}>Sequences</Button>
+      )}
+      {formData.partner_id && (
+        <Button variant="outlined" size="small" onClick={() => setC360Open(true)} sx={statButtonSx}
+          title="Everything about this customer">Customer 360</Button>
+      )}
     </Box>
   );
 
@@ -577,7 +701,10 @@ export default function CRMFormView({
         statSlot={statSlot}
         record={isEditMode ? initialData : null}
         model="crm_lead"
-        chatter={{ model: 'crm_lead', recordId: isEditMode ? initialData.id : null, refreshKey: initialData }}
+        chatter={{
+          model: 'crm_lead', recordId: isEditMode ? initialData.id : null, refreshKey: initialData,
+          activities: true, scheduleRequest, onActivitiesChange: setPlannedActivities,
+        }}
       >
         {/* Odoo Form Statusbar: Action buttons on left, Status Progression on right */}
         <Box
@@ -593,8 +720,9 @@ export default function CRMFormView({
             bgcolor: '#FFFFFF',
           }}
         >
-          {/* Action buttons on left: New Quotation, Won, Lost */}
+          {/* Action buttons on left: New Quotation, Won (opportunities only, as in Odoo: a lead is converted first), Lost */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            {isOpportunityForm && (
             <Button
               variant="contained"
               size="small"
@@ -618,12 +746,20 @@ export default function CRMFormView({
             >
               New Quotation
             </Button>
+            )}
 
+            {isLost ? (
+              <Button variant="contained" size="small" color="warning" onClick={handleRestore} disabled={loading}
+                sx={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'none', px: 1.5, py: 0.4, boxShadow: 'none' }}>
+                Restore
+              </Button>
+            ) : (<>
+            {isOpportunityForm && (
             <Button
               variant="outlined"
               size="small"
               onClick={handleWon}
-              disabled={loading || stageUpdating}
+              disabled={loading || stageUpdating || wonStatus === 'won'}
               sx={{
                 bgcolor: '#FFFFFF',
                 color: '#1E293B',
@@ -642,6 +778,7 @@ export default function CRMFormView({
             >
               Won
             </Button>
+            )}
 
             <Button
               variant="outlined"
@@ -666,6 +803,7 @@ export default function CRMFormView({
             >
               Lost
             </Button>
+            </>)}
 
             {/* Convert to Opportunity Button: Visible ONLY for Leads */}
             {(formData.type || recordType) === 'lead' && isEditMode && (
@@ -708,10 +846,11 @@ export default function CRMFormView({
         </Box>
 
         {/* Form Body */}
-        <Box sx={{ p: 2.5 }}>
+        <Box sx={{ p: 2.5, position: 'relative' }}>
+          <WonLostRibbon status={wonStatus} reason={initialData?.lost_reason_name} />
           <Grid container spacing={2}>
           {/* Name and expected revenue: what the deal is and what it is worth */}
-          <Grid item xs={12} md={8}>
+          <Grid item xs={12} md={6}>
             <TextField
               fullWidth
               size="small"
@@ -727,7 +866,7 @@ export default function CRMFormView({
               InputLabelProps={{ style: { fontSize: '0.75rem' } }}
             />
           </Grid>
-          <Grid item xs={12} md={4}>
+          <Grid item xs={12} md={3}>
             <TextField
               fullWidth
               size="small"
@@ -750,6 +889,29 @@ export default function CRMFormView({
               InputLabelProps={{ style: { fontSize: '0.75rem' } }}
             />
           </Grid>
+          {/* Probability: the stage's until typed over (point 3); weighted revenue = revenue x probability */}
+          <Grid item xs={8} md={2}>
+            <TextField
+              fullWidth
+              size="small"
+              type="number"
+              label="Probability"
+              value={formData.probability}
+              onChange={(e) => updateFields({ probability: e.target.value, probability_manual: true })}
+              error={Boolean(fieldErrors.probability)}
+              helperText={fieldErrors.probability || (formData.probability_manual
+                ? <Box component="span" sx={{ cursor: 'pointer', color: '#2563EB' }} onClick={() => updateFields({ probability_manual: false, probability: '' })}>Use the stage's</Box>
+                : `Weighted: ${activeCurrencySymbol}${Math.round((Number(formData.expected_revenue) || 0) * (Number(formData.probability) || 0) / 100).toLocaleString()}`)}
+              disabled={loading || wonStatus !== 'pending'}
+              InputProps={{ endAdornment: <InputAdornment position="end" sx={{ '& p': { fontSize: '0.75rem' } }}>%</InputAdornment> }}
+              inputProps={{ min: 0, max: 100, step: 'any', style: { fontSize: '0.75rem' } }}
+              InputLabelProps={{ shrink: true, style: { fontSize: '0.75rem' } }}
+              FormHelperTextProps={{ sx: { fontSize: '0.65rem', mx: 0.5 } }}
+            />
+          </Grid>
+          <Grid item xs={4} md={1} sx={{ display: 'flex', alignItems: 'flex-start', pt: '20px !important' }}>
+            <PriorityStars value={formData.priority} onChange={(value) => updateFields({ priority: value })} disabled={loading} />
+          </Grid>
 
           <Grid item xs={12}>
             <Divider sx={{ my: 0.5 }} />
@@ -768,6 +930,8 @@ export default function CRMFormView({
                   model="partner"
                   selectedLabel={partnerName}
                   onChange={(id, option) => { setPartnerName(option?.label ?? null); updateFields({ partner_id: id }); }}
+                  onQuickCreate={quickCreatePartner}
+                  onCreateEdit={(name) => setQuickPartner(name || formData.partner_name || formData.contact_name || '')}
                   error={Boolean(fieldErrors.partner_id)}
                   helperText={fieldErrors.partner_id}
                   disabled={loading}
@@ -917,8 +1081,8 @@ export default function CRMFormView({
                 <TextField
                   fullWidth
                   size="small"
-                  label="Reference / Source"
-                  placeholder="e.g. Website, Referral, Cold Call"
+                  label="Reference"
+                  placeholder="e.g. their enquiry number"
                   value={formData.reference}
                   onChange={handleChange('reference')}
                   error={Boolean(fieldErrors.reference)}
@@ -927,6 +1091,21 @@ export default function CRMFormView({
                   inputProps={{ style: { fontSize: '0.75rem' } }}
                   InputLabelProps={{ style: { fontSize: '0.75rem' } }}
                 />
+              </Grid>
+              <Grid item xs={12} sm={4}>
+                <Many2oneField label="Source" value={formData.source_id} model="utm_source"
+                  onChange={(id) => updateFields({ source_id: id })} disabled={loading}
+                  onQuickCreate={quickCreate('utm_source')} />
+              </Grid>
+              <Grid item xs={12} sm={4}>
+                <Many2oneField label="Medium" value={formData.medium_id} model="utm_medium"
+                  onChange={(id) => updateFields({ medium_id: id })} disabled={loading}
+                  onQuickCreate={quickCreate('utm_medium')} />
+              </Grid>
+              <Grid item xs={12} sm={4}>
+                <Many2oneField label="Campaign" value={formData.campaign_id} model="utm_campaign"
+                  onChange={(id) => updateFields({ campaign_id: id })} disabled={loading}
+                  onQuickCreate={quickCreate('utm_campaign')} />
               </Grid>
               <Grid item xs={12} sm={6}>
                 <Many2oneField
@@ -1066,6 +1245,17 @@ export default function CRMFormView({
         </Grid>
         </Box>
       </FormView>
+
+      <LostDialog open={lostOpen} lead={initialData} onClose={() => setLostOpen(false)} onDone={handleLostDone} />
+      <SimilarLeadsDialog open={similarOpen} rows={similar} onClose={() => setSimilarOpen(false)} />
+      <QuotationsDialog open={quotationsOpen} leadId={initialData?.id} onClose={() => setQuotationsOpen(false)}
+        onNew={() => { setQuotationsOpen(false); handleNewQuotation(); }} />
+      <Customer360Dialog open={c360Open} partnerId={formData.partner_id} onClose={() => setC360Open(false)} />
+      <SequenceDialog open={sequenceOpen} leadId={initialData?.id} onClose={() => setSequenceOpen(false)} />
+      <QuickPartnerDialog open={quickPartner !== null} initialName={quickPartner || ''}
+        defaults={{ email: formData.email, mobile: formData.phone, city: formData.city }}
+        onClose={() => setQuickPartner(null)}
+        onCreated={(option) => { setQuickPartner(null); pickPartner(option); }} />
 
       <ConvertLeadDialog
         open={convertOpen}

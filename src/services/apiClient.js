@@ -92,6 +92,8 @@ class ApiClient {
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...options.headers,
     };
+    // A file upload (FormData): the browser sets the multipart Content-Type with its boundary.
+    if (typeof FormData !== 'undefined' && options.body instanceof FormData) delete headers['Content-Type'];
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), options.timeout || API_TIMEOUT);
@@ -171,6 +173,11 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify(body),
     });
+  }
+
+  /** POST of a FormData (file upload, e.g. the CRM CSV import). */
+  upload(endpoint, formData, options = {}) {
+    return this.request(endpoint, { ...options, method: 'POST', body: formData, timeout: options.timeout || 120000 });
   }
 
   put(endpoint, body, options = {}) {

@@ -6,6 +6,8 @@ import SearchMoreDialog from './SearchMoreDialog';
 const SUGGESTIONS = 8;           // records suggested while typing (Odoo shows 8)
 const TYPING_PAUSE_MS = 250;     // wait this long after the last key before asking the server
 const SEARCH_MORE = '__search_more__';
+const QUICK_CREATE = '__quick_create__';
+const CREATE_EDIT = '__create_edit__';
 
 const normalize = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -48,6 +50,11 @@ export const rankedFilter = (limit) => (options, { inputValue }) => {
  *                 (POST /records/{model}/name_search), 8 at a time, best matches first, then "Search More…"
  *   domain        extra filter for the suggestions, e.g. [['is_customer', '=', true]]
  *   selectedLabel name of the selected record when the caller already has it (else it is fetched)
+ *
+ * Quick create (Odoo's 'Create "..."' in a many2one), server mode only:
+ *   onQuickCreate  async (typedName) => ({ value, label })   creates the record from the typed name
+ *   onCreateEdit   (typedName) => void                       opens the caller's fuller form ("Create and edit…");
+ *                                                            the caller then calls onChange with the new record
  */
 export default function Many2oneField({
   label,
@@ -70,6 +77,8 @@ export default function Many2oneField({
   model,
   domain,
   selectedLabel,
+  onQuickCreate,
+  onCreateEdit,
 }) {
   const remote = Boolean(model);
   const filterOptions = useMemo(() => (remote ? (list) => list : rankedFilter(limit)), [remote, limit]);
@@ -123,11 +132,31 @@ export default function Many2oneField({
     return options.find((option) => String(option.value) === String(value)) || null;
   }, [empty, remote, value, selectedLabel, fetchedLabel, options]);
 
+  const typedName = typed.trim();
+  const exact = suggestions.some((option) => normalize(option.label) === normalize(typedName));
+  const creating = [];
+  if (remote && typedName && !exact && onQuickCreate) creating.push({ value: QUICK_CREATE, label: `Create "${typedName}"` });
+  if (remote && (onCreateEdit && (typedName || !suggestions.length))) creating.push({ value: CREATE_EDIT, label: 'Create and edit…' });
   const shownOptions = remote
-    ? (hasMore ? [...suggestions, { value: SEARCH_MORE, label: 'Search More…' }] : suggestions)
+    ? [...suggestions, ...(hasMore ? [{ value: SEARCH_MORE, label: 'Search More…' }] : []), ...creating]
     : options;
+  const [creatingNow, setCreatingNow] = useState(false);
 
-  const pick = (option) => {
+  const pick = async (option) => {
+    if (option?.value === QUICK_CREATE) {
+      setCreatingNow(true);
+      try {
+        const created = await onQuickCreate(typedName);
+        if (created) { setFetchedLabel(created.label); onChange(created.value, created); }
+      } finally {
+        setCreatingNow(false);
+      }
+      return;
+    }
+    if (option?.value === CREATE_EDIT) {
+      onCreateEdit(typedName);
+      return;
+    }
     if (option?.value === SEARCH_MORE) {
       setSearchMoreText(typed); // the dialog starts with what was typed
       setSearchMoreOpen(true);
@@ -151,7 +180,7 @@ export default function Many2oneField({
       getOptionLabel={(option) => option?.label ?? ''}
       isOptionEqualToValue={(option, current) => String(option.value) === String(current.value)}
       filterOptions={filterOptions}
-      disabled={disabled}
+      disabled={disabled || creatingNow}
       loading={loading || (remote && searching && suggestions.length === 0)}
       loadingText="Loading…"
       noOptionsText={noOptionsText}
@@ -159,12 +188,12 @@ export default function Many2oneField({
       ListboxProps={{ style: { fontSize } }}
       renderOption={(props, option) => {
         const { key, ...rest } = props;  // records can share a label: key by id
-        const more = option.value === SEARCH_MORE;
+        const more = [SEARCH_MORE, QUICK_CREATE, CREATE_EDIT].includes(option.value);
         return (
           <li
             key={`${key}-${option.value}`}
             {...rest}
-            style={more ? { color: '#4F46E5', fontWeight: 600, borderTop: '1px solid #E2E8F0' } : undefined}
+            style={more ? { color: '#4F46E5', fontWeight: 600, borderTop: option.value === CREATE_EDIT ? undefined : '1px solid #E2E8F0' } : undefined}
           >
             {option.label}
           </li>
@@ -186,7 +215,7 @@ export default function Many2oneField({
             sx: { fontSize, ...(extraInputProps.sx || {}) },
             endAdornment: (
               <>
-                {loading || (remote && searching) ? <CircularProgress size={14} sx={{ color: 'text.secondary' }} /> : null}
+                {loading || creatingNow || (remote && searching) ? <CircularProgress size={14} sx={{ color: 'text.secondary' }} /> : null}
                 {params.InputProps.endAdornment}
               </>
             ),

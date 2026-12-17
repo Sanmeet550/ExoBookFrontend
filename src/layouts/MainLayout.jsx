@@ -10,15 +10,27 @@ import { useAuth } from '../context/AuthContext';
 
 /**
  * CRM top-nav configuration
- * Tabs: Lead, Opportunity
- * Dropdowns: Settings → Lead Status, Opportunity Status, Sales Team, Tags
+ * Tabs: Lead, Opportunity, My Activities
+ * Dropdowns: Reporting → Pipeline, Forecast, Targets
+ *            Settings → stages, teams, tags, activity types, lost reasons, sources / mediums / campaigns,
+ *                       assignment rules, web forms, targets, email templates, sequences
  */
 const CRM_TOP_NAV_TABS = [
   { id: 'lead', label: 'Lead', accessModel: 'crm_lead' },
   { id: 'opportunity', label: 'Opportunity', accessModel: 'crm_lead' },
+  { id: 'myActivities', label: 'My Activities', accessModel: 'crm_lead' },
 ];
 
 const CRM_TOP_NAV_DROPDOWNS = [
+  {
+    id: 'reporting',
+    label: 'Reporting',
+    children: [
+      { id: 'crmPipelineReport', label: 'Pipeline Analysis', accessModel: 'crm_lead' },
+      { id: 'crmForecast', label: 'Forecast', accessModel: 'crm_lead' },
+      { id: 'crmTargetsReport', label: 'Targets Dashboard', accessModel: 'crm_target' },
+    ],
+  },
   {
     id: 'settings',
     label: 'Settings',
@@ -27,6 +39,16 @@ const CRM_TOP_NAV_DROPDOWNS = [
       { id: 'opportunityStatus', label: 'Opportunity Status', accessModel: 'opportunity_status' },
       { id: 'salesTeam', label: 'Sales Team', accessModel: 'sales_team' },
       { id: 'crmTag', label: 'Tags', accessModel: 'crm_tag' },
+      { id: 'activityType', label: 'Activity Types', accessModel: 'mail_activity_type' },
+      { id: 'lostReason', label: 'Lost Reasons', accessModel: 'crm_lost_reason' },
+      { id: 'utmSource', label: 'Sources', accessModel: 'utm_source' },
+      { id: 'utmMedium', label: 'Mediums', accessModel: 'utm_medium' },
+      { id: 'utmCampaign', label: 'Campaigns', accessModel: 'utm_campaign' },
+      { id: 'assignmentRule', label: 'Assignment Rules', accessModel: 'crm_assignment_rule' },
+      { id: 'leadForm', label: 'Web Forms & API', accessModel: 'crm_lead_form' },
+      { id: 'crmTarget', label: 'Targets', accessModel: 'crm_target' },
+      { id: 'mailTemplate', label: 'Email Templates', accessModel: 'mail_template' },
+      { id: 'crmSequence', label: 'Sequences', accessModel: 'crm_sequence' },
     ],
   },
 ];
