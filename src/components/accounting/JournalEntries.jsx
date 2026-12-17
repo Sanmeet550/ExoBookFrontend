@@ -3,10 +3,11 @@ import {
   Alert, Autocomplete, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid,
   IconButton, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
-import { AddOutlined, DeleteOutline, PublishOutlined, UndoOutlined } from '@mui/icons-material';
+import { AddOutlined, CancelOutlined, DeleteOutline, PublishOutlined, UndoOutlined } from '@mui/icons-material';
 import { DynamicListView, FormView } from '../common';
 import Many2oneField from '../common/Many2oneField';
 import { searchService } from '../../services/searchService';
+import { invoiceUse, openInvoices } from '../../navigation/recordLinks';
 import useRecordRoute from '../../navigation/useRecordRoute';
 import { useAuth } from '../../context/AuthContext';
 import { useCompany } from '../../context/CompanyContext';
@@ -21,12 +22,14 @@ import { ENTRY_STATES, ENTRY_STATE_COLORS, LINE_TYPES, amountOf, today, useAccou
  *
  *   Draft     a manual entry: journal, date, lines (account, label, debit or credit); saved even when not balanced
  *   Post      checks the balance and the lock date, numbers it from the journal (CODE/year/number), freezes it
+ *   Cancel    a draft that will not be posted (kept)
  *   Reverse   a posted manual entry: a new posted entry with debit and credit swapped (once, with a reason)
  *
+ * Invoices and bills are in the same table but have their own screens (Accounting > Invoices / Bills).
  * Stock entries (made from the valuation layers) are read-only here: correct the stock instead.
  *
- * The list loads one page at a time from the server (POST /records/account_move/search; the total is the
- * model's computed amount_total); opening an entry loads it with its lines (GET /accounting/move/view/{id}).
+ * The list loads one page at a time from the server (POST /records/account_move/search; the totals are the
+ * model's computed total_debit and total_credit); opening an entry loads it with its lines (GET /accounting/move/view/{id}).
  */
 const listConfig = {
   title: 'Journal Entries',
@@ -40,22 +43,24 @@ const listConfig = {
   searchFilters: [
     { key: 'draft', label: 'Draft', group: 'state', domain: { match: 'all', conditions: [{ field: 'state', operator: '=', value: 'draft' }] } },
     { key: 'posted', label: 'Posted', group: 'state', domain: { match: 'all', conditions: [{ field: 'state', operator: '=', value: 'posted' }] } },
+    { key: 'cancel', label: 'Cancelled', group: 'state', domain: { match: 'all', conditions: [{ field: 'state', operator: '=', value: 'cancel' }] } },
     { key: 'manual', label: 'Manual Entries', group: 'origin', domain: { match: 'all', conditions: [{ field: 'is_manual', operator: '=', value: true }] } },
     { key: 'stock', label: 'Stock Entries', group: 'origin', domain: { match: 'all', conditions: [{ field: 'is_manual', operator: '=', value: false }] } },
   ],
   columns: [
-    { field: 'date', headerName: 'Date', width: 110, sortable: true },
     { field: 'number', headerName: 'Number', width: 160, sortable: true },
+    { field: 'date', headerName: 'Date', width: 110, sortable: true },
     { field: 'journal_label', headerName: 'Journal', width: 160, sortable: true },
     { field: 'ref', headerName: 'Reference', flex: 1.4 },
     { field: 'origin_label', headerName: 'Origin', width: 110 },
-    { field: 'amount_label', headerName: 'Total', width: 130, align: 'right', sortable: false },
+    { field: 'debit_label', headerName: 'Total Debit', width: 125, align: 'right', sortable: false },
+    { field: 'credit_label', headerName: 'Total Credit', width: 125, align: 'right', sortable: false },
     { field: 'state_label', headerName: 'Status', width: 100, type: 'chip', chipColors: ENTRY_STATE_COLORS },
   ],
 };
 
 const fieldSx = { InputProps: { sx: { fontSize: '0.75rem' } }, InputLabelProps: { shrink: true, sx: { fontSize: '0.75rem' } } };
-const emptyLine = () => ({ account_id: null, name: '', debit: '', credit: '' });
+const emptyLine = () => ({ account_id: null, partner_id: null, name: '', debit: '', credit: '', currency_id: null, amount_currency: '' });
 const plain = (value) => fmtQty(value).replace(/,/g, '');
 const headerOf = (r, defaultJournal) => ({
   journal_id: r?.journal_id || defaultJournal || '', date: r?.date || today(), ref: r?.ref || '',
@@ -63,6 +68,7 @@ const headerOf = (r, defaultJournal) => ({
 });
 const linesOf = (r) => (r?.line_ids || []).map((l) => ({
   ...l, debit: Number(l.debit) ? plain(l.debit) : '', credit: Number(l.credit) ? plain(l.credit) : '',
+  amount_currency: Number(l.amount_currency) ? plain(l.amount_currency).replace('-', '') : '',
 }));
 
 function ReverseDialog({ open, entry, onClose, onDone }) {
@@ -176,6 +182,8 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
         ref: header.ref?.trim() || null, narration: header.narration?.trim() || null, partner_id: header.partner_id || null,
         line_ids: lines.filter((l) => l.account_id).map((l) => ({
           account_id: l.account_id, name: l.name?.trim() || null, debit: amountOf(l.debit), credit: amountOf(l.credit),
+          partner_id: l.partner_id || null,
+          ...(l.currency_id || l.amount_currency ? { currency_id: l.currency_id || null, amount_currency: amountOf(l.amount_currency) } : {}),
         })),
       };
       const saved = isNew ? await entryService.create(payload) : await entryService.update(record.id, payload);
@@ -201,6 +209,16 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
       if (err?.message) setError(errorText(err));
     } finally {
       setBusy(null);
+    }
+  };
+
+  const cancel = async () => {
+    if (!window.confirm('Cancel this draft entry? It is kept, and cannot be posted any more.')) return;
+    try {
+      onSaved(await entryService.cancel(record.id), false);
+      notify.success('Entry cancelled.');
+    } catch (err) {
+      setError(errorText(err, 'The entry could not be cancelled.'));
     }
   };
 
@@ -230,6 +248,11 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
         <Button size="small" variant="outlined" color="inherit" sx={actionSx} onClick={() => setReversing(true)}
           startIcon={<UndoOutlined sx={{ fontSize: 15 }} />}>
           Reverse
+        </Button>
+      )}
+      {!isNew && editable && !dirty && can('account_move', 'write') && (
+        <Button size="small" variant="outlined" color="inherit" sx={actionSx} onClick={cancel} startIcon={<CancelOutlined sx={{ fontSize: 15 }} />}>
+          Cancel
         </Button>
       )}
       {!isNew && editable && can('account_move', 'delete') && (
@@ -313,11 +336,14 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
           <TableHead sx={{ bgcolor: '#F8FAFC' }}>
             <TableRow>
               <TableCell sx={{ ...headCellSx, minWidth: 240 }}>Account</TableCell>
+              <TableCell sx={{ ...headCellSx, minWidth: 150 }}>Partner</TableCell>
               <TableCell sx={{ ...headCellSx, minWidth: 180 }}>Label</TableCell>
               {!manual && <TableCell sx={headCellSx}>Product</TableCell>}
               {!manual && <TableCell sx={{ ...headCellSx, width: 130 }}>Type</TableCell>}
               <TableCell sx={{ ...headCellSx, width: 130 }} align="right">Debit</TableCell>
               <TableCell sx={{ ...headCellSx, width: 130 }} align="right">Credit</TableCell>
+              <TableCell sx={{ ...headCellSx, width: 120 }} align="right">Amount in Currency</TableCell>
+              <TableCell sx={{ ...headCellSx, width: 110 }}>Currency</TableCell>
               {canWrite && <TableCell sx={{ width: 40 }} />}
             </TableRow>
           </TableHead>
@@ -331,6 +357,12 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
                       onChange={(_, v) => changeLine(index, 'account_id', v?.value || null)}
                       renderInput={(params) => <TextField {...params} variant="standard" placeholder="Account" />} />
                   ) : lookups.name.account(line.account_id)}
+                </TableCell>
+                <TableCell sx={cellSx}>
+                  {(canWrite || line.partner_id) && (
+                    <Many2oneField inline model="partner" placeholder="Partner" value={line.partner_id || ''} disabled={!canWrite}
+                      onChange={(id) => changeLine(index, 'partner_id', id || null)} />
+                  )}
                 </TableCell>
                 <TableCell sx={cellSx}>
                   {canWrite ? (
@@ -348,6 +380,18 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
                     ) : fmtQty(line[side])}
                   </TableCell>
                 ))}
+                <TableCell sx={cellSx} align="right">
+                  {canWrite ? (
+                    <TextField variant="standard" value={line.amount_currency} onChange={(e) => changeLine(index, 'amount_currency', e.target.value)}
+                      inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }} InputProps={{ sx: { fontSize: '0.75rem' } }} />
+                  ) : fmtQty(line.amount_currency)}
+                </TableCell>
+                <TableCell sx={cellSx}>
+                  {(canWrite || line.currency_id) && (
+                    <Many2oneField inline model="currency" placeholder="Currency" value={line.currency_id || ''} disabled={!canWrite}
+                      onChange={(id) => changeLine(index, 'currency_id', id || null)} />
+                  )}
+                </TableCell>
                 {canWrite && (
                   <TableCell sx={cellSx}>
                     <IconButton size="small" onClick={() => { setLines((prev) => prev.filter((_, i) => i !== index)); setDirty(true); }}>
@@ -358,9 +402,10 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
               </TableRow>
             ))}
             <TableRow sx={{ bgcolor: '#F8FAFC' }}>
-              <TableCell sx={{ ...cellSx, fontWeight: 600 }} colSpan={manual ? 2 : 4}>Total</TableCell>
+              <TableCell sx={{ ...cellSx, fontWeight: 600 }} colSpan={manual ? 3 : 5}>Total</TableCell>
               <TableCell sx={{ ...cellSx, fontWeight: 600 }} align="right">{fmtQty(totalDebit)}</TableCell>
               <TableCell sx={{ ...cellSx, fontWeight: 600 }} align="right">{fmtQty(totalCredit)}</TableCell>
+              <TableCell sx={cellSx} colSpan={2} />
               {canWrite && <TableCell sx={cellSx} />}
             </TableRow>
           </TableBody>
@@ -411,12 +456,14 @@ export default function JournalEntries() {
     number: m.name || '(draft)',
     journal_label: m.journal_id__display || lookups.name.journal(m.journal_id),
     origin_label: m.is_manual ? 'Manual' : 'Stock',
-    amount_label: fmtQty(m.amount_total),
+    debit_label: fmtQty(m.total_debit),
+    credit_label: fmtQty(m.total_credit),
     state_label: ENTRY_STATES[m.state] || m.state,
   }), [lookups]);
 
   const server = useMemo(() => ({
     model: 'account_move',
+    domain: [['move_type', '=', 'entry']],
     mapRecord,
     sortFields: { number: 'name', journal_label: 'journal_id', state_label: 'state' },
     reloadKey: `${reloadKey}-${activeCompanyId}`, // the server filters by the active company: reload on a switch
@@ -425,7 +472,12 @@ export default function JournalEntries() {
   /** Opens an entry with its lines and reversal (the list rows have neither). */
   const openEntry = async (id) => {
     try {
-      setSelected(await entryService.getById(id));
+      const entry = await entryService.getById(id);
+      if (entry.move_type !== 'entry') { // an invoice or a bill: it has its own screen
+        openInvoices(invoiceUse(entry.move_type), null, id);
+        return;
+      }
+      setSelected(entry);
       setViewMode('form');
     } catch (err) {
       notify.error(errorText(err, 'The entry could not be opened.'));

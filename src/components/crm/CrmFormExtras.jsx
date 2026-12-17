@@ -4,6 +4,7 @@ import {
   MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
 import { Star as StarIcon, StarBorder as StarBorderIcon } from '@mui/icons-material';
+import CornerRibbon from '../common/CornerRibbon';
 import apiClient from '../../services/apiClient';
 import { crmService, lostReasonService } from '../../services/resources/crmService';
 import { navigate } from '../../navigation/router';
@@ -61,20 +62,8 @@ export function PriorityStars({ value = '0', onChange, size = 18, disabled = fal
 // ------------------------------------------------------------------ won / lost ribbon
 export function WonLostRibbon({ status, reason }) {
   if (status !== 'won' && status !== 'lost') return null;
-  const won = status === 'won';
-  return (
-    <Box sx={{ position: 'absolute', top: 0, right: 0, width: 120, height: 120, overflow: 'hidden', pointerEvents: 'none', zIndex: 2 }}>
-      <Tooltip title={won ? 'Won' : `Lost${reason ? `: ${reason}` : ''}`}>
-        <Box sx={{
-          position: 'absolute', top: 26, right: -34, width: 160, transform: 'rotate(45deg)', textAlign: 'center',
-          bgcolor: won ? '#16A34A' : '#DC2626', color: '#FFF', fontSize: '0.72rem', fontWeight: 800,
-          letterSpacing: '0.12em', py: 0.4, boxShadow: '0 1px 3px rgba(0,0,0,0.2)', pointerEvents: 'auto',
-        }}>
-          {won ? 'WON' : 'LOST'}
-        </Box>
-      </Tooltip>
-    </Box>
-  );
+  return status === 'won' ? <CornerRibbon label="WON" color="#16A34A" title="Won" />
+    : <CornerRibbon label="LOST" color="#DC2626" title={`Lost${reason ? `: ${reason}` : ''}`} />;
 }
 
 // ------------------------------------------------------------------ mark lost

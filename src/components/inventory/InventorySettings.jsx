@@ -9,6 +9,7 @@ import { useCompany } from '../../context/CompanyContext';
 import { useNotify } from '../../context/NotificationContext';
 import { configService } from '../../services/resources/configService';
 import { valuationService } from '../../services/resources/valuationService';
+import { searchService } from '../../services/searchService';
 import { Many2oneField } from '../common';
 import { actionSx, errorText, useStockLookups } from './stockShared';
 
@@ -21,16 +22,32 @@ import { actionSx, errorText, useStockLookups } from './stockShared';
  * The costing method is changed through the costing change (POST /valuation/costing-change): the stock on hand is
  * revalued at the new method in the same transaction, so the valuation stays exact. Other valuation settings are
  * refused while stock is on hand in the scope when they would change how it is valued.
+ *
+ * SettingsScreen is shared with Accounting > Configuration > Settings.
  */
 const COSTING_KEY = 'valuation.costing_method';
 const VALUATION_KEY = 'valuation.valuation_method';
 const fieldSx = { InputProps: { sx: { fontSize: '0.8rem' } }, InputLabelProps: { shrink: true, sx: { fontSize: '0.8rem' } } };
+
+/** The name of the record a setting points to. */
+function RecordName({ model, id }) {
+  const [name, setName] = useState('');
+  useEffect(() => {
+    let alive = true;
+    searchService.names(model, [id]).then((names) => alive && setName(names.get(id) || `#${id}`)).catch(() => alive && setName(`#${id}`));
+    return () => {
+      alive = false;
+    };
+  }, [model, id]);
+  return name;
+}
 
 const valueLabel = (setting, value, lookups) => {
   if (value === null || value === undefined || value === '') return 'Not set';
   if (setting.type === 'boolean') return value ? 'Yes' : 'No';
   if (setting.type === 'selection') return setting.options.find((o) => o.value === value)?.label || value;
   if (setting.type === 'many2one' && setting.model === 'warehouse') return lookups?.name.warehouse(value) || `#${value}`;
+  if (setting.type === 'many2one' && setting.model) return <RecordName model={setting.model} id={value} />;
   return String(value);
 };
 
@@ -46,7 +63,7 @@ const sourceLabel = (resolved, categId, categoryName) => {
 };
 
 /** Edit one setting at one scope: value, reason (financial settings), and the impact on the stock on hand. */
-function SettingDialog({ open, setting, scope, scopeId, title, lookups, onClose, onSaved }) {
+function SettingDialog({ open, setting, scope, scopeId, title, lookups, domain, onClose, onSaved }) {
   const notify = useNotify();
   const [value, setValue] = useState('');
   const [reason, setReason] = useState('');
@@ -106,7 +123,7 @@ function SettingDialog({ open, setting, scope, scopeId, title, lookups, onClose,
         {setting.help && <Typography sx={{ fontSize: '0.75rem', color: '#475569' }}>{setting.help}</Typography>}
         {setting.type === 'many2one' && setting.model ? (
           // type-ahead on the setting's table (e.g. warehouse)
-          <Many2oneField label={setting.label} model={setting.model} value={value ?? ''} onChange={(id) => setValue(id)}
+          <Many2oneField label={setting.label} model={setting.model} domain={domain} value={value ?? ''} onChange={(id) => setValue(id)}
             selectedLabel={(setting.model === 'warehouse' && lookups?.name.warehouse(value)) || undefined} fontSize="0.8rem" />
         ) : ['selection', 'boolean', 'many2one'].includes(setting.type) ? (
           <TextField select label={setting.label} size="small" value={value ?? ''} onChange={(e) => setValue(e.target.value)} {...fieldSx}>
@@ -261,6 +278,24 @@ const SECTIONS = [
 ];
 
 export default function InventorySettings() {
+  return (
+    <SettingsScreen
+      title="Inventory Settings"
+      intro={'Defaults of the active company. A product category can set its own costing method and inventory valuation '
+        + '(Master › Product Category); a warehouse can set its own operation rules.'}
+      sections={SECTIONS}
+    />
+  );
+}
+
+/**
+ * The settings of the active company, in sections.
+ *   sections   [{ category, title, subtitle, keys, hidden }]: the settings of a category, or only / all but some keys
+ *   domains    { key: domain } which records a many2one setting offers; those of other tables than warehouses are
+ *              editable only with a screen that gives `domains`
+ *   header     shown above the sections; reloadKey: change it to load the values again
+ */
+export function SettingsScreen({ title, intro, sections, domains = null, header = null, reloadKey = 0 }) {
   const { can } = useAuth();
   const { activeCompanyId } = useCompany();
   const lookups = useStockLookups();
@@ -272,15 +307,14 @@ export default function InventorySettings() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [valuation, inventory] = await Promise.all(SECTIONS.map((s) => configService.effective({ category: s.category })));
-      setRows([...valuation, ...inventory]);
+      setRows((await Promise.all(sections.map((s) => configService.effective({ category: s.category })))).flat());
       setError(null);
     } catch (err) {
       setError(errorText(err, 'The settings could not be loaded.'));
     } finally {
       setLoading(false);
     }
-  }, [activeCompanyId]);
+  }, [activeCompanyId, sections, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     load();
@@ -289,22 +323,23 @@ export default function InventorySettings() {
   const reset = useReset('company', activeCompanyId, load);
   const canWrite = can('config_value', 'write');
   const canApprove = can('config_value', 'approve');
-  const grouped = useMemo(() => SECTIONS.map((section) => {
-    const own = rows.filter((r) => r.category === section.category && r.scopes.includes('company'));
+  const grouped = useMemo(() => sections.map((section) => {
+    const own = rows.filter((r) => r.category === section.category && r.scopes.includes('company')
+      && (!section.keys || section.keys.includes(r.key)) && !section.hidden?.includes(r.key));
     const groups = [...new Set(own.map((r) => r.group || 'General'))];
     return { ...section, groups: groups.map((g) => ({ name: g, settings: own.filter((r) => (r.group || 'General') === g) })) };
-  }), [rows]);
+  }), [rows, sections]);
 
   return (
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-        <Typography sx={{ fontSize: '1rem', fontWeight: 600, color: '#0F172A' }}>Inventory Settings</Typography>
+        <Typography sx={{ fontSize: '1rem', fontWeight: 600, color: '#0F172A' }}>{title}</Typography>
         {loading && <CircularProgress size={16} />}
       </Box>
       <Typography sx={{ fontSize: '0.72rem', color: '#64748B', mb: 1.5 }}>
-        Defaults of the active company. A product category can set its own costing method and inventory valuation
-        (Master › Product Category); a warehouse can set its own operation rules.
+        {intro}
       </Typography>
+      {header}
       {error && <Alert severity="error" sx={{ mb: 1.5, fontSize: '0.75rem' }} onClose={() => setError(null)}>{error}</Alert>}
       {grouped.map((section) => (
         <Paper key={section.category} variant="outlined" sx={{ p: 2, mb: 2, borderColor: '#E2E8F0', borderRadius: 1.5 }}>
@@ -316,7 +351,7 @@ export default function InventorySettings() {
               {group.settings.map((setting) => {
                 const isCosting = setting.key === COSTING_KEY;
                 const canEdit = canWrite && (!setting.financial || canApprove) && (!isCosting || can('product_cost', 'approve'))
-                  && (setting.type !== 'many2one' || setting.model === 'warehouse');
+                  && (setting.type !== 'many2one' || setting.model === 'warehouse' || Boolean(domains));
                 return (
                   <SettingRow key={setting.key} setting={setting} lookups={lookups}
                     sourceText={sourceLabel({ source_scope: setting.effective_source_scope, source_id: setting.effective_source_id }, null, () => '')}
@@ -330,6 +365,7 @@ export default function InventorySettings() {
         </Paper>
       ))}
       <SettingDialog open={Boolean(editing)} setting={editing} scope="company" scopeId={activeCompanyId} lookups={lookups}
+        domain={domains?.[editing?.key]}
         onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
     </Box>
   );

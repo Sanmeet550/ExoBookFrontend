@@ -78,22 +78,35 @@ export const menuConfig = [
     ],
   },
   {
-    // Accounting core (components/accounting, ACCOUNTING.md): entries, reports, chart, journals, stock accounts.
+    // Accounting core (components/accounting, ACCOUNTING.md): invoices, bills, entries, reports, chart, journals, stock accounts.
     id: 'accounting',
     label: 'Accounting',
     icon: 'AccountBalanceOutlined',
     hasSubmenu: true,
     submenus: [
+      // The same table (account_move) by type: customer invoices, vendor bills (each with its credit notes), entries.
+      { id: 'accountInvoices', label: 'Invoices', moduleKey: 'accountInvoices', path: ['accounting', 'invoices'], accessModel: 'account_move' },
+      { id: 'accountBills', label: 'Bills', moduleKey: 'accountBills', path: ['accounting', 'bills'], accessModel: 'account_move' },
       { id: 'accountEntries', label: 'Journal Entries', moduleKey: 'accountEntries', path: ['accounting', 'entries'], accessModel: 'account_move' },
       { id: 'accountItems', label: 'Journal Items', moduleKey: 'accountItems', path: ['accounting', 'items'], accessModel: 'account_move' },
       { id: 'accountTrialBalance', label: 'Trial Balance', moduleKey: 'accountTrialBalance', group: 'Reports',
         path: ['accounting', 'trial-balance'], accessModel: 'account_move' },
+      { id: 'accountTaxes', label: 'Taxes', moduleKey: 'accountTaxes', group: 'Configuration',
+        path: ['accounting', 'taxes'], accessModel: 'account_tax' },
+      { id: 'accountTaxGroups', label: 'Tax Groups', moduleKey: 'accountTaxGroups', group: 'Configuration',
+        path: ['accounting', 'tax-groups'], accessModel: 'account_tax_group' },
+      { id: 'accountFiscalPositions', label: 'Fiscal Positions', moduleKey: 'accountFiscalPositions', group: 'Configuration',
+        path: ['accounting', 'fiscal-positions'], accessModel: 'account_fiscal_position' },
+      { id: 'accountPaymentTerms', label: 'Payment Terms', moduleKey: 'accountPaymentTerms', group: 'Configuration',
+        path: ['accounting', 'payment-terms'], accessModel: 'account_payment_term' },
       { id: 'accountChart', label: 'Chart of Accounts', moduleKey: 'accountChart', group: 'Configuration',
         path: ['accounting', 'accounts'], accessModel: 'account_account' },
       { id: 'accountJournals', label: 'Journals', moduleKey: 'accountJournals', group: 'Configuration',
         path: ['accounting', 'journals'], accessModel: 'account_journal' },
       { id: 'accountStockMapping', label: 'Stock Accounts', moduleKey: 'accountStockMapping', group: 'Configuration',
         path: ['accounting', 'stock-accounts'], accessModel: 'stock_account_mapping' },
+      { id: 'accountSettings', label: 'Settings', moduleKey: 'accountSettings', group: 'Configuration',
+        path: ['accounting', 'settings'], accessModel: 'account_tax', accessOp: 'write' },
     ],
   },
   {

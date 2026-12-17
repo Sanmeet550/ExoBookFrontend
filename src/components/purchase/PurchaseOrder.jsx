@@ -29,7 +29,7 @@ export const purchaseOrderConfig = {
     { field: 'quotation_date', headerName: 'Order Date', width: 120, sortable: true },
     { field: 'expected_arrival', headerName: 'Expected Arrival', width: 140, sortable: true },
     // computed from the lines on the server: shown, not sortable
-    { field: 'amount_untaxed', headerName: 'Total', width: 120, sortable: false, type: 'currency' },
+    { field: 'amount_total', headerName: 'Total', width: 120, sortable: false, type: 'currency' },
     {
       field: 'state_label', headerName: 'Status', width: 140, type: 'chip',
       chipColors: { 'Request for Quotation': 'info', 'Purchase Order': 'success', Cancelled: 'default' },

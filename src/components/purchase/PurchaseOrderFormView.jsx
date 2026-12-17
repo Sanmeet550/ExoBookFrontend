@@ -5,17 +5,23 @@ import {
 } from '@mui/material';
 import {
   Add as AddIcon, DeleteOutline as DeleteIcon, CheckCircleOutline, CancelOutlined, RestartAlt, LocalShippingOutlined,
+  ReceiptLongOutlined,
 } from '@mui/icons-material';
 import FormView from '../common/FormView';
+import SmartButton from '../common/SmartButton';
 import Many2oneField from '../common/Many2oneField';
 import useUnsavedWarning from '../../navigation/useUnsavedWarning';
-import { openTransfers } from '../../navigation/recordLinks';
+import { openInvoices, openTransfers } from '../../navigation/recordLinks';
 import { useAuth } from '../../context/AuthContext';
 import { todayInUserZone } from '../../utils/dateTime';
 import { useCompany } from '../../context/CompanyContext';
 import { currencyService } from '../../services/resources/currencyService';
 import { productService } from '../../services/resources/productService';
 import { searchService } from '../../services/searchService';
+import { purchaseOrderService } from '../../services/resources/purchaseOrderService';
+import {
+  CreateDocumentDialog, FiscalFields, TaxCell, TotalsBox, moneyOf, taxPayload, useDocumentTaxes,
+} from '../accounting/documentLines';
 
 /**
  * PurchaseOrderFormView: a request for quotation / purchase order (backend: models/purchase.py).
@@ -24,8 +30,11 @@ import { searchService } from '../../services/searchService';
  * (product, description, quantity, unit price, discount %), notes, the workflow
  * Request for Quotation -> Purchase Order -> Cancelled, and the chatter (emails to the vendor, notes).
  *
- * Lines are saved with the order. The subtotals shown while editing are a preview: the server computes
- * the stored subtotals and the total (quantity x unit price x (1 - discount)).
+ * Lines are saved with the order. Taxes and totals come from the server while editing
+ * (components/accounting/documentLines.jsx); the same code computes them on save.
+ *
+ * Accounting application installed: Taxes columns, fiscal position, payment terms, Create Bill and the Bills smart
+ * button. Not installed: none of them.
  *
  * Dropdowns (vendor, currency, company, line products) search the server as you type (Many2oneField `model`);
  * picking a product loads that product (GET /product/view/{id}) for its description and unit.
@@ -38,6 +47,7 @@ export const RECEIPT_STATUS_LABELS = {
   no: 'Nothing to receive', pending: 'Not received', partial: 'Partially received', full: 'Fully received',
 };
 const RECEIPT_STATUS_COLORS = { pending: '#B45309', partial: '#1D4ED8', full: '#15803D' };
+const BILLING_STATUS_LABELS = { to_bill: 'To bill', partial: 'Partially billed', billed: 'Fully billed' };
 export const STATE_LABELS = { draft: 'Request for Quotation', purchase: 'Purchase Order', cancel: 'Cancelled' };
 const STEPS = ['draft', 'purchase'];
 
@@ -50,6 +60,8 @@ const headerFrom = (data, activeCompanyId) => ({
   quotation_date: data?.quotation_date || (data?.id ? '' : todayInUserZone()),
   expected_arrival: data?.expected_arrival || '',
   notes: data?.notes || '',
+  fiscal_position_id: data?.fiscal_position_id || '',
+  payment_term_id: data?.payment_term_id || '',
 });
 
 const linesFrom = (data) => (Array.isArray(data?.order_lines) ? data.order_lines : [])
@@ -63,13 +75,9 @@ const linesFrom = (data) => (Array.isArray(data?.order_lines) ? data.order_lines
     quantity: line.quantity ?? 1,
     price_unit: line.price_unit ?? 0,
     discount: line.discount ?? 0,
+    tax_ids: line.tax_ids ?? null, // null: the product's default taxes
     qty_received: line.qty_received ?? 0,
   }));
-
-const preview = (line) => {
-  const amount = (Number(line.quantity) || 0) * (Number(line.price_unit) || 0) * (1 - (Number(line.discount) || 0) / 100);
-  return Math.round(amount * 100) / 100;
-};
 
 // the line's product suggestions: purchasable products (an unset flag counts as purchasable, as before)
 const PURCHASABLE = [['is_purchasable', 'in', [true, null]]];
@@ -92,7 +100,8 @@ function StateBar({ state }) {
 export default function PurchaseOrderFormView({ initialData = null, records = [], onNavigateRecord, onNew, onSave, onStateChange, onBack }) {
   const isEditMode = Boolean(initialData?.id);
   const { activeCompanyId, companies } = useCompany();
-  const { can } = useAuth();
+  const { can, isInstalled } = useAuth();
+  const accounting = isInstalled('accounting');
   const [tab, setTab] = useState(0);
   const [symbol, setSymbol] = useState('');
   const [header, setHeader] = useState(() => headerFrom(initialData, activeCompanyId));
@@ -130,8 +139,8 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
     return () => { cancelled = true; };
   }, [header.currency_id]);
 
-  const money = (value) => `${symbol ? `${symbol} ` : ''}${Number(value || 0).toFixed(2)}`;
-  const total = lines.reduce((sum, line) => sum + preview(line), 0);
+  const documentTaxes = useDocumentTaxes({ use: 'purchase', record: initialData, header, setHeader, lines, setLines });
+  const money = moneyOf(symbol, documentTaxes.totals?.decimal_places);
 
   const companyCurrency = (companyId) => companies.find((c) => Number(c.id) === Number(companyId))?.currency_id || '';
 
@@ -142,9 +151,14 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
       if (field === 'company_id' && Number(value) !== Number(prev.company_id)) {
         next.currency_id = companyCurrency(value) || prev.currency_id;
         next.warehouse_id = ''; // a warehouse of the new company is proposed
+        next.fiscal_position_id = ''; // fiscal positions, payment terms and taxes are the company's
+        next.payment_term_id = '';
       }
       return next;
     });
+    if (field === 'company_id') setLines((prev) => prev.map((line) => ({ ...line, tax_ids: null, tax_manual: false })));
+    if (accounting && ['partner_id', 'company_id'].includes(field)) documentTaxes.detectPosition();
+    if (field === 'fiscal_position_id') documentTaxes.positionChanged();
     setIsDirty(true);
   };
 
@@ -179,7 +193,10 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
   /** Picking a product loads that product (not the whole catalogue) for its description and unit. */
   const changeProduct = async (index, productId) => {
     const key = lines[index]?.key;
-    changeLine(index, 'product_id', productId);
+    setIsDirty(true);
+    // another product: its own default taxes
+    setLines((prev) => prev.map((line, i) => (
+      i === index ? { ...line, product_id: productId, tax_ids: null, tax_manual: false } : line)));
     if (!productId) return;
     try {
       const product = await productService.getById(productId);
@@ -196,7 +213,7 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
 
   const addLine = () => {
     setIsDirty(true);
-    setLines((prev) => [...prev, { key: `new-${Date.now()}`, product_id: '', product_uom_id: null, description: '', quantity: 1, price_unit: 0, discount: 0 }]);
+    setLines((prev) => [...prev, { key: `new-${Date.now()}`, product_id: '', product_uom_id: null, description: '', quantity: 1, price_unit: 0, discount: 0, tax_ids: null }]);
   };
 
   const removeLine = (index) => {
@@ -235,6 +252,10 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
       quotation_date: header.quotation_date || null,
       expected_arrival: header.expected_arrival || null,
       notes: header.notes.trim() || null,
+      ...(accounting ? { payment_term_id: header.payment_term_id ? Number(header.payment_term_id) : null } : {}),
+      // left out while it is being looked up: the server finds it
+      ...(accounting && !documentTaxes.detecting
+        ? { fiscal_position_id: header.fiscal_position_id ? Number(header.fiscal_position_id) : null } : {}),
       // The full list: lines removed here are deleted on the server.
       order_lines: lines.map((line) => ({
         ...(line.id ? { id: line.id } : {}),
@@ -244,6 +265,7 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
         quantity: Number(line.quantity) || 0,
         price_unit: Number(line.price_unit) || 0,
         discount: Number(line.discount) || 0,
+        ...(accounting ? taxPayload(line) : {}),
         display_type: 'product',
       })),
     };
@@ -270,6 +292,11 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
     }
   };
 
+  // Create Bill: the quantities left, from the bill control policy of each product (computed by the server).
+  const toBill = useMemo(() => (initialData?.order_lines || []).filter((line) => Number(line.qty_to_invoice) > 0), [initialData]);
+  const [billing, setBilling] = useState(false);
+  const billIds = initialData?.bill_ids || [];
+  const orderFilter = { purchase_order_id: initialData?.id, label: initialData?.name };
   const actionSx = { height: 28, fontSize: '0.6875rem', textTransform: 'none' };
   // Workflow buttons act on the saved order: hidden while there are unsaved changes.
   const actions = isEditMode && !isDirty ? (
@@ -278,6 +305,12 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
         <Button size="small" variant="contained" disabled={busy} startIcon={<CheckCircleOutline sx={{ fontSize: 15 }} />}
           onClick={() => changeState('purchase', 'Order confirmed.')} sx={{ ...actionSx, bgcolor: '#262755' }}>
           Confirm Order
+        </Button>
+      )}
+      {accounting && toBill.length > 0 && can('account_move', 'create') && (
+        <Button size="small" variant="contained" disabled={busy} startIcon={<ReceiptLongOutlined sx={{ fontSize: 15 }} />}
+          onClick={() => setBilling(true)} sx={{ ...actionSx, bgcolor: '#262755' }}>
+          Create Bill
         </Button>
       )}
       {state !== 'cancel' && (
@@ -333,18 +366,19 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
               sx={{ height: 22, fontSize: '0.65rem', fontWeight: 700, bgcolor: '#F8FAFC',
                 color: RECEIPT_STATUS_COLORS[initialData.receipt_status] || '#475569', border: '1px solid #E2E8F0' }} />
           )}
+          {accounting && BILLING_STATUS_LABELS[initialData.billing_status] && (
+            <Chip size="small" label={BILLING_STATUS_LABELS[initialData.billing_status]}
+              sx={{ height: 22, fontSize: '0.65rem', fontWeight: 700, bgcolor: '#F8FAFC', border: '1px solid #E2E8F0',
+                color: initialData.billing_status === 'billed' ? '#15803D' : '#B45309' }} />
+          )}
           {can('stock_picking', 'read') && (
-            <Button variant="outlined" onClick={openReceipts} disabled={receiptIds.length === 0}
-              startIcon={<LocalShippingOutlined sx={{ fontSize: 18 }} />}
-              sx={{ textTransform: 'none', borderColor: '#E2E8F0', color: '#0F172A', py: 0.25, px: 1.5, lineHeight: 1.1,
-                display: 'flex', alignItems: 'center' }}>
-              <Box sx={{ textAlign: 'left' }}>
-                <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, lineHeight: 1.1 }}>{receiptIds.length}</Typography>
-                <Typography sx={{ fontSize: '0.65rem', color: '#64748B', lineHeight: 1.1 }}>
-                  {receiptIds.length === 1 ? 'Receipt' : 'Receipts'}
-                </Typography>
-              </Box>
-            </Button>
+            <SmartButton icon={<LocalShippingOutlined sx={{ fontSize: 18 }} />} count={receiptIds.length}
+              label={['Receipt', 'Receipts']} onClick={openReceipts} />
+          )}
+          {accounting && can('account_move', 'read') && (
+            <SmartButton icon={<ReceiptLongOutlined sx={{ fontSize: 18 }} />} count={billIds.length} label={['Bill', 'Bills']}
+              onClick={() => (!isDirty || window.confirm('Leave the order without saving your changes?'))
+                && openInvoices('purchase', orderFilter, billIds.length === 1 ? billIds[0] : null)} />
           )}
         </Box>
       )}
@@ -383,7 +417,14 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
           <TextField fullWidth size="small" type="date" label="Expected Arrival" value={header.expected_arrival} disabled={locked}
             onChange={(e) => changeHeader('expected_arrival', e.target.value)} InputLabelProps={{ shrink: true }} />
         </Grid>
+        {accounting && (
+          <FiscalFields header={header} disabled={locked} onPosition={(id) => changeHeader('fiscal_position_id', id)}
+            onTerm={(id) => changeHeader('payment_term_id', id)} />
+        )}
       </Grid>
+      <CreateDocumentDialog open={billing} word="Bill" lines={toBill} onClose={() => setBilling(false)}
+        onCreate={(body) => purchaseOrderService.createBill(initialData.id, body)}
+        onCreated={(bill) => openInvoices('purchase', orderFilter, bill.id)} />
 
       <Divider sx={{ mb: 1 }} />
       <Tabs value={tab} onChange={(_, value) => setTab(value)} sx={{ minHeight: 32, mb: 1.5,
@@ -400,9 +441,10 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
               <TableHead sx={{ bgcolor: '#F8FAFC' }}>
                 <TableRow>
                   {[['Product', 220], ['Description', 220], ['Quantity', 90], ...(showReceived ? [['Received', 90]] : []),
-                    ['Unit Price', 110], ['Disc. %', 80], ['Subtotal', 110], ['', 40]]
+                    ['Unit Price', 110], ['Disc. %', 80],
+                    ...(accounting ? [['Taxes', 160], ['Tax Excl.', 100], ['Tax', 90], ['Tax Incl.', 100]] : [['Subtotal', 110]]), ['', 40]]
                     .map(([label, width], i, all) => (
-                      <TableCell key={label || i} align={i >= 2 && i <= all.length - 2 ? 'right' : 'left'}
+                      <TableCell key={label || i} align={i >= 2 && i <= all.length - 2 && label !== 'Taxes' ? 'right' : 'left'}
                         sx={{ fontWeight: 600, color: '#475569', fontSize: '0.7rem', minWidth: width }}>{label}</TableCell>
                     ))}
                 </TableRow>
@@ -410,7 +452,7 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
               <TableBody>
                 {lines.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={showReceived ? 8 : 7} align="center" sx={{ py: 3, color: '#64748B', fontSize: '0.75rem' }}>
+                    <TableCell colSpan={7 + (showReceived ? 1 : 0) + (accounting ? 3 : 0)} align="center" sx={{ py: 3, color: '#64748B', fontSize: '0.75rem' }}>
                       No products yet. Click "Add a product" below.
                     </TableCell>
                   </TableRow>
@@ -437,7 +479,20 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
                           onChange={(e) => changeLine(index, field, e.target.value)} InputProps={numberInput} />
                       </TableCell>
                     )))}
-                    <TableCell align="right" sx={{ py: 0.75, fontWeight: 600, fontSize: '0.8rem' }}>{money(preview(line))}</TableCell>
+                    {accounting && (
+                      <TableCell sx={{ py: 0.75 }}>
+                        <TaxCell use="purchase" companyId={header.company_id} line={line} disabled={locked}
+                          onChange={(ids) => {
+                            changeLine(index, 'tax_ids', ids);
+                            changeLine(index, 'tax_manual', true);
+                          }} />
+                      </TableCell>
+                    )}
+                    {(accounting ? ['subtotal', 'price_tax', 'price_total'] : ['subtotal']).map((amount) => (
+                      <TableCell key={amount} align="right" sx={{ py: 0.75, fontWeight: amount === 'price_tax' ? 400 : 600, fontSize: '0.8rem' }}>
+                        {money(documentTaxes.line(line.key)?.[amount])}
+                      </TableCell>
+                    ))}
                     <TableCell align="center" sx={{ py: 0.75 }}>
                       {!locked && (
                         <IconButton size="small" onClick={() => removeLine(index)} sx={{ color: '#EF4444' }}>
@@ -457,15 +512,7 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
                 Add a product
               </Button>
             ) : <span />}
-            <Box sx={{ minWidth: 220, border: '1px solid #E2E8F0', borderRadius: 1.5, p: 1.5, bgcolor: '#F8FAFC' }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Typography sx={{ fontWeight: 700, color: '#0F172A', fontSize: '0.75rem' }}>Total (untaxed):</Typography>
-                <Typography sx={{ fontWeight: 700, color: '#262755', fontSize: '0.85rem' }}>{money(total)}</Typography>
-              </Box>
-              {isDirty && (
-                <Typography sx={{ fontSize: '0.5625rem', color: '#94A3B8', mt: 0.5 }}>Preview: saved totals are computed by the server.</Typography>
-              )}
-            </Box>
+            <TotalsBox totals={documentTaxes.totals} money={money} error={documentTaxes.error} />
           </Box>
         </Box>
       )}

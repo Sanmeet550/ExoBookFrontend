@@ -30,7 +30,7 @@ export const saleOrderConfig = {
     { field: 'customer_name', headerName: 'Customer / Partner', flex: 1, sortable: false },
     { field: 'validity_date', headerName: 'Order Date', width: 130, sortable: true },
     { field: 'state_label', headerName: 'Status', width: 130, sortable: true },
-    // amount_untaxed is computed from the lines on the server: shown, not sortable
+    // amount_total is computed from the lines on the server: shown, not sortable
     { field: 'totalAmount', headerName: 'Total Amount', width: 140, sortable: false, type: 'currency' },
   ],
   searchGroupBys: ['state', 'partner_id', 'user_id', 'validity_date', 'date_order', 'company_id'],
@@ -91,7 +91,7 @@ export default function SaleOrder() {
     ...r,
     name: r.name || `SO-${1000 + r.id}`,
     customer_name: r.partner_id__display || (r.partner_id ? `Partner #${r.partner_id}` : '—'),
-    totalAmount: r.amount_untaxed ?? 0,
+    totalAmount: r.amount_total ?? 0,
     currency_symbol: currencySymbols[r.currency_id] || r.currency_id__display || '',
     validity_date: r.validity_date || '—',
     state_label: SALE_STATE_LABELS[r.state] || r.state || '—',

@@ -18,7 +18,8 @@ export const JOURNAL_TYPES = [['general', 'Miscellaneous'], ['stock', 'Stock'], 
 export const ENTRY_STATES = { draft: 'Draft', posted: 'Posted', cancel: 'Cancelled' };
 export const ENTRY_STATE_COLORS = { Draft: 'default', Posted: 'success', Cancelled: 'error' };
 export const LINE_TYPES = { stock: 'Stock', counterpart: 'Counterpart', cogs: 'Cost of Goods Sold',
-  price_diff: 'Price Difference', manual: 'Manual' };
+  price_diff: 'Price Difference', manual: 'Manual',
+  product: 'Invoice Line', tax: 'Tax', payment_term: 'Receivable / Payable' };
 export const MAPPING_FIELDS = [
   ['stock_valuation_account_id', 'Stock Valuation'],
   ['stock_input_account_id', 'Stock Interim (Received)'],

@@ -27,6 +27,9 @@ export const saleOrderService = {
   // PATCH /sales/update/{id} with only the status: draft -> sent -> sale (Confirm) -> done (Lock); cancel
   setState: (id, state) => apiClient.patch(`/sales/update/${id}`, { state }),
 
+  // POST /sales/{id}/create-invoice: a draft invoice of what is left, or of { lines: [{ line_id, quantity }] }
+  createInvoice: (id, body = {}) => apiClient.post(`/sales/${id}/create-invoice`, body),
+
   // DELETE /sales/delete/{id}
   delete: (id) => apiClient.delete(`/sales/delete/${id}`),
 

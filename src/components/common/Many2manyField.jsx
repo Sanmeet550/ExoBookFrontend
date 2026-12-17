@@ -29,6 +29,7 @@ const badgeColor = (value) => BADGE_COLORS[Math.abs(Number(value) || String(valu
  * Server mode (any table): give `model` instead of `options`: suggestions come from the server as you
  * type (POST /records/{model}/name_search, 8 at a time), names of the selected ids are fetched.
  *   domain    extra filter for the suggestions
+ *   inline    true inside a line table: no box and no label, like the line's other cells
  */
 export default function Many2manyField({
   label,
@@ -46,6 +47,7 @@ export default function Many2manyField({
   fontSize = '0.75rem',
   model,
   domain,
+  inline = false,
 }) {
   const remote = Boolean(model);
   const [remoteOptions, setRemoteOptions] = useState([]);
@@ -157,7 +159,8 @@ export default function Many2manyField({
       renderInput={(params) => (
         <TextField
           {...params}
-          label={label}
+          variant={inline ? 'standard' : 'outlined'}
+          label={inline ? undefined : label}
           placeholder={selected.length ? '' : placeholder}
           required={required && selected.length === 0}
           error={error}
@@ -165,6 +168,7 @@ export default function Many2manyField({
           InputLabelProps={{ ...params.InputLabelProps, sx: { fontSize } }}
           InputProps={{
             ...params.InputProps,
+            ...(inline ? { disableUnderline: true } : {}),
             sx: { fontSize, ...(params.InputProps.sx || {}) },
             endAdornment: (
               <>

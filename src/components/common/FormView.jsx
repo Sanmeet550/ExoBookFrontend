@@ -150,6 +150,7 @@ export default function FormView({
           boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
           borderRadius: '4px',
           overflow: 'hidden',
+          position: 'relative', // a CornerRibbon in the children
         }}
       >
         {children}

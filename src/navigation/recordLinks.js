@@ -8,23 +8,27 @@ import { navigate } from './router';
  *       operation) filtered to the order's transfers; with a transfer id, that transfer opens.
  *       The filter remembers the order, so the breadcrumb reads "Purchase Orders / P00007 / Receipts / ...".
  *   openPurchaseOrder(id), openSaleOrder(id)
+ *   openInvoices('sale' | 'purchase', orderFilter, invoiceId?)   Accounting > Invoices / Bills, the same way
  *
  * The transfers filter is kept for the browser tab (sessionStorage), so Back to the list and a refresh keep it;
  * the Transfers screen shows it as a removable chip.
  */
 const TRANSFER_FILTER = 'exobook_transfer_filter';
 
-export const transferFilter = {
+/** A filter kept for the browser tab under a key. */
+const sessionFilter = (key) => ({
   get: () => {
     try {
-      return JSON.parse(sessionStorage.getItem(TRANSFER_FILTER)) || null;
+      return JSON.parse(sessionStorage.getItem(key)) || null;
     } catch {
       return null;
     }
   },
-  set: (filter) => sessionStorage.setItem(TRANSFER_FILTER, JSON.stringify(filter)),
-  clear: () => sessionStorage.removeItem(TRANSFER_FILTER),
-};
+  set: (filter) => sessionStorage.setItem(key, JSON.stringify(filter)),
+  clear: () => sessionStorage.removeItem(key),
+});
+
+export const transferFilter = sessionFilter(TRANSFER_FILTER);
 
 /** The Inventory screen of each Operation Type (stock_picking_type.code); config/menuConfig.js. */
 export const OPERATION_PATHS = {
@@ -39,6 +43,17 @@ export const openTransfers = (filter, recordId = null, operation = null) => {
   transferFilter.set(filter);
   navigate([...transfersPath(operation), recordId ? String(recordId) : null]);
 };
+
+/** Accounting > Invoices ('sale') and Bills ('purchase'), filtered to an order like the transfers. */
+const INVOICE_FILTER = 'exobook_invoice_filter';
+export const INVOICE_PATHS = { sale: ['accounting', 'invoices'], purchase: ['accounting', 'bills'] };
+export const invoiceFilter = sessionFilter(INVOICE_FILTER);
+export const openInvoices = (use, filter = null, recordId = null) => {
+  if (filter) invoiceFilter.set(filter);
+  else invoiceFilter.clear();
+  navigate([...INVOICE_PATHS[use], recordId ? String(recordId) : null]);
+};
+export const invoiceUse = (moveType) => (String(moveType).startsWith('out_') ? 'sale' : 'purchase');
 
 export const SALE_ORDERS_PATH = ['sales', 'orders'];
 export const PURCHASE_ORDERS_PATH = ['purchase', 'orders'];

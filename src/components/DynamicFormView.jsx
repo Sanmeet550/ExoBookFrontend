@@ -13,6 +13,9 @@ import useUnsavedWarning from '../navigation/useUnsavedWarning';
 import { metadataService } from '../services/metadataService';
 import { useCompany } from '../context/CompanyContext';
 
+/** A value as text, to see whether it changed (lists of records by their content). */
+const comparable = (value) => (typeof value === 'object' ? JSON.stringify(value) : String(value).trim());
+
 /**
  * DynamicFormView
  *
@@ -42,6 +45,7 @@ export default function DynamicFormView({
 }) {
   const {
     title,
+    recordTitle, // one record, when it is not the title without its last letter (Taxes)
     formFields: initialFormFields = [],
     primaryKey = 'id',
     model = null,
@@ -136,7 +140,7 @@ export default function DynamicFormView({
       const dirty = Object.keys(newFormData).some((key) => {
         const initialVal = initialValuesRef.current[key] ?? '';
         const currentVal = newFormData[key] ?? '';
-        return String(initialVal).trim() !== String(currentVal).trim();
+        return comparable(initialVal) !== comparable(currentVal);
       });
       setIsDirty(dirty);
       return newFormData;
@@ -173,8 +177,8 @@ export default function DynamicFormView({
 
   // Compute record display name without any 'Edit' prefix
   const recordName = isEditMode
-    ? formData.name || formData.display_name || formData.title || formData.code || `${title?.slice(0, -1) || 'Record'} #${formData[primaryKey]}`
-    : `New ${title?.slice(0, -1) || 'Record'}`;
+    ? formData.name || formData.display_name || formData.title || formData.code || `${recordTitle || title?.slice(0, -1) || 'Record'} #${formData[primaryKey]}`
+    : `New ${recordTitle || title?.slice(0, -1) || 'Record'}`;
 
   return (
     <FormView

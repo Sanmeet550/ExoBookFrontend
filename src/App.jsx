@@ -13,6 +13,9 @@ import { Lots, OperationTypes, StockReasons } from './components/inventory/Stock
 import { InventoryPeriods, StockValuation, ValuationLayers } from './components/inventory/Valuation';
 import LandedCosts from './components/inventory/LandedCosts';
 import InventorySettings from './components/inventory/InventorySettings';
+import Invoices from './components/accounting/Invoices';
+import { FiscalPositions, PaymentTerms, TaxGroups, Taxes } from './components/accounting/TaxConfiguration';
+import AccountingSettings from './components/accounting/AccountingSettings';
 import JournalEntries from './components/accounting/JournalEntries';
 import { JournalItems, TrialBalance } from './components/accounting/AccountingReports';
 import { ChartOfAccounts, Journals, StockAccounts } from './components/accounting/AccountConfiguration';
@@ -105,6 +108,20 @@ function ErpApp() {
         return <InventorySettings key="stock-settings-view" />;
 
       // Accounting (components/accounting)
+      case 'accountInvoices':
+        return <Invoices key="account-invoices-view" use="sale" />;
+      case 'accountBills':
+        return <Invoices key="account-bills-view" use="purchase" />;
+      case 'accountTaxes':
+        return <Taxes key="account-taxes-view" />;
+      case 'accountTaxGroups':
+        return <TaxGroups key="account-tax-groups-view" />;
+      case 'accountFiscalPositions':
+        return <FiscalPositions key="account-fiscal-positions-view" />;
+      case 'accountPaymentTerms':
+        return <PaymentTerms key="account-payment-terms-view" />;
+      case 'accountSettings':
+        return <AccountingSettings key="account-settings-view" />;
       case 'accountEntries':
         return <JournalEntries key="account-entries-view" />;
       case 'accountItems':

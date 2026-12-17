@@ -5,7 +5,7 @@ import { MESSAGES, useNotify } from '../../context/NotificationContext';
 import { useCompany } from '../../context/CompanyContext';
 import { lotService, pickingTypeService, stockReasonService } from '../../services/resources/stockService';
 import { formatDateTime } from '../../utils/dateTime';
-import { PICKING_CODES, RESERVATION_METHODS, clearStockLookups, searchRecords, stockDomains } from './stockShared';
+import { PICKING_CODES, RESERVATION_METHODS, clearStockLookups, errorText, searchRecords, stockDomains } from './stockShared';
 
 /**
  * Inventory > Configuration: Lots / Serial Numbers, Operation Types and Adjustment / Scrap Reasons.
@@ -110,7 +110,7 @@ export function SimpleScreen({
       else setRows((prev) => (prev.some((r) => r.id === saved.id) ? prev.map((r) => (r.id === saved.id ? saved : r)) : [...prev, saved]));
       setSelected(decorate(saved));
     } catch (err) {
-      setFormError(err.message || 'Could not save.');
+      setFormError(errorText(err, 'Could not save.'));
       if (err.fieldErrors) setFieldErrors(err.fieldErrors);
     } finally {
       setSaving(false);
@@ -130,11 +130,15 @@ export function SimpleScreen({
     }
   } : undefined;
 
+  // The same config object while its content is the same: a new one would reset the form, e.g. after a failed save.
+  const form = formConfig(Boolean(selected?.id));
+  const stableForm = useMemo(() => form, [JSON.stringify(form)]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (viewMode === 'form') {
     return (
       <DynamicFormView
         key={selected?.id || 'new'}
-        config={formConfig(Boolean(selected?.id))}
+        config={stableForm}
         initialData={selected}
         records={data}
         onNavigateRecord={openById}

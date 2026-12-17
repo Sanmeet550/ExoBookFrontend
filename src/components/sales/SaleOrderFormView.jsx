@@ -25,24 +25,30 @@ import {
   RestartAlt,
   LockOutlined,
   LocalShippingOutlined,
+  ReceiptLongOutlined,
 } from '@mui/icons-material';
 import FormView from '../common/FormView';
+import SmartButton from '../common/SmartButton';
 import Many2oneField from '../common/Many2oneField';
 import useUnsavedWarning from '../../navigation/useUnsavedWarning';
-import { openTransfers } from '../../navigation/recordLinks';
+import { openInvoices, openTransfers } from '../../navigation/recordLinks';
 import { useAuth } from '../../context/AuthContext';
 import { todayInUserZone } from '../../utils/dateTime';
 import { currencyService } from '../../services/resources/currencyService';
 import { productService } from '../../services/resources/productService';
 import { searchService } from '../../services/searchService';
 import { useCompany } from '../../context/CompanyContext';
+import { saleOrderService } from '../../services/resources/saleOrderService';
+import {
+  CreateDocumentDialog, FiscalFields, TaxCell, TotalsBox, moneyOf, taxPayload, useDocumentTaxes,
+} from '../accounting/documentLines';
 
 /**
  * SaleOrderFormView
  * 
  * Enhanced Full-Page FormView for Sale Orders integrated with FastAPI backend schemas:
  * - SaleOrderCreate: { partner_id, currency_id, warehouse_id, company_id, name, validity_date, client_order_ref, order_lines }
- * - SaleOrderLineCreate: { product_id, description, quantity, price_unit }
+ * - SaleOrderLineCreate: { product_id, description, quantity, price_unit, discount, tax_ids }
  * - Multi-Company: Automatically preselects globally active company on new orders, while strictly preserving existing order company.
  * - Currency: follows the company (a new order takes its company's currency; changing the company takes the new
  *   company's currency). It can still be changed by hand afterwards.
@@ -51,10 +57,14 @@ import { useCompany } from '../../context/CompanyContext';
  *   (GET /product/view/{id}) for its price.
  * - Deliveries: confirming the order creates its delivery (Inventory > Transfers). The Delivery smart button opens
  *   it (or the list of the order's deliveries, backorders and returns), like the Receipt button of purchase orders.
+ * - Taxes and totals come from the server while editing (components/accounting/documentLines.jsx).
+ * - Accounting application installed: Taxes columns, fiscal position, payment terms, Create Invoice and the Invoices
+ *   smart button. Not installed: none of them.
  */
 export const DELIVERY_STATUS_LABELS = {
   no: 'Nothing to deliver', pending: 'Not delivered', partial: 'Partially delivered', full: 'Fully delivered',
 };
+const INVOICE_STATUS_LABELS = { to_invoice: 'To invoice', invoiced: 'Fully invoiced' };
 const DELIVERY_STATUS_COLORS = { pending: '#B45309', partial: '#1D4ED8', full: '#15803D' };
 export const SALE_STATE_LABELS = {
   draft: 'Quotation', sent: 'Quotation Sent', sale: 'Sales Order', done: 'Locked', cancel: 'Cancelled',
@@ -74,6 +84,20 @@ function SaleStateBar({ state }) {
   );
 }
 
+const linesFrom = (data) => (Array.isArray(data?.order_lines) ? data.order_lines : []).map((line) => {
+  const id = line.id || `line-${Math.random()}`;
+  return {
+    id,
+    key: id,
+    product_id: line.product_id || '',
+    description: line.description || '',
+    quantity: line.quantity ?? 1,
+    price_unit: line.price_unit ?? 0,
+    discount: line.discount ?? 0,
+    tax_ids: line.tax_ids ?? null, // null: the product's default taxes
+  };
+});
+
 export default function SaleOrderFormView({
   initialData = null,
   records = [],
@@ -85,7 +109,8 @@ export default function SaleOrderFormView({
 }) {
   const isEditMode = Boolean(initialData && initialData.id);
   const { activeCompanyId, companies } = useCompany();
-  const { can } = useAuth();
+  const { can, isInstalled } = useAuth();
+  const accounting = isInstalled('accounting');
 
   // Record Navigation Indices
   const currentIndex = isEditMode && records.length > 0
@@ -120,22 +145,13 @@ export default function SaleOrderFormView({
     company_id: initialData?.company_id || (!isEditMode && activeCompanyId ? activeCompanyId : ''),
     validity_date: initialData?.validity_date || (initialData?.id ? '' : todayInUserZone()),
     client_order_ref: initialData?.client_order_ref || '',
+    fiscal_position_id: initialData?.fiscal_position_id || '',
+    payment_term_id: initialData?.payment_term_id || '',
     termsAndConditions: 'Payment due within 30 days of invoice date.',
   });
 
   // Order Lines matching FastAPI SaleOrderLineCreate schema
-  const [orderLines, setOrderLines] = useState(() => {
-    if (initialData?.order_lines && Array.isArray(initialData.order_lines)) {
-      return initialData.order_lines.map((line) => ({
-        id: line.id || `line-${Math.random()}`,
-        product_id: line.product_id || '',
-        description: line.description || '',
-        quantity: line.quantity ?? 1,
-        price_unit: line.price_unit ?? 0,
-      }));
-    }
-    return [];
-  });
+  const [orderLines, setOrderLines] = useState(() => linesFrom(initialData));
 
   // Track initial snapshot for dirty check and discard
   useEffect(() => {
@@ -148,17 +164,11 @@ export default function SaleOrderFormView({
       company_id: initialData?.company_id || (!isEditMode && activeCompanyId ? activeCompanyId : ''),
       validity_date: initialData?.validity_date || (initialData?.id ? '' : todayInUserZone()),
       client_order_ref: initialData?.client_order_ref || '',
+      fiscal_position_id: initialData?.fiscal_position_id || '',
+      payment_term_id: initialData?.payment_term_id || '',
       termsAndConditions: 'Payment due within 30 days of invoice date.',
     };
-    const linesSnap = initialData?.order_lines && Array.isArray(initialData.order_lines)
-      ? initialData.order_lines.map((line) => ({
-          id: line.id || `line-${Math.random()}`,
-          product_id: line.product_id || '',
-          description: line.description || '',
-          quantity: line.quantity ?? 1,
-          price_unit: line.price_unit ?? 0,
-        }))
-      : [];
+    const linesSnap = linesFrom(initialData);
 
     setOrderHeader(headerSnap);
     setOrderLines(linesSnap);
@@ -198,6 +208,10 @@ export default function SaleOrderFormView({
 
   const companyCurrency = (companyId) => companies.find((c) => Number(c.id) === Number(companyId))?.currency_id || '';
 
+  const documentTaxes = useDocumentTaxes({
+    use: 'sale', record: initialData, header: orderHeader, setHeader: setOrderHeader, lines: orderLines, setLines: setOrderLines,
+  });
+
   const handleHeaderChange = (field, value) => {
     setOrderHeader((prev) => {
       const next = { ...prev, [field]: value };
@@ -205,9 +219,14 @@ export default function SaleOrderFormView({
       if (field === 'company_id' && Number(value) !== Number(prev.company_id)) {
         next.currency_id = companyCurrency(value) || prev.currency_id;
         next.warehouse_id = ''; // a warehouse of the new company is proposed
+        next.fiscal_position_id = ''; // fiscal positions, payment terms and taxes are the company's
+        next.payment_term_id = '';
       }
       return next;
     });
+    if (field === 'company_id') setOrderLines((prev) => prev.map((line) => ({ ...line, tax_ids: null, tax_manual: false })));
+    if (accounting && ['partner_id', 'company_id'].includes(field)) documentTaxes.detectPosition();
+    if (field === 'fiscal_position_id') documentTaxes.positionChanged();
     setIsDirty(true);
   };
 
@@ -235,7 +254,10 @@ export default function SaleOrderFormView({
   /** Picking a product loads that product (not the whole catalogue) for its description and price. */
   const handleProductChange = async (index, productId) => {
     const lineId = orderLines[index]?.id;
-    handleLineChange(index, 'product_id', productId);
+    setIsDirty(true);
+    // another product: its own default taxes
+    setOrderLines((prev) => prev.map((line, i) => (
+      i === index ? { ...line, product_id: productId, tax_ids: null, tax_manual: false } : line)));
     if (!productId) return;
     try {
       const prod = await productService.getById(productId);
@@ -256,7 +278,8 @@ export default function SaleOrderFormView({
   const handleAddLine = () => {
     setIsDirty(true);
     // A new line starts empty: pick its product.
-    const newLine = { id: `line-${Date.now()}`, product_id: '', description: '', quantity: 1, price_unit: 0 };
+    const id = `line-${Date.now()}`;
+    const newLine = { id, key: id, product_id: '', description: '', quantity: 1, price_unit: 0, discount: 0, tax_ids: null };
     setOrderLines((prev) => [...prev, newLine]);
   };
 
@@ -271,16 +294,7 @@ export default function SaleOrderFormView({
     setIsDirty(false);
   };
 
-  const untaxedAmount = orderLines.reduce((acc, line) => {
-    const qty = Number(line.quantity) || 0;
-    const price = Number(line.price_unit) || 0;
-    return acc + qty * price;
-  }, 0);
-
-  const money = (value) => `${symbol ? `${symbol} ` : ''}${Number(value || 0).toFixed(2)}`;
-
-  const totalTaxes = (untaxedAmount * 15) / 100;
-  const grandTotal = untaxedAmount + totalTaxes;
+  const money = moneyOf(symbol, documentTaxes.totals?.decimal_places);
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
@@ -314,6 +328,8 @@ export default function SaleOrderFormView({
         description: line.description || '',
         quantity: Number(line.quantity) || 0,
         price_unit: Number(line.price_unit) || 0,
+        discount: Number(line.discount) || 0,
+        ...(accounting ? taxPayload(line) : {}),
       };
       // Include id only for already-persisted lines (integer id from backend)
       if (typeof line.id === 'number') {
@@ -330,6 +346,10 @@ export default function SaleOrderFormView({
       validity_date: orderHeader.validity_date || undefined,
       client_order_ref: orderHeader.client_order_ref || undefined,
       order_lines,
+      ...(accounting ? { payment_term_id: orderHeader.payment_term_id ? Number(orderHeader.payment_term_id) : null } : {}),
+      // left out while it is being looked up: the server finds it
+      ...(accounting && !documentTaxes.detecting
+        ? { fiscal_position_id: orderHeader.fiscal_position_id ? Number(orderHeader.fiscal_position_id) : null } : {}),
     };
 
     if (orderHeader.name) {
@@ -368,6 +388,11 @@ export default function SaleOrderFormView({
       setBusy(false);
     }
   };
+  // Create Invoice: the quantities left, from the policy of each product (computed by the server).
+  const toInvoice = useMemo(() => (initialData?.order_lines || []).filter((line) => Number(line.qty_to_invoice) > 0), [initialData]);
+  const [invoicing, setInvoicing] = useState(false);
+  const invoiceIds = initialData?.invoice_ids || [];
+  const orderFilter = { sales_order_id: initialData?.id, label: initialData?.name };
   const actionSx = { height: 28, fontSize: '0.6875rem', textTransform: 'none' };
   // Workflow buttons act on the saved order: hidden while there are unsaved changes.
   const actions = isEditMode && !isDirty && onStateChange ? (
@@ -376,6 +401,12 @@ export default function SaleOrderFormView({
         <Button size="small" variant="contained" disabled={busy} startIcon={<CheckCircleOutline sx={{ fontSize: 15 }} />}
           onClick={() => changeState('sale', 'Order confirmed.')} sx={{ ...actionSx, bgcolor: '#262755' }}>
           Confirm
+        </Button>
+      )}
+      {accounting && toInvoice.length > 0 && can('account_move', 'create') && (
+        <Button size="small" variant="contained" disabled={busy} startIcon={<ReceiptLongOutlined sx={{ fontSize: 15 }} />}
+          onClick={() => setInvoicing(true)} sx={{ ...actionSx, bgcolor: '#262755' }}>
+          Create Invoice
         </Button>
       )}
       {state === 'sale' && (
@@ -436,18 +467,19 @@ export default function SaleOrderFormView({
                 sx={{ height: 22, fontSize: '0.65rem', fontWeight: 700, bgcolor: '#F8FAFC',
                   color: DELIVERY_STATUS_COLORS[initialData.delivery_status] || '#475569', border: '1px solid #E2E8F0' }} />
             )}
+            {accounting && INVOICE_STATUS_LABELS[initialData.invoice_status] && (
+              <Chip size="small" label={INVOICE_STATUS_LABELS[initialData.invoice_status]}
+                sx={{ height: 22, fontSize: '0.65rem', fontWeight: 700, bgcolor: '#F8FAFC', border: '1px solid #E2E8F0',
+                  color: initialData.invoice_status === 'invoiced' ? '#15803D' : '#B45309' }} />
+            )}
             {can('stock_picking', 'read') && (
-              <Button variant="outlined" onClick={openDeliveries} disabled={deliveryIds.length === 0}
-                startIcon={<LocalShippingOutlined sx={{ fontSize: 18 }} />}
-                sx={{ textTransform: 'none', borderColor: '#E2E8F0', color: '#0F172A', py: 0.25, px: 1.5, lineHeight: 1.1,
-                  display: 'flex', alignItems: 'center' }}>
-                <Box sx={{ textAlign: 'left' }}>
-                  <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, lineHeight: 1.1 }}>{deliveryIds.length}</Typography>
-                  <Typography sx={{ fontSize: '0.65rem', color: '#64748B', lineHeight: 1.1 }}>
-                    {deliveryIds.length === 1 ? 'Delivery' : 'Deliveries'}
-                  </Typography>
-                </Box>
-              </Button>
+              <SmartButton icon={<LocalShippingOutlined sx={{ fontSize: 18 }} />} count={deliveryIds.length}
+                label={['Delivery', 'Deliveries']} onClick={openDeliveries} />
+            )}
+            {accounting && can('account_move', 'read') && (
+              <SmartButton icon={<ReceiptLongOutlined sx={{ fontSize: 18 }} />} count={invoiceIds.length} label={['Invoice', 'Invoices']}
+                onClick={() => (!isDirty || window.confirm('Leave the order without saving your changes?'))
+                  && openInvoices('sale', orderFilter, invoiceIds.length === 1 ? invoiceIds[0] : null)} />
             )}
           </Box>
         )}
@@ -503,7 +535,14 @@ export default function SaleOrderFormView({
               required
             />
           </Grid>
+          {accounting && (
+            <FiscalFields header={orderHeader} onPosition={(id) => handleHeaderChange('fiscal_position_id', id)}
+              onTerm={(id) => handleHeaderChange('payment_term_id', id)} />
+          )}
         </Grid>
+        <CreateDocumentDialog open={invoicing} word="Invoice" lines={toInvoice} onClose={() => setInvoicing(false)}
+          onCreate={(body) => saleOrderService.createInvoice(initialData.id, body)}
+          onCreated={(invoice) => openInvoices('sale', orderFilter, invoice.id)} />
 
         <Divider sx={{ mb: 2 }} />
 
@@ -548,7 +587,11 @@ export default function SaleOrderFormView({
                     <TableCell sx={{ fontWeight: 600, color: '#475569', minWidth: 200 }}>Description</TableCell>
                     <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', width: 100 }}>Quantity</TableCell>
                     <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', width: 120 }}>Unit Price</TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', width: 120 }}>Subtotal</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', width: 80 }}>Disc. %</TableCell>
+                    {accounting && <TableCell sx={{ fontWeight: 600, color: '#475569', minWidth: 160 }}>Taxes</TableCell>}
+                    <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', minWidth: 100 }}>{accounting ? 'Tax Excl.' : 'Subtotal'}</TableCell>
+                    {accounting && <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', minWidth: 90 }}>Tax</TableCell>}
+                    {accounting && <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', minWidth: 100 }}>Tax Incl.</TableCell>}
                     <TableCell align="center" sx={{ width: 50 }}></TableCell>
                   </TableRow>
                 </TableHead>
@@ -556,7 +599,7 @@ export default function SaleOrderFormView({
                 <TableBody>
                   {orderLines.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} align="center" sx={{ py: 3 }}>
+                      <TableCell colSpan={accounting ? 10 : 7} align="center" sx={{ py: 3 }}>
                         <Typography variant="body2" color="text.secondary">
                           No order lines yet. Click "Add a product" below.
                         </Typography>
@@ -564,7 +607,7 @@ export default function SaleOrderFormView({
                     </TableRow>
                   ) : (
                     orderLines.map((line, idx) => {
-                      const lineTotal = (Number(line.quantity) || 0) * (Number(line.price_unit) || 0);
+                      const amounts = documentTaxes.line(line.key); // from the server
 
                       return (
                         <TableRow key={line.id || idx} hover>
@@ -623,10 +666,35 @@ export default function SaleOrderFormView({
                             />
                           </TableCell>
 
-                          {/* Amount */}
-                          <TableCell align="right" sx={{ py: 1, fontWeight: 600 }}>
-                            {money(lineTotal)}
+                          {/* Discount */}
+                          <TableCell align="right" sx={{ py: 1 }}>
+                            <TextField
+                              type="number"
+                              size="small"
+                              variant="standard"
+                              value={line.discount}
+                              inputProps={{ min: 0, max: 100, step: 'any' }}
+                              onChange={(e) => handleLineChange(idx, 'discount', e.target.value)}
+                              InputProps={{
+                                disableUnderline: true,
+                                sx: { fontSize: '0.85rem', input: { textAlign: 'right' } },
+                              }}
+                            />
                           </TableCell>
+
+                          {/* Taxes and amounts */}
+                          {accounting && (
+                            <TableCell sx={{ py: 1 }}>
+                              <TaxCell use="sale" companyId={orderHeader.company_id} line={line}
+                                onChange={(ids) => {
+                                  handleLineChange(idx, 'tax_ids', ids);
+                                  handleLineChange(idx, 'tax_manual', true);
+                                }} />
+                            </TableCell>
+                          )}
+                          <TableCell align="right" sx={{ py: 1, fontWeight: 600 }}>{money(amounts?.subtotal)}</TableCell>
+                          {accounting && <TableCell align="right" sx={{ py: 1 }}>{money(amounts?.price_tax)}</TableCell>}
+                          {accounting && <TableCell align="right" sx={{ py: 1, fontWeight: 600 }}>{money(amounts?.price_total)}</TableCell>}
 
                           {/* Delete Action */}
                           <TableCell align="center" sx={{ py: 1 }}>
@@ -662,24 +730,7 @@ export default function SaleOrderFormView({
                 Add a product
               </Button>
 
-              {/* Order Totals Summary Card */}
-              <Box sx={{ minWidth: 220, border: '1px solid #E2E8F0', borderRadius: 1.5, p: 1.5, bgcolor: '#F8FAFC' }}>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.6875rem' }}>Untaxed Amount:</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.6875rem' }}>{money(untaxedAmount)}</Typography>
-                </Box>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.6875rem' }}>Estimated Taxes (15%):</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.6875rem' }}>{money(totalTaxes)}</Typography>
-                </Box>
-                <Divider sx={{ my: 0.5 }} />
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Typography sx={{ fontWeight: 700, color: '#0F172A', fontSize: '0.75rem' }}>Total:</Typography>
-                  <Typography sx={{ fontWeight: 700, color: '#262755', fontSize: '0.85rem' }}>
-                    {money(grandTotal)}
-                  </Typography>
-                </Box>
-              </Box>
+              <TotalsBox totals={documentTaxes.totals} money={money} error={documentTaxes.error} />
             </Box>
           </Box>
         )}

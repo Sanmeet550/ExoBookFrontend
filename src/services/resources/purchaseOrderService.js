@@ -18,4 +18,6 @@ export const purchaseOrderService = {
   delete: (id) => apiClient.delete(`/purchase/delete/${id}`),
   /** Workflow: draft (Request for Quotation) -> purchase (Purchase Order) -> cancel. */
   setState: (id, state) => apiClient.patch(`/purchase/update/${id}`, { state }),
+  /** A draft vendor bill of what is left to bill, or of { lines: [{ line_id, quantity }] }. */
+  createBill: (id, body = {}) => apiClient.post(`/purchase/${id}/create-bill`, body),
 };

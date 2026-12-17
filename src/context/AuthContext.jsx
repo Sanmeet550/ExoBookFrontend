@@ -96,6 +96,9 @@ export function AuthProvider({ children }) {
   // Administration / Settings users (and superusers): Field Tracking, Models
   const isAdmin = !access || access.full_access || access.is_admin;
 
+  // Is an application installed (APPLICATIONS.md)? Screens hide the features of one that is not.
+  const isInstalled = useCallback((application) => Boolean(navigation?.installed?.includes(application)), [navigation]);
+
   // Dates and times are shown in the user's time zone (the browser's when none is set).
   setUserTimeZone(user?.tz);
 
@@ -106,9 +109,9 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, checking, login, logout, refreshUser, access, can, isAdmin, refreshAccess,
+    () => ({ user, checking, login, logout, refreshUser, access, can, isAdmin, isInstalled, refreshAccess,
       navigation, refreshNavigation, refreshApplications }),
-    [user, checking, login, logout, refreshUser, access, can, isAdmin, refreshAccess,
+    [user, checking, login, logout, refreshUser, access, can, isAdmin, isInstalled, refreshAccess,
       navigation, refreshNavigation, refreshApplications]
   );
 

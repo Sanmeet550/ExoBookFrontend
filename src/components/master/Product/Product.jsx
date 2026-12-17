@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import useRecordRoute from '../../../navigation/useRecordRoute';
 import useServerRecords from '../useServerRecords';
 import { MESSAGES, savedRecordOf, useNotify } from '../../../context/NotificationContext';
 import { UniversalDataView, DynamicFormView } from '../../common';
 import { productService } from '../../../services/resources/productService';
 import { MODEL_METADATA } from '../../../config/modelMetadata';
+import { useAuth } from '../../../context/AuthContext';
 
 /**
  * Product Master Component
@@ -13,6 +14,7 @@ import { MODEL_METADATA } from '../../../config/modelMetadata';
  * - Foreign Keys (many2one): categ_id (Product Category), uom_id (UOM)
  * - Enum / Selection: product_type ('stockable', 'consumable', 'service')
  * - Booleans: is_sellable, is_purchasable
+ * - Invoicing: invoice_policy / bill_policy, and with the Accounting application the default taxes of the active company
  */
 export const productConfig = {
   title: 'Products',
@@ -50,6 +52,13 @@ export default function Product() {
   const [formError, setFormError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const notify = useNotify();
+  // Fields of an application that is not installed (field.application) are not shown.
+  const { isInstalled } = useAuth();
+  const accounting = isInstalled('accounting');
+  const config = useMemo(() => ({
+    ...productConfig, model: undefined, registryModel: 'product', chatterModel: 'product',
+    formFields: productConfig.formFields.filter((field) => field.application !== 'accounting' || accounting),
+  }), [accounting]);
 
   // The list rows hold the listed columns only: the form loads the whole record.
   const handleOpenForm = async (record = null) => {
@@ -98,6 +107,15 @@ export default function Product() {
       weight: formData.weight !== undefined && formData.weight !== '' ? Number(formData.weight) : undefined,
       volume: formData.volume !== undefined && formData.volume !== '' ? Number(formData.volume) : undefined,
     };
+
+    if (formData.invoice_policy) payload.invoice_policy = formData.invoice_policy;
+    if (formData.bill_policy) payload.bill_policy = formData.bill_policy;
+    if (accounting) {
+      // a new product with none chosen takes the default taxes of the company
+      ['sales_tax_ids', 'purchase_tax_ids'].forEach((field) => {
+        if (isExisting || formData[field]?.length) payload[field] = formData[field] || [];
+      });
+    }
 
     let savedRecord = null;
     try {
@@ -149,7 +167,7 @@ export default function Product() {
   if (viewMode === 'form') {
     return (
       <DynamicFormView
-        config={productConfig}
+        config={config}
         initialData={selectedRecord}
         records={data}
         onNavigateRecord={(rec) => handleOpenForm(rec)}
