@@ -167,9 +167,9 @@ export default function SaleOrderFormView({
     setIsDirty(false);
   }, [initialData, isEditMode, activeCompanyId]);
 
-  // A new order proposes the company's first warehouse (the backend would use it too when none is sent).
+  // The warehouse is required: an order without one (new, or its company changed) proposes the company's first.
   useEffect(() => {
-    if (isEditMode || orderHeader.warehouse_id) return undefined;
+    if (orderHeader.warehouse_id) return undefined;
     let cancelled = false;
     const domain = orderHeader.company_id ? [['company_id', '=', Number(orderHeader.company_id)]] : [];
     searchService.nameSearch('warehouse', '', 1, domain)
@@ -177,7 +177,9 @@ export default function SaleOrderFormView({
         const first = rows?.[0]?.id;
         if (cancelled || !first) return;
         setOrderHeader((prev) => (prev.warehouse_id ? prev : { ...prev, warehouse_id: first }));
-        if (!initialHeaderRef.current.warehouse_id) initialHeaderRef.current = { ...initialHeaderRef.current, warehouse_id: first };
+        if (!isEditMode && !initialHeaderRef.current.warehouse_id) {
+          initialHeaderRef.current = { ...initialHeaderRef.current, warehouse_id: first };
+        }
       })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -202,7 +204,7 @@ export default function SaleOrderFormView({
       // The currency follows the company: a new company brings its own currency.
       if (field === 'company_id' && Number(value) !== Number(prev.company_id)) {
         next.currency_id = companyCurrency(value) || prev.currency_id;
-        if (!isEditMode) next.warehouse_id = ''; // a new order then proposes the new company's warehouse
+        next.warehouse_id = ''; // a warehouse of the new company is proposed
       }
       return next;
     });
@@ -296,6 +298,10 @@ export default function SaleOrderFormView({
       setFormError('Please select a Company.');
       return;
     }
+    if (!orderHeader.warehouse_id) {
+      setFormError('Please select a Warehouse (none yet? create one in Master > Warehouse).');
+      return;
+    }
 
     // Build FastAPI payload matching SaleOrderCreate / SaleOrderUpdate schema.
     //
@@ -319,8 +325,7 @@ export default function SaleOrderFormView({
     const payload = {
       partner_id: Number(orderHeader.partner_id),
       currency_id: Number(orderHeader.currency_id),
-      // The warehouse shown in the dropdown; left out when none, so the backend uses the company's warehouse.
-      warehouse_id: Number(orderHeader.warehouse_id) || undefined,
+      warehouse_id: Number(orderHeader.warehouse_id), // required
       company_id: Number(orderHeader.company_id),
       validity_date: orderHeader.validity_date || undefined,
       client_order_ref: orderHeader.client_order_ref || undefined,
@@ -494,6 +499,8 @@ export default function SaleOrderFormView({
               model="warehouse"
               domain={orderHeader.company_id ? [['company_id', '=', Number(orderHeader.company_id)]] : undefined}
               onChange={(id) => handleHeaderChange('warehouse_id', id)}
+              disabled={['sale', 'done', 'cancel'].includes(state)} // fixed once confirmed
+              required
             />
           </Grid>
         </Grid>

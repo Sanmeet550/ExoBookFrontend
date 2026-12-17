@@ -46,6 +46,7 @@ const headerFrom = (data, activeCompanyId) => ({
   reference: data?.reference || '',
   currency_id: data?.currency_id || '',
   company_id: data?.company_id || (!data?.id && activeCompanyId ? activeCompanyId : ''),
+  warehouse_id: data?.warehouse_id || '',
   quotation_date: data?.quotation_date || (data?.id ? '' : todayInUserZone()),
   expected_arrival: data?.expected_arrival || '',
   notes: data?.notes || '',
@@ -140,11 +141,25 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
       // The currency follows the company: a new company brings its own currency.
       if (field === 'company_id' && Number(value) !== Number(prev.company_id)) {
         next.currency_id = companyCurrency(value) || prev.currency_id;
+        next.warehouse_id = ''; // a warehouse of the new company is proposed
       }
       return next;
     });
     setIsDirty(true);
   };
+
+  // The warehouse is required: an order without one (new, or its company changed) proposes the company's first.
+  useEffect(() => {
+    if (header.warehouse_id || !header.company_id) return undefined;
+    let cancelled = false;
+    searchService.nameSearch('warehouse', '', 1, [['company_id', '=', Number(header.company_id)]])
+      .then((rows) => {
+        const first = rows?.[0]?.id;
+        if (!cancelled && first) setHeader((prev) => (prev.warehouse_id ? prev : { ...prev, warehouse_id: first }));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [header.company_id, header.warehouse_id]);
 
   // A new order without a currency takes its company's currency once the companies are loaded.
   useEffect(() => {
@@ -203,6 +218,10 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
       setFormError('Please select a Vendor.');
       return;
     }
+    if (!header.warehouse_id) {
+      setFormError('Please select a Warehouse (none yet? create one in Master > Warehouse).');
+      return;
+    }
     if (lines.some((line) => !line.product_id && !line.description.trim())) {
       setFormError('Every line needs a product or a description.');
       return;
@@ -212,6 +231,7 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
       reference: header.reference.trim() || null,
       currency_id: header.currency_id ? Number(header.currency_id) : null,
       company_id: header.company_id ? Number(header.company_id) : null,
+      warehouse_id: Number(header.warehouse_id), // required: where the goods are received
       quotation_date: header.quotation_date || null,
       expected_arrival: header.expected_arrival || null,
       notes: header.notes.trim() || null,
@@ -338,21 +358,28 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
           <TextField fullWidth size="small" label="Vendor Reference" value={header.reference} disabled={locked}
             onChange={(e) => changeHeader('reference', e.target.value)} placeholder="The vendor's quote or order number" />
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid item xs={12} sm={4}>
           <Many2oneField label="Currency" value={header.currency_id} disabled={locked}
             model="currency"
             onChange={(id) => changeHeader('currency_id', id)} />
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid item xs={12} sm={4}>
           <Many2oneField label="Company" value={header.company_id} disabled={locked}
             model="company"
             onChange={(id) => changeHeader('company_id', id)} />
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid item xs={12} sm={4}>
+          <Many2oneField label="Warehouse" required value={header.warehouse_id}
+            disabled={locked || state === 'purchase'} // fixed once confirmed (its receipt is there)
+            model="warehouse"
+            domain={header.company_id ? [['company_id', '=', Number(header.company_id)]] : undefined}
+            onChange={(id) => changeHeader('warehouse_id', id)} />
+        </Grid>
+        <Grid item xs={12} sm={6}>
           <TextField fullWidth size="small" type="date" label="Order Date" value={header.quotation_date} disabled={locked}
             onChange={(e) => changeHeader('quotation_date', e.target.value)} InputLabelProps={{ shrink: true }} />
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid item xs={12} sm={6}>
           <TextField fullWidth size="small" type="date" label="Expected Arrival" value={header.expected_arrival} disabled={locked}
             onChange={(e) => changeHeader('expected_arrival', e.target.value)} InputLabelProps={{ shrink: true }} />
         </Grid>
