@@ -1,0 +1,36 @@
+# Files Docker does NOT send to the build (explained in ExoBook/DOCKER_GUIDE.md).
+
+# Installed packages and build output: the image installs and builds its own (Linux) copies.
+# A node_modules from Windows contains Windows-only binaries and must never be copied in.
+node_modules
+dist
+dist-ssr
+build
+.vite
+.cache
+coverage
+
+# Version control and editor/assistant folders
+.git
+.gitignore
+.vscode
+.idea
+.claude
+
+# Secrets: VITE_API_BASE_URL is passed as a build argument instead
+.env
+.env.*
+!.env.example
+
+# Logs and temporary files
+*.log
+logs
+*.tmp
+*.temp
+*.bak
+*.orig
+scratch_openapi.json
+
+# Docker files themselves
+Dockerfile
+.dockerignore
