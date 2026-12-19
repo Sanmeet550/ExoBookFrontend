@@ -214,6 +214,23 @@ export const MODEL_METADATA = {
       { name: 'barcode', label: 'Barcode', type: 'text', cols: 3 },
       { name: 'weight', label: 'Weight (kg)', type: 'number', cols: 3 },
       { name: 'volume', label: 'Volume (m3)', type: 'number', cols: 3 },
+      // Manufacturing (shown with the Manufacturing application; MANUFACTURING.md)
+      { name: 'mrp_section', label: 'Manufacturing', type: 'section', cols: 1, application: 'manufacturing' },
+      {
+        name: 'mrp_product_role', label: 'Manufacturing Type', type: 'selection', default: 'none', cols: 3, application: 'manufacturing',
+        options: [
+          { label: 'Not classified', value: 'none' }, { label: 'Raw Material', value: 'raw' },
+          { label: 'Semi-Finished Product', value: 'semi_finished' }, { label: 'Finished Product', value: 'finished' },
+          { label: 'Consumable', value: 'consumable' },
+        ],
+      },
+      { name: 'can_manufacture', label: 'Can be Manufactured', type: 'boolean', cols: 3, application: 'manufacturing' },
+      { name: 'can_subcontract', label: 'Can be Subcontracted', type: 'boolean', cols: 3, application: 'manufacturing' },
+      { name: 'produce_delay_days', label: 'Manufacturing Lead Time (days)', type: 'number', default: 0, cols: 3, application: 'manufacturing' },
+      {
+        name: 'production_uom_id', label: 'Production UOM (empty: the product unit)', type: 'many2one', cols: 3,
+        application: 'manufacturing', relation: { model: 'uom' },
+      },
       { name: 'sales_section', label: 'Sales', type: 'section', cols: 1 },
       {
         name: 'invoice_policy',
@@ -256,6 +273,48 @@ export const MODEL_METADATA = {
         relation: { model: 'account_tax', domain: [['type_tax_use', '=', 'purchase'], ['active', '=', true]] },
       },
       { name: 'purchase_description', label: 'Purchase Description', type: 'textarea', rows: 2, cols: 1 },
+      // Landed costs (LANDED_COSTS.md): a purchasable service such as freight, customs or insurance, billed by a
+      // vendor and added to the cost of received goods; its vendor bill lines post on Landed Costs to Invoice.
+      {
+        name: 'is_landed_cost',
+        label: 'Is Landed Cost',
+        type: 'boolean',
+        default: false,
+        cols: 3,
+        helperText: 'Purchasable service products only.',
+        invisible: (data) => data.product_type !== 'service',
+      },
+      {
+        name: 'landed_cost_split_method',
+        label: 'Landed Cost Distribution Method',
+        type: 'selection',
+        cols: 3,
+        required: true,
+        helperText: 'How this cost is split over the received products (each landed cost line can change it).',
+        invisible: (data) => data.product_type !== 'service' || !data.is_landed_cost,
+        options: [
+          { label: 'Equal', value: 'equal' },
+          { label: 'By Quantity', value: 'by_quantity' },
+          { label: 'By Current Cost', value: 'by_current_cost' },
+          { label: 'By Weight', value: 'by_weight' },
+          { label: 'By Volume', value: 'by_volume' },
+        ],
+      },
+      {
+        name: 'landed_cost_type',
+        label: 'Landed Cost Type',
+        type: 'selection',
+        cols: 3,
+        invisible: (data) => data.product_type !== 'service' || !data.is_landed_cost,
+        options: [
+          { label: 'Freight', value: 'freight' },
+          { label: 'Customs', value: 'customs' },
+          { label: 'Insurance', value: 'insurance' },
+          { label: 'Transportation', value: 'transport' },
+          { label: 'Handling', value: 'handling' },
+          { label: 'Other', value: 'other' },
+        ],
+      },
     ],
   },
 
@@ -360,6 +419,20 @@ export const MODEL_METADATA = {
           { label: 'Pack, send to output, then deliver (3 steps)', value: 'pick_pack_ship' },
         ],
       },
+      {
+        // Manufacturing application (MANUFACTURING.md "Multi-step manufacturing")
+        name: 'manufacture_steps',
+        label: 'Manufacture',
+        type: 'selection',
+        default: 'mrp_one_step',
+        cols: 2,
+        application: 'manufacturing',
+        options: [
+          { label: 'Manufacture (1 step)', value: 'mrp_one_step' },
+          { label: 'Pick components, then manufacture (2 steps)', value: 'pbm' },
+          { label: 'Pick components, manufacture, then store products (3 steps)', value: 'pbm_sam' },
+        ],
+      },
     ],
   },
 
@@ -379,6 +452,40 @@ export const MODEL_METADATA = {
           value_field: 'id',
           label_field: 'name',
         },
+      },
+      // Inventory valuation of the category, for the active company (as Odoo's category form). Products take their
+      // category's; a sub-category without its own value takes its parent's (services/valuation/category_valuation.py).
+      {
+        name: 'property_valuation',
+        label: 'Inventory Valuation',
+        type: 'selection',
+        cols: 2,
+        helperText: 'Automated: stock moves post journal entries (perpetual). Manual: stock is not posted; bills go to expense.',
+        options: [
+          { label: 'Automated', value: 'perpetual' },
+          { label: 'Manual', value: 'periodic' },
+        ],
+      },
+      {
+        name: 'property_cost_method',
+        label: 'Costing Method',
+        type: 'selection',
+        cols: 2,
+        helperText: 'Standard Price: a fixed cost. Average Cost (AVCO): the weighted average of receipts. FIFO: first in, first out.',
+        options: [
+          { label: 'Standard Price', value: 'standard' },
+          { label: 'Average Cost (AVCO)', value: 'average' },
+          { label: 'First In First Out (FIFO)', value: 'fifo' },
+        ],
+      },
+      {
+        name: 'valuation_reason',
+        label: 'Reason of the change',
+        type: 'text',
+        cols: 4,
+        helperText: 'Required when products of the category hold stock: their stock is revalued with the new costing method.',
+        // shown once a valuation field differs from the loaded record (ProductCategory.jsx sets it)
+        invisible: (data) => !data.id,
       },
     ],
   },

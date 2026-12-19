@@ -87,3 +87,12 @@ export const scrapService = {
   create: (payload) => apiClient.post('/stock/scrap/create', payload, once()),
   validate: (id) => apiClient.post(`/stock/scrap/${id}/validate`, {}),
 };
+
+/** Reordering rules (backend api/stock.py, services/stock/orderpoint.py), read by the manufacturing planning. */
+export const orderpointService = createResourceService({
+  list: '/stock/orderpoint/view/all',
+  detail: (id) => `/stock/orderpoint/view/${id}`,
+  create: '/stock/orderpoint/create',
+  update: (id) => `/stock/orderpoint/update/${id}`,
+  delete: (id) => `/stock/orderpoint/delete/${id}`,
+});

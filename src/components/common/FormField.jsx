@@ -11,6 +11,7 @@ import { relationCacheService } from '../../services/relationCacheService';
 import Many2oneField from './Many2oneField';
 import Many2manyField from './Many2manyField';
 import AccessGroupsField from './AccessGroupsField';
+import ReadOnlyRelation from './ReadOnlyRelation';
 import { formatDateTime } from '../../utils/dateTime';
 import { modelForEndpoint } from '../../config/relationModels';
 
@@ -129,6 +130,10 @@ export default function FormField({
 
   // 0b. Read-only value (written by the server, e.g. last fetch status)
   if (field.readOnly) {
+    // a relation searched on the server: its name, not its id
+    if (type === 'many2one' && serverModel) {
+      return <ReadOnlyRelation model={serverModel} value={value} label={label} helperText={helperText} />;
+    }
     let shown = value;
     if (type === 'datetime') shown = formatDateTime(value, '—');
     else if (type === 'selection') shown = dropdownOptions.find((o) => String(o.value) === String(value))?.label ?? value;

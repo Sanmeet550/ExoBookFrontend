@@ -12,11 +12,14 @@ import { PICKING_CODES, RESERVATION_METHODS, clearStockLookups, errorText, searc
  * One list + form screen each (backend: /stock/lot/*, /stock/picking-type/*, /stock/reason/*); the lists load one
  * page at a time from the server (SimpleScreen `server`).
  * SimpleScreen is shared with Accounting > Configuration (section, afterChange; no `update`: records are read-only;
- * without `server`, `load` returns every record and the list works in the browser).
+ * without `server`, `load` returns every record and the list works in the browser) and Manufacturing:
+ *   fetchRecord(id)  loads the full record when one is opened (records with lines: the list row has no lines)
+ *   formExtras({ record, reload, setRecord })  { actions, panel }: buttons on the form's status bar and a panel
+ *                    below the fields (reports, history); reload() fetches the record again
  */
 export function SimpleScreen({
   title, breadcrumb, listConfig, formConfig, load, decorate, toPayload, create, update, remove,
-  section = 'Inventory', afterChange = clearStockLookups, server: serverSpec = null,
+  section = 'Inventory', afterChange = clearStockLookups, server: serverSpec = null, fetchRecord = null, formExtras = null,
 }) {
   // serverSpec = { model, domain, sortFields, fields }: the list loads one page at a time from the server
   // (DynamicListView server mode; rows are shaped by `decorate`); without it, `load` returns every record.
@@ -68,6 +71,16 @@ export function SimpleScreen({
     setFormError(null);
     setFieldErrors({});
     setViewMode('form');
+    if (fetchRecord && row?.id) {
+      fetchRecord(row.id)
+        .then((full) => setSelected((current) => (current?.id === row.id ? decorate(full) : current)))
+        .catch((err) => setFormError(errorText(err, 'The record could not be loaded.')));
+    }
+  };
+  const reloadSelected = async () => {
+    if (!selected?.id || !fetchRecord) return;
+    setSelected(decorate(await fetchRecord(selected.id)));
+    if (remote) setReloadKey((key) => key + 1);
   };
   const close = () => {
     setSelected(null);
@@ -131,13 +144,16 @@ export function SimpleScreen({
   } : undefined;
 
   // The same config object while its content is the same: a new one would reset the form, e.g. after a failed save.
-  const form = formConfig(Boolean(selected?.id));
+  const form = formConfig(Boolean(selected?.id), selected); // the record, for fields that depend on it
   const stableForm = useMemo(() => form, [JSON.stringify(form)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (viewMode === 'form') {
+    const extras = formExtras && selected?.id
+      ? formExtras({ record: selected, reload: reloadSelected, setRecord: (r) => setSelected(decorate(r)) }) : null;
     return (
       <DynamicFormView
-        key={selected?.id || 'new'}
+        key={`${selected?.id || 'new'}-${selected?.updated_at || ''}`}
+        statusBarSlot={extras?.actions || null}
         config={stableForm}
         initialData={selected}
         records={data}
@@ -148,7 +164,9 @@ export function SimpleScreen({
         fieldErrors={fieldErrors}
         onSave={handleSave}
         onBack={close}
-      />
+      >
+        {extras?.panel || null}
+      </DynamicFormView>
     );
   }
   return (

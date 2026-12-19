@@ -4,13 +4,14 @@ import {
   MenuItem, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Typography,
 } from '@mui/material';
 import {
-  AddOutlined, CancelOutlined, DeleteOutline, PublishOutlined, ReceiptLongOutlined, ShoppingCartOutlined, UndoOutlined,
+  AddOutlined, CancelOutlined, DeleteOutline, LocalShippingOutlined, PublishOutlined, ReceiptLongOutlined, ShoppingCartOutlined,
+  UndoOutlined,
 } from '@mui/icons-material';
 import { DynamicListView, FormView } from '../common';
 import CornerRibbon from '../common/CornerRibbon';
 import Many2oneField from '../common/Many2oneField';
 import SmartButton from '../common/SmartButton';
-import { invoiceFilter, openPurchaseOrder, openSaleOrder, orderCrumbs } from '../../navigation/recordLinks';
+import { invoiceFilter, openLandedCosts, openPurchaseOrder, openSaleOrder, orderCrumbs } from '../../navigation/recordLinks';
 import useRecordRoute from '../../navigation/useRecordRoute';
 import useUnsavedWarning from '../../navigation/useUnsavedWarning';
 import { useAuth } from '../../context/AuthContext';
@@ -18,6 +19,7 @@ import { useCompany } from '../../context/CompanyContext';
 import { useNotify } from '../../context/NotificationContext';
 import { currencyService } from '../../services/resources/currencyService';
 import { invoiceService } from '../../services/resources/accountService';
+import { landedCostService } from '../../services/resources/valuationService';
 import { productService } from '../../services/resources/productService';
 import { searchService } from '../../services/searchService';
 import { StateBar, actionSx, cellSx, errorText, fmtQty, headCellSx, sumQty } from '../inventory/stockShared';
@@ -222,6 +224,19 @@ function InvoiceForm({ use, record, lookups, breadcrumbs, records, onNavigateRec
   const [error, setError] = useState(null);
   const [crediting, setCrediting] = useState(false);
   const [symbol, setSymbol] = useState('');
+  // Landed costs of a vendor bill (LANDED_COSTS.md "Vendor bills"), as in Odoo: with landed costs enabled
+  // (Accounting settings) a draft or posted bill offers "Create Landed Costs"; the Landed Costs smart button lists
+  // the ones made from it. Read again when the bill changes state (post, cancel).
+  const [landed, setLanded] = useState(null);
+  const billId = record?.move_type === 'in_invoice' && ['draft', 'posted'].includes(record?.state) ? record.id : null;
+  const billState = record?.state;
+  useEffect(() => {
+    setLanded(null);
+    if (!billId || !can('stock_landed_cost', 'read')) return undefined;
+    let alive = true;
+    landedCostService.ofBill(billId).then((r) => { if (alive) setLanded(r); }).catch(() => {});
+    return () => { alive = false; };
+  }, [billId, billState, can]);
   useUnsavedWarning(dirty);
 
   const restore = () => {
@@ -364,6 +379,27 @@ function InvoiceForm({ use, record, lookups, breadcrumbs, records, onNavigateRec
           Cancel
         </Button>
       )}
+      {landed?.can_create && can('stock_landed_cost', 'create') && (
+        <Button size="small" variant="outlined" color="inherit" sx={actionSx} disabled={Boolean(busy) || dirty}
+          startIcon={icon('landed', LocalShippingOutlined)}
+          title={dirty ? 'Save the bill first'
+            : 'A landed cost linked to this bill: its vendor, currency, reference, landed cost lines and the receipts of its purchase orders'}
+          onClick={async () => {
+            setBusy('landed');
+            setError(null);
+            try {
+              const created = await landedCostService.createFromBill(record.id);
+              notify.success(`${created.name} created from ${record.name || 'the bill'}: choose the journal, check the receipts and costs, then compute and validate it.`);
+              openLandedCosts({ ids: [created.id], label: `Bill ${record.name}` }, created.id);
+            } catch (err) {
+              setError(errorText(err, 'The landed cost could not be created.'));
+            } finally {
+              setBusy(null);
+            }
+          }}>
+          Create Landed Costs
+        </Button>
+      )}
       {!isNew && state === 'draft' && can('account_move', 'delete') && (
         <Button size="small" color="error" sx={actionSx} onClick={remove} startIcon={<DeleteOutline sx={{ fontSize: 15 }} />}>Delete</Button>
       )}
@@ -411,6 +447,12 @@ function InvoiceForm({ use, record, lookups, breadcrumbs, records, onNavigateRec
           {fromOrder && (
             <SmartButton icon={<ShoppingCartOutlined sx={{ fontSize: 18 }} />} count={1} label={[doc.order, doc.order]}
               onClick={() => (!dirty || window.confirm('Leave without saving your changes?')) && doc.openOrder(record[doc.orderKey])} />
+          )}
+          {landed?.landed_cost_ids?.length > 0 && (
+            <SmartButton icon={<LocalShippingOutlined sx={{ fontSize: 18 }} />} count={landed.landed_cost_ids.length}
+              label={['Landed Cost', 'Landed Costs']}
+              onClick={() => openLandedCosts({ ids: landed.landed_cost_ids, label: `Bill ${record.name}` },
+                landed.landed_cost_ids.length === 1 ? landed.landed_cost_ids[0] : null)} />
           )}
           {creditNotes.map((id, index) => (
             <Button key={id} size="small" variant="outlined" sx={actionSx} startIcon={<ReceiptLongOutlined sx={{ fontSize: 15 }} />} onClick={() => onOpen(id)}>

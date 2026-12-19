@@ -5,14 +5,17 @@ import {
 } from '@mui/material';
 import {
   AddOutlined, CheckCircleOutline, DeleteOutline, PlaylistAddCheckOutlined, UndoOutlined, CancelOutlined,
-  LockOpenOutlined, TaskAltOutlined, QrCode2Outlined, OpenInNewOutlined,
+  LockOpenOutlined, TaskAltOutlined, QrCode2Outlined, OpenInNewOutlined, LocalShippingOutlined, FactCheckOutlined,
 } from '@mui/icons-material';
 import { FormView, Many2oneField } from '../common';
+import SmartButton from '../common/SmartButton';
 import { useAuth } from '../../context/AuthContext';
 import { useNotify } from '../../context/NotificationContext';
 import { pickingService } from '../../services/resources/stockService';
+import { landedCostService } from '../../services/resources/valuationService';
+import { qualityCheckService } from '../../services/resources/qualityService';
 import { formatDateTime } from '../../utils/dateTime';
-import { openPurchaseOrder, openSaleOrder } from '../../navigation/recordLinks';
+import { openLandedCosts, openPurchaseOrder, openQualityChecks, openSaleOrder } from '../../navigation/recordLinks';
 import {
   MOVE_STATES, PICKING_CODES, PICKING_STATES, StateBar, actionSx, cellSx, clearStockLookups, errorText, fmtQty, headCellSx, isPositive,
   searchRecords, stockDomains, sumQty,
@@ -364,7 +367,7 @@ export default function TransferForm({
   operation = null, parentLabel = 'Transfers', newLabel = 'New Transfer', breadcrumbs = [],
 }) {
   const notify = useNotify();
-  const { can } = useAuth();
+  const { can, isInstalled } = useAuth();
   const [form, setForm] = useState(() => formOf(record));
   const [done, setDone] = useState({}); // move id -> done quantity typed (move unit)
   const [dirty, setDirty] = useState(false);
@@ -517,6 +520,31 @@ export default function TransferForm({
   };
 
   const incoming = code === 'incoming';
+  // Landed costs of a validated receipt (Inventory > Operations > Landed Costs), cancelled ones left out.
+  const [landedIds, setLandedIds] = useState([]);
+  const landedReceipt = incoming && state === 'done' && can('stock_landed_cost', 'read') ? record?.id : null;
+  useEffect(() => {
+    setLandedIds([]);
+    if (!landedReceipt) return undefined;
+    let alive = true;
+    landedCostService.getAll({ picking_id: landedReceipt, limit: 200 })
+      .then((rows) => { if (alive) setLandedIds((Array.isArray(rows) ? rows : []).filter((r) => r.state !== 'cancel').map((r) => r.id)); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [landedReceipt]);
+  // Quality checks of a receipt (Quality > Quality Checks): to do ones block Validate.
+  const [qualityChecks, setQualityChecks] = useState([]);
+  const qualityReceipt = incoming && record?.id && isInstalled('quality') && can('quality_check', 'read') ? record.id : null;
+  useEffect(() => {
+    setQualityChecks([]);
+    if (!qualityReceipt) return undefined;
+    let alive = true;
+    qualityCheckService.list({ picking_id: qualityReceipt })
+      .then((rows) => { if (alive) setQualityChecks(Array.isArray(rows) ? rows : []); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [qualityReceipt, state]);
+  const qualityToDo = qualityChecks.filter((c) => c.blocking).length;
   const productOf = (move) => lookups.byId.products.get(Number(move.product_id));
   const missingLots = isOpen ? (record?.move_ids || [])
     .filter((m) => !['draft', 'done', 'cancel'].includes(m.state) && needsLots(m, productOf(m), incoming)) : [];
@@ -650,6 +678,21 @@ export default function TransferForm({
       onDiscard={() => { setForm(formOf(record)); setDone({}); setDirty(false); }}
       error={error}
       extraRightSlot={buttons}
+      statSlot={landedIds.length > 0 || qualityChecks.length > 0 ? (
+        <>
+          {qualityChecks.length > 0 && (
+            <SmartButton icon={<FactCheckOutlined sx={{ fontSize: 18 }} color={qualityToDo ? 'warning' : 'inherit'} />}
+              count={qualityToDo || qualityChecks.length}
+              label={qualityToDo ? ['Check to do', 'Checks to do'] : ['Quality Check', 'Quality Checks']}
+              onClick={() => openQualityChecks({ picking_id: record.id, label: `Receipt ${record.name}` },
+                qualityChecks.length === 1 ? qualityChecks[0].id : null)} />
+          )}
+          {landedIds.length > 0 && (
+            <SmartButton icon={<LocalShippingOutlined sx={{ fontSize: 18 }} />} count={landedIds.length} label={['Landed Cost', 'Landed Costs']}
+              onClick={() => openLandedCosts({ ids: landedIds, label: `Receipt ${record.name}` }, landedIds.length === 1 ? landedIds[0] : null)} />
+          )}
+        </>
+      ) : null}
       record={isNew ? null : record}
       model="stock_picking"
     >

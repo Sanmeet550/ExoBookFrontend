@@ -55,6 +55,27 @@ export const openInvoices = (use, filter = null, recordId = null) => {
 };
 export const invoiceUse = (moveType) => (String(moveType).startsWith('out_') ? 'sale' : 'purchase');
 
+/** Inventory > Operations > Landed Costs, filtered to the landed costs of a receipt or a bill: { ids, label }. */
+const LANDED_COST_FILTER = 'exobook_landed_cost_filter';
+export const LANDED_COSTS_PATH = ['inventory', 'landed-costs'];
+export const landedCostFilter = sessionFilter(LANDED_COST_FILTER);
+export const openLandedCosts = (filter = null, recordId = null) => {
+  if (filter) landedCostFilter.set(filter);
+  else landedCostFilter.clear();
+  navigate([...LANDED_COSTS_PATH, recordId ? String(recordId) : null]);
+};
+export const openJournalEntry = (id) => navigate(['accounting', 'entries', String(id)]);
+
+/** Quality > Quality Checks, filtered to a document's checks: { picking_id | production_id, label }. */
+export const QUALITY_CHECKS_PATH = ['quality', 'checks'];
+export const qualityCheckFilter = sessionFilter('exobook_quality_check_filter');
+export const openQualityChecks = (filter = null, recordId = null) => {
+  if (filter) qualityCheckFilter.set(filter);
+  else qualityCheckFilter.clear();
+  navigate([...QUALITY_CHECKS_PATH, recordId ? String(recordId) : null]);
+};
+export const openTransfer = (id, operation = 'incoming') => navigate([...transfersPath(operation), String(id)]);
+
 export const SALE_ORDERS_PATH = ['sales', 'orders'];
 export const PURCHASE_ORDERS_PATH = ['purchase', 'orders'];
 export const openPurchaseOrder = (id) => navigate([...PURCHASE_ORDERS_PATH, String(id)]);

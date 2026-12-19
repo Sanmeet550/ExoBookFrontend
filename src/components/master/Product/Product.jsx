@@ -55,10 +55,12 @@ export default function Product() {
   // Fields of an application that is not installed (field.application) are not shown.
   const { isInstalled } = useAuth();
   const accounting = isInstalled('accounting');
+  const manufacturing = isInstalled('manufacturing');
   const config = useMemo(() => ({
     ...productConfig, model: undefined, registryModel: 'product', chatterModel: 'product',
-    formFields: productConfig.formFields.filter((field) => field.application !== 'accounting' || accounting),
-  }), [accounting]);
+    formFields: productConfig.formFields.filter((field) => (field.application !== 'accounting' || accounting)
+      && (field.application !== 'manufacturing' || manufacturing)),
+  }), [accounting, manufacturing]);
 
   // The list rows hold the listed columns only: the form loads the whole record.
   const handleOpenForm = async (record = null) => {
@@ -108,8 +110,20 @@ export default function Product() {
       volume: formData.volume !== undefined && formData.volume !== '' ? Number(formData.volume) : undefined,
     };
 
+    // Landed cost fields only mean something on a purchasable service (the server refuses them elsewhere).
+    const landed = payload.product_type === 'service' && payload.is_purchasable && Boolean(formData.is_landed_cost);
+    payload.is_landed_cost = landed;
+    payload.landed_cost_split_method = landed ? formData.landed_cost_split_method || null : null;
+    payload.landed_cost_type = landed ? formData.landed_cost_type || null : null;
     if (formData.invoice_policy) payload.invoice_policy = formData.invoice_policy;
     if (formData.bill_policy) payload.bill_policy = formData.bill_policy;
+    if (manufacturing) {
+      payload.mrp_product_role = formData.mrp_product_role || 'none';
+      payload.can_manufacture = Boolean(formData.can_manufacture);
+      payload.can_subcontract = Boolean(formData.can_subcontract);
+      payload.produce_delay_days = formData.produce_delay_days === '' || formData.produce_delay_days == null ? 0 : Math.trunc(Number(formData.produce_delay_days));
+      payload.production_uom_id = formData.production_uom_id ? Number(formData.production_uom_id) : null;
+    }
     if (accounting) {
       // a new product with none chosen takes the default taxes of the company
       ['sales_tax_ids', 'purchase_tax_ids'].forEach((field) => {

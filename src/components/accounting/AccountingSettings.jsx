@@ -18,7 +18,10 @@ import { actionSx, errorText } from '../inventory/stockShared';
  */
 const SECTIONS = [
   { category: 'Accounting', title: 'Taxes and Accounts', subtitle: 'Defaults of new products, orders, invoices and bills.',
-    hidden: ['accounting.fiscal_localization'] },
+    hidden: ['accounting.fiscal_localization', 'landed_cost.enabled'] },
+  { category: 'Accounting', title: 'Landed Costs', keys: ['landed_cost.enabled'],
+    subtitle: 'Add freight, customs, insurance ... to the cost of received goods (Inventory › Landed Costs). Each landed cost '
+      + 'product sets its distribution method (Master › Product); each landed cost document its journal.' },
   { category: 'Sales', title: 'Customer Invoices', subtitle: 'Each product sets its own policy (Master › Product).', keys: ['sales.invoice_policy'] },
   { category: 'Purchase', title: 'Vendor Bills', subtitle: 'Each product sets its own policy (Master › Product).',
     keys: ['purchase.bill_control', 'purchase.price_variance_tolerance'] },

@@ -5,6 +5,7 @@ import { MESSAGES, savedRecordOf, useNotify } from '../../../context/Notificatio
 import { DynamicListView, DynamicFormView } from '../../common';
 import { warehouseService } from '../../../services/resources/warehouseService';
 import { MODEL_METADATA } from '../../../config/modelMetadata';
+import { useAuth } from '../../../context/AuthContext';
 
 /**
  * Warehouse Master Component
@@ -40,6 +41,12 @@ export default function Warehouse() {
   const [formError, setFormError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const notify = useNotify();
+  // Fields of an application that is not installed (field.application) are not shown.
+  const { isInstalled } = useAuth();
+  const manufacturing = isInstalled('manufacturing');
+  const formConfig = manufacturing ? warehouseConfig : {
+    ...warehouseConfig, formFields: warehouseConfig.formFields.filter((field) => field.application !== 'manufacturing'),
+  };
 
   // The list rows hold the listed columns only: the form loads the whole record.
   const handleOpenForm = async (record = null) => {
@@ -77,6 +84,7 @@ export default function Warehouse() {
       company_id: formData.company_id ? Number(formData.company_id) : undefined,
       reception_steps: formData.reception_steps || undefined,
       delivery_steps: formData.delivery_steps || undefined,
+      manufacture_steps: manufacturing ? (formData.manufacture_steps || undefined) : undefined,
     };
 
     let savedRecord = null;
@@ -129,7 +137,7 @@ export default function Warehouse() {
   if (viewMode === 'form') {
     return (
       <DynamicFormView
-        config={warehouseConfig}
+        config={formConfig}
         initialData={selectedRecord}
         records={data}
         onNavigateRecord={(rec) => handleOpenForm(rec)}

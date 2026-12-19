@@ -1,11 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import useRecordRoute from '../../../navigation/useRecordRoute';
 import useServerRecords from '../useServerRecords';
 import { MESSAGES, savedRecordOf, useNotify } from '../../../context/NotificationContext';
 import { DynamicListView, DynamicFormView } from '../../common';
 import { productCategoryService } from '../../../services/resources/productService';
 import { MODEL_METADATA } from '../../../config/modelMetadata';
-import { CategoryValuation } from '../../inventory/InventorySettings';
 
 /**
  * ProductCategory Master Component
@@ -13,7 +12,8 @@ import { CategoryValuation } from '../../inventory/InventorySettings';
  * Configured with dynamic model metadata:
  * - Foreign Keys (many2one): parent_id (Self-referencing Category)
  * - Endpoints: GET /product-category/view/all, POST /product-category/create, PATCH /product-category/update/{id}, DELETE /product-category/delete/{id}
- * - Inventory Valuation section (costing method, inventory valuation): components/inventory/InventorySettings.jsx
+ * - Inventory Valuation and Costing Method: fields of the category for the active company; products take them.
+ *   Only a changed value is sent (an inherited one stays inherited); a costing change revalues the stock on hand.
  */
 export const productCategoryConfig = {
   title: 'Product Categories',
@@ -27,6 +27,20 @@ export const productCategoryConfig = {
   ],
   formFields: MODEL_METADATA.productCategory.fields,
 };
+
+/** The reason is asked once a valuation field differs from the loaded record. */
+const changedValuation = (data, record) => Boolean(record?.id) && (
+  (data.property_cost_method || '') !== (record.property_cost_method || '')
+  || (data.property_valuation || '') !== (record.property_valuation || ''));
+// The form's own fields (not reloaded from the metadata service, so the reason field can depend on the record);
+// chatter and record registry stay on product_category.
+const formConfigFor = (record) => ({
+  ...productCategoryConfig,
+  model: null,
+  chatterModel: 'product_category',
+  formFields: productCategoryConfig.formFields.map((field) => (field.name !== 'valuation_reason' ? field
+    : { ...field, invisible: (data) => !changedValuation(data, record) })),
+});
 
 // One page at a time from the server (POST /records/product_category/search).
 const SERVER = { model: 'product_category', service: productCategoryService };
@@ -76,6 +90,16 @@ export default function ProductCategory() {
       name: formData.name?.trim(),
       parent_id: formData.parent_id ? Number(formData.parent_id) : undefined,
     };
+    // Only what the user changed: an inherited value stays inherited.
+    if (formData.property_valuation && formData.property_valuation !== selectedRecord?.property_valuation) {
+      payload.property_valuation = formData.property_valuation;
+    }
+    if (formData.property_cost_method && formData.property_cost_method !== selectedRecord?.property_cost_method) {
+      payload.property_cost_method = formData.property_cost_method;
+    }
+    if (payload.property_valuation || payload.property_cost_method) {
+      payload.valuation_reason = formData.valuation_reason?.trim() || undefined;
+    }
 
     let savedRecord = null;
     try {
@@ -88,7 +112,7 @@ export default function ProductCategory() {
       notify.success(isExisting ? MESSAGES.updated : MESSAGES.created);
       // Stay on the form: a created record continues as an existing one (its id goes into the URL).
       const nextRecord = savedRecordOf(savedRecord, payload, selectedRecord);
-      if (nextRecord) setSelectedRecord(nextRecord);
+      if (nextRecord) setSelectedRecord({ ...nextRecord, valuation_reason: '' });
       else handleBackToList();
     } catch (err) {
       setFormError(err.message || 'Failed to save product category.');
@@ -111,6 +135,8 @@ export default function ProductCategory() {
     }
   };
 
+  const formConfig = useMemo(() => formConfigFor(selectedRecord), [selectedRecord]);
+
   // URL <-> screen sync: refresh, deep links and Back/Forward reopen the same record.
   useRecordRoute({ viewMode, selectedRecord, data, lookup, onOpen: handleOpenForm, onClose: handleBackToList });
 
@@ -127,7 +153,7 @@ export default function ProductCategory() {
   if (viewMode === 'form') {
     return (
       <DynamicFormView
-        config={productCategoryConfig}
+        config={formConfig}
         initialData={selectedRecord}
         records={data}
         onNavigateRecord={(rec) => handleOpenForm(rec)}
@@ -137,9 +163,7 @@ export default function ProductCategory() {
         fieldErrors={fieldErrors}
         onSave={handleSave}
         onBack={handleBackToList}
-      >
-        <CategoryValuation categId={selectedRecord?.id || null} categories={data} />
-      </DynamicFormView>
+      />
     );
   }
 

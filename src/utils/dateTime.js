@@ -113,3 +113,19 @@ export const zonedToUtcISO = (dateText, timeText = '00:00:00') => {
   }
   return new Date(instant).toISOString();
 };
+
+/** An instant as "2026-12-21T09:30" in the user's zone (value of a datetime-local input); '' when empty. */
+export const toDateTimeInputValue = (value) => {
+  if (!value) return '';
+  const date = toInstant(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const p = partsIn(date, getUserTimeZone());
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
+};
+
+/** "2026-12-21T09:30" typed in the user's zone -> the UTC instant (ISO string); null when empty. */
+export const fromDateTimeInputValue = (text) => {
+  if (!text) return null;
+  const [day, time = '00:00'] = text.split('T');
+  return zonedToUtcISO(day, time.length === 5 ? `${time}:00` : time);
+};

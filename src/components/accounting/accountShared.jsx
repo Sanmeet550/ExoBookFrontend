@@ -30,6 +30,10 @@ export const MAPPING_FIELDS = [
   ['landed_cost_account_id', 'Landed Costs to Invoice'],
   ['price_diff_account_id', 'Price Differences'],
   ['revaluation_account_id', 'Stock Revaluation'],
+  ['wip_account_id', 'Work in Progress'],
+  ['labour_absorbed_account_id', 'Labour Absorbed'],
+  ['overhead_absorbed_account_id', 'Overhead Absorbed'],
+  ['production_variance_account_id', 'Production Variances'],
   ['opening_account_id', 'Opening Balance'],
 ];
 export const labelOf = (pairs, key) => (pairs.find(([k]) => k === key) || [key, key])[1];

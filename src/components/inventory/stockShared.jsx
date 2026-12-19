@@ -100,7 +100,9 @@ export const stockDomains = {
   products: [['product_type', '!=', 'service']],             // storable and consumable products
   locations: [['usage', '!=', 'view']],
   internalLocations: [['usage', '=', 'internal']],
-  pickingTypes: (code) => (code ? [['active', '=', true], ['code', '=', code]] : [['active', '=', true]]),
+  // transfers only: the Manufacturing type (mrp_operation) numbers manufacturing orders
+  pickingTypes: (code) => (code ? [['active', '=', true], ['code', '=', code]]
+    : [['active', '=', true], ['code', '!=', 'mrp_operation']]),
   reasons: (appliesTo) => (appliesTo
     ? [['active', '=', true], ['applies_to', 'in', ['both', appliesTo]]] : [['active', '=', true]]),
   lotsOf: (productId) => [['product_id', '=', productId ? Number(productId) : 0]],

@@ -10,8 +10,17 @@ import StockMoves from './components/inventory/StockMoves';
 import Adjustments from './components/inventory/Adjustments';
 import Scrap from './components/inventory/Scrap';
 import { Lots, OperationTypes, StockReasons } from './components/inventory/StockConfiguration';
+import { BillsOfMaterials, Operations as MrpOperations, Routings, WorkCenters, WorkingCalendars } from './components/manufacturing/MrpMasters';
+import { DowntimeReasons, ManufacturingOrders, ShopFloor, WorkOrders } from './components/manufacturing/MrpOrders';
+import { CapacityPlanning, ManufacturingSettings, MasterProductionSchedule, ReplenishmentPlanning } from './components/manufacturing/MrpPlanning';
+import { ProductionCosts } from './components/manufacturing/MrpCosting';
+import { UnbuildOrders } from './components/manufacturing/MrpUnbuild';
+import { ManufacturingReports } from './components/manufacturing/MrpReports';
+import { QualityChecks, QualityPoints } from './components/quality/Quality';
+import ReorderingRules from './components/inventory/ReorderingRules';
 import { InventoryPeriods, StockValuation, ValuationLayers } from './components/inventory/Valuation';
 import LandedCosts from './components/inventory/LandedCosts';
+import LandedCostAnalysis from './components/inventory/LandedCostAnalysis';
 import InventorySettings from './components/inventory/InventorySettings';
 import Invoices from './components/accounting/Invoices';
 import { FiscalPositions, PaymentTerms, TaxGroups, Taxes } from './components/accounting/TaxConfiguration';
@@ -96,6 +105,8 @@ function ErpApp() {
         return <ValuationLayers key="stock-valuation-layers-view" />;
       case 'stockLandedCosts':
         return <LandedCosts key="stock-landed-costs-view" />;
+      case 'stockLandedCostAnalysis':
+        return <LandedCostAnalysis key="stock-landed-cost-analysis-view" />;
       case 'stockPeriods':
         return <InventoryPeriods key="stock-periods-view" />;
       case 'stockLots':
@@ -104,8 +115,52 @@ function ErpApp() {
         return <OperationTypes key="stock-operation-types-view" />;
       case 'stockReasons':
         return <StockReasons key="stock-reasons-view" />;
+      case 'stockOrderpoints':
+        return <ReorderingRules key="stock-orderpoints-view" />;
       case 'stockSettings':
         return <InventorySettings key="stock-settings-view" />;
+
+      // Manufacturing (components/manufacturing)
+      case 'mrpProduction':
+        return <ManufacturingOrders key="mrp-production-view" />;
+      case 'mrpSubcontracting':
+        return <ManufacturingOrders key="mrp-subcontracting-view" subcontracted />;
+      case 'mrpUnbuild':
+        return <UnbuildOrders key="mrp-unbuild-view" />;
+      case 'mrpWorkorder':
+        return <WorkOrders key="mrp-workorder-view" />;
+      case 'mrpShopFloor':
+        return <ShopFloor key="mrp-shop-floor-view" />;
+      case 'mrpLoss':
+        return <DowntimeReasons key="mrp-loss-view" />;
+      case 'mrpPlanning':
+        return <ReplenishmentPlanning key="mrp-planning-view" />;
+      case 'mrpMps':
+        return <MasterProductionSchedule key="mrp-mps-view" />;
+      case 'mrpCapacity':
+        return <CapacityPlanning key="mrp-capacity-view" />;
+      case 'mrpCostReport':
+        return <ProductionCosts key="mrp-cost-report-view" />;
+      case 'mrpReports':
+        return <ManufacturingReports key="mrp-reports-view" />;
+
+      // Quality (components/quality)
+      case 'qualityCheck':
+        return <QualityChecks key="quality-check-view" />;
+      case 'qualityPoint':
+        return <QualityPoints key="quality-point-view" />;
+      case 'mrpSettings':
+        return <ManufacturingSettings key="mrp-settings-view" />;
+      case 'mrpBom':
+        return <BillsOfMaterials key="mrp-bom-view" />;
+      case 'mrpRouting':
+        return <Routings key="mrp-routing-view" />;
+      case 'mrpWorkcenter':
+        return <WorkCenters key="mrp-workcenter-view" />;
+      case 'mrpOperation':
+        return <MrpOperations key="mrp-operation-view" />;
+      case 'mrpCalendar':
+        return <WorkingCalendars key="mrp-calendar-view" />;
 
       // Accounting (components/accounting)
       case 'accountInvoices':

@@ -14,8 +14,8 @@ import { Many2oneField } from '../common';
 import { actionSx, errorText, useStockLookups } from './stockShared';
 
 /**
- * Inventory > Configuration > Settings, and the Inventory Valuation section of a product category (as in Odoo:
- * Costing Method and Inventory Valuation on the category, company defaults in the settings).
+ * Inventory > Configuration > Settings. As in Odoo, the Costing Method and Inventory Valuation are not here: they
+ * are fields of the product category (Master › Product Category, api/product.py).
  * Backend: api/config.py, services/config/ (the value of the most specific scope wins: product category, its
  * parents, the company, all companies, the default). CONFIGURATION_GUIDE.md, INVENTORY_VALUATION_LOGIC.md.
  *
@@ -204,76 +204,11 @@ const useReset = (scope, scopeId, reload) => {
   };
 };
 
-// ---------------------------------------------------------------- product category section
-/**
- * Inventory Valuation of a product category (Master > Product Category form): costing method and inventory
- * valuation, set here or inherited from the parent category / the company.
- */
-export function CategoryValuation({ categId, categories = [] }) {
-  const { can } = useAuth();
-  const { activeCompanyId } = useCompany();
-  const [settings, setSettings] = useState([]);
-  const [editing, setEditing] = useState(null);
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(false);
-
-  const load = useCallback(async () => {
-    if (!categId) return;
-    setLoading(true);
-    try {
-      const rows = await configService.effective({ categ_id: categId, category: 'Valuation' });
-      setSettings(rows.filter((r) => [COSTING_KEY, VALUATION_KEY].includes(r.key)));
-      setError(null);
-    } catch (err) {
-      setError(errorText(err, 'The valuation settings could not be loaded.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [categId, activeCompanyId]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const reset = useReset('product_category', categId, load);
-  const categoryName = (id) => categories.find((c) => c.id === id)?.complete_name || categories.find((c) => c.id === id)?.name || `#${id}`;
-  const canEdit = can('config_value', 'write') && can('config_value', 'approve');
-  const canChangeCosting = canEdit && can('product_cost', 'approve');
-  if (!categId) {
-    return (
-      <Typography sx={{ fontSize: '0.72rem', color: '#64748B', mt: 2 }}>
-        Save the category to set its costing method and inventory valuation.
-      </Typography>
-    );
-  }
-  return (
-    <Paper variant="outlined" sx={{ mt: 2, p: 2, borderColor: '#E2E8F0', borderRadius: 1.5 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-        <TuneOutlined sx={{ fontSize: 18, color: '#262755' }} />
-        <Typography sx={{ fontSize: '0.875rem', fontWeight: 700, color: '#0F172A' }}>Inventory Valuation</Typography>
-        {loading && <CircularProgress size={14} />}
-      </Box>
-      <Typography sx={{ fontSize: '0.68rem', color: '#64748B', mb: 1 }}>
-        Applies to the products of this category and of its sub-categories (unless they set their own). Stock accounts
-        per category: Accounting › Configuration › Stock Accounts.
-      </Typography>
-      {error && <Alert severity="error" sx={{ mb: 1, fontSize: '0.72rem' }} onClose={() => setError(null)}>{error}</Alert>}
-      {settings.map((setting) => (
-        <SettingRow key={setting.key} setting={setting}
-          sourceText={sourceLabel({ source_scope: setting.effective_source_scope, source_id: setting.effective_source_id }, categId, categoryName)}
-          canEdit={setting.key === COSTING_KEY ? canChangeCosting : canEdit}
-          canReset={setting.effective_source_scope === 'product_category' && setting.effective_source_id === categId}
-          onEdit={setEditing} onReset={(s) => reset(s, setError)} />
-      ))}
-      <SettingDialog open={Boolean(editing)} setting={editing} scope="product_category" scopeId={categId}
-        title={categoryName(categId)} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
-    </Paper>
-  );
-}
-
 // ---------------------------------------------------------------- Inventory > Configuration > Settings
+// Costing method and inventory valuation are fields of the product category (Master › Product Category); landed
+// costs are enabled in Accounting › Configuration › Settings.
 const SECTIONS = [
-  { category: 'Valuation', title: 'Valuation', subtitle: 'Costing and accounting of the stock. Product categories can set their own.' },
+  { category: 'Valuation', title: 'Valuation', subtitle: 'Accounting of the stock: accounts, journals and checks.' },
   { category: 'Inventory', title: 'Operations', subtitle: 'Receipts, deliveries, reservations and adjustments.' },
 ];
 
@@ -281,7 +216,7 @@ export default function InventorySettings() {
   return (
     <SettingsScreen
       title="Inventory Settings"
-      intro={'Defaults of the active company. A product category can set its own costing method and inventory valuation '
+      intro={'Rules of the active company. The costing method and inventory valuation are set on each product category '
         + '(Master › Product Category); a warehouse can set its own operation rules.'}
       sections={SECTIONS}
     />
@@ -296,7 +231,7 @@ export default function InventorySettings() {
  *   header     shown above the sections; reloadKey: change it to load the values again
  */
 export function SettingsScreen({ title, intro, sections, domains = null, header = null, reloadKey = 0 }) {
-  const { can } = useAuth();
+  const { can, refreshApplications } = useAuth();
   const { activeCompanyId } = useCompany();
   const lookups = useStockLookups();
   const [rows, setRows] = useState([]);
@@ -307,7 +242,8 @@ export function SettingsScreen({ title, intro, sections, domains = null, header 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setRows((await Promise.all(sections.map((s) => configService.effective({ category: s.category })))).flat());
+      const categories = [...new Set(sections.map((s) => s.category))]; // two sections may show one category
+      setRows((await Promise.all(categories.map((category) => configService.effective({ category })))).flat());
       setError(null);
     } catch (err) {
       setError(errorText(err, 'The settings could not be loaded.'));
@@ -320,7 +256,12 @@ export function SettingsScreen({ title, intro, sections, domains = null, header 
     load();
   }, [load]);
 
-  const reset = useReset('company', activeCompanyId, load);
+  // A setting may show or hide menus (Enable Landed Costs): the navigation is read again after each change.
+  const changed = useCallback(() => {
+    load();
+    refreshApplications?.();
+  }, [load, refreshApplications]);
+  const reset = useReset('company', activeCompanyId, changed);
   const canWrite = can('config_value', 'write');
   const canApprove = can('config_value', 'approve');
   const grouped = useMemo(() => sections.map((section) => {
@@ -342,7 +283,7 @@ export function SettingsScreen({ title, intro, sections, domains = null, header 
       {header}
       {error && <Alert severity="error" sx={{ mb: 1.5, fontSize: '0.75rem' }} onClose={() => setError(null)}>{error}</Alert>}
       {grouped.map((section) => (
-        <Paper key={section.category} variant="outlined" sx={{ p: 2, mb: 2, borderColor: '#E2E8F0', borderRadius: 1.5 }}>
+        <Paper key={section.title} variant="outlined" sx={{ p: 2, mb: 2, borderColor: '#E2E8F0', borderRadius: 1.5 }}>
           <Typography sx={{ fontSize: '0.9rem', fontWeight: 700, color: '#0F172A' }}>{section.title}</Typography>
           <Typography sx={{ fontSize: '0.7rem', color: '#64748B', mb: 1 }}>{section.subtitle}</Typography>
           {section.groups.map((group) => (
@@ -366,7 +307,7 @@ export function SettingsScreen({ title, intro, sections, domains = null, header 
       ))}
       <SettingDialog open={Boolean(editing)} setting={editing} scope="company" scopeId={activeCompanyId} lookups={lookups}
         domain={domains?.[editing?.key]}
-        onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
+        onClose={() => setEditing(null)} onSaved={() => { setEditing(null); changed(); }} />
     </Box>
   );
 }
