@@ -84,12 +84,12 @@ function FilterSelect({ label, value, onChange, options }) {
       value={value}
       onChange={(e) => onChange(e.target.value)}
       sx={{ minWidth: 130 }}
-      InputProps={{ sx: { fontSize: '0.6875rem' } }}
-      InputLabelProps={{ sx: { fontSize: '0.6875rem' } }}
+      InputProps={{ sx: { fontSize: 'var(--font-base)' } }}
+      InputLabelProps={{ sx: { fontSize: 'var(--font-sm)' } }}
     >
-      <MenuItem value="" sx={{ fontSize: '0.6875rem' }}><em>All</em></MenuItem>
+      <MenuItem value="" sx={{ fontSize: 'var(--font-base)' }}><em>All</em></MenuItem>
       {options.map((option) => (
-        <MenuItem key={option.value} value={option.value} sx={{ fontSize: '0.6875rem' }}>{option.label}</MenuItem>
+        <MenuItem key={option.value} value={option.value} sx={{ fontSize: 'var(--font-base)' }}>{option.label}</MenuItem>
       ))}
     </TextField>
   );
@@ -155,10 +155,10 @@ export default function Tickets({ mode = 'all', me }) {
     const stageColumns = lookups.stages.map((stage, index) => ({
       value: stage.id,
       label: stage.name,
-      color: stage.is_resolved || stage.is_closed ? '#10B981' : STAGE_COLORS[index % STAGE_COLORS.length],
+      color: stage.is_resolved || stage.is_closed ? 'var(--success-text)' : STAGE_COLORS[index % STAGE_COLORS.length],
     }));
     const priorityColumns = lookups.priorities.map((priority) => ({
-      value: priority.id, label: priority.name, color: priority.color || '#64748B',
+      value: priority.id, label: priority.name, color: priority.color || 'var(--text-secondary)',
     }));
     return {
       title: modeConfig.title,
@@ -256,7 +256,7 @@ export default function Tickets({ mode = 'all', me }) {
   const viewSwitchControl = <ViewSwitcher currentView={viewMode} onViewChange={setViewMode} />;
 
   const filterBar = (
-    <Box sx={{ display: 'flex', gap: 1, mb: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
+    <Box sx={{ display: 'flex', gap: 1, mb: 2, flexWrap: 'wrap', alignItems: 'center' }}>
       <FilterSelect label="Stage" value={filters.stage_id} onChange={setFilter('stage_id')} options={toOptions(lookups.stages)} />
       <FilterSelect label="Team" value={filters.team_id} onChange={setFilter('team_id')} options={toOptions(lookups.teams)} />
       <FilterSelect label="Priority" value={filters.priority_id} onChange={setFilter('priority_id')} options={toOptions(lookups.priorities)} />
@@ -272,7 +272,7 @@ export default function Tickets({ mode = 'all', me }) {
       <FormControlLabel
         control={<Switch size="small" checked={filters.archived} onChange={(e) => setFilter('archived')(e.target.checked)} />}
         label="Archived"
-        componentsProps={{ typography: { sx: { fontSize: '0.6875rem' } } }}
+        componentsProps={{ typography: { sx: { fontSize: 'var(--font-sm)' } } }}
       />
     </Box>
   );

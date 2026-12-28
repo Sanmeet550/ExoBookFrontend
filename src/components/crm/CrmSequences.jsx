@@ -12,8 +12,8 @@ import { useNotify } from '../../context/NotificationContext';
  * to the sequence (from the lead's Sequences button): send an email template, or schedule an activity, each a
  * number of days after the previous step. The scheduled action "CRM: Run Sequences" runs the due steps hourly.
  */
-const small = { fontSize: '0.75rem' };
-const head = { fontSize: '0.7rem', fontWeight: 700, color: '#475569' };
+const small = { fontSize: 'var(--font-base)' };
+const head = { fontSize: 'var(--font-sm)', fontWeight: 700, color: 'var(--text-body)' };
 const emptyStep = { action: 'email', delay_days: 0, template_id: '', activity_type_id: '', summary: '' };
 
 export default function CrmSequences() {
@@ -84,9 +84,9 @@ export default function CrmSequences() {
 
   return (
     <Box sx={{ p: 2 }}>
-      <Typography sx={{ fontSize: '0.75rem', color: '#64748B' }}>CRM / Settings</Typography>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-        <Typography sx={{ fontSize: '1.1rem', fontWeight: 800, flex: 1 }}>{editing ? (editing.name || 'New Sequence') : 'Sequences'}</Typography>
+      <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-secondary)' }}>CRM / Settings</Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+        <Typography sx={{ fontSize: 'var(--font-2xl)', fontWeight: 700, flex: 1 }}>{editing ? (editing.name || 'New Sequence') : 'Sequences'}</Typography>
         {!editing && <Button size="small" onClick={runNow} sx={{ textTransform: 'none' }}>Run due steps now</Button>}
         {!editing && <Button size="small" variant="contained" onClick={() => open(null)} sx={{ textTransform: 'none' }}>New</Button>}
       </Box>

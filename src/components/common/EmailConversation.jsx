@@ -36,7 +36,7 @@ const MODE_LABELS = { reply: 'Reply', reply_all: 'Reply all', forward: 'Forward 
 // Long conversations: the first email, "N older emails", and the latest ones (as Gmail folds them).
 const FOLD_ABOVE = 8;
 const KEEP_LATEST = 3;
-const smallButton = { height: 26, fontSize: '0.6875rem', textTransform: 'none' };
+const smallButton = { height: 32, fontSize: 'var(--font-sm)', textTransform: 'none' };
 const initials = (name) => (name || '?').replace(/[<>"]/g, '').split(/[\s@.]+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 const formatSize = (bytes) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
@@ -44,16 +44,16 @@ function Recipients({ message }) {
   const rows = [['From', message.email_from], ['To', message.email_to], ['Cc', message.email_cc], ['Bcc', message.email_bcc]]
     .filter(([, value]) => value);
   return (
-    <Box sx={{ fontSize: '0.625rem', color: '#64748B', mb: 0.75 }}>
+    <Box sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-secondary)', mb: 0.75 }}>
       {rows.map(([label, value]) => (
         <Box key={label} sx={{ display: 'flex', gap: 0.75 }}>
-          <Box component="span" sx={{ minWidth: 30, color: '#94A3B8' }}>{label}</Box>
-          <Box component="span" sx={{ wordBreak: 'break-word', color: '#334155' }}>{value}</Box>
+          <Box component="span" sx={{ minWidth: 30, color: 'var(--text-muted)' }}>{label}</Box>
+          <Box component="span" sx={{ wordBreak: 'break-word', color: 'var(--text-body)' }}>{value}</Box>
         </Box>
       ))}
       <Box sx={{ display: 'flex', gap: 0.75 }}>
-        <Box component="span" sx={{ minWidth: 30, color: '#94A3B8' }}>Date</Box>
-        <Box component="span" sx={{ color: '#334155' }}>{formatDateTime(message.date, '—')}</Box>
+        <Box component="span" sx={{ minWidth: 30, color: 'var(--text-muted)' }}>Date</Box>
+        <Box component="span" sx={{ color: 'var(--text-body)' }}>{formatDateTime(message.date, '—')}</Box>
       </Box>
     </Box>
   );
@@ -66,37 +66,37 @@ function MessageCard({ message, open, onToggle, threadSubject, onReply, onDownlo
   const sender = message.sender_name || message.email_from || 'Unknown sender';
   const hasQuote = Boolean(message.quoted_html_safe || message.quoted_text);
   return (
-    <Box sx={{ borderBottom: '1px solid #E2E8F0', '&:last-of-type': { borderBottom: 0 } }}>
+    <Box sx={{ borderBottom: '1px solid var(--border-color)', '&:last-of-type': { borderBottom: 0 } }}>
       <Box onClick={onToggle} role="button" aria-expanded={open}
-        sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.25, py: 0.75, cursor: 'pointer', '&:hover': { bgcolor: '#F8FAFC' } }}>
-        <Avatar sx={{ width: 26, height: 26, fontSize: '0.625rem', bgcolor: incoming ? '#6D28D9' : '#262755' }}>{initials(sender)}</Avatar>
+        sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.25, py: 0.75, cursor: 'pointer', '&:hover': { bgcolor: 'var(--bg-app)' } }}>
+        <Avatar sx={{ width: 26, height: 26, fontSize: 'var(--font-xs)', bgcolor: incoming ? '#6D28D9' : 'var(--color-primary)' }}>{initials(sender)}</Avatar>
         <Box sx={{ minWidth: 0, flex: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
-            <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#0F172A' }}>{sender}</Typography>
+            <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 700, color: 'var(--text-primary)' }}>{sender}</Typography>
             <Chip size="small" label={incoming ? 'Received' : 'Sent'} variant="outlined"
-              sx={{ height: 16, fontSize: '0.5625rem', color: incoming ? '#5B21B6' : '#1D4ED8', borderColor: incoming ? '#DDD6FE' : '#C7D2FE' }} />
-            {status && !incoming && <Chip size="small" color={status.color} label={status.label} sx={{ height: 16, fontSize: '0.5625rem' }} />}
-            {message.attachments?.length > 0 && <AttachFileOutlined sx={{ fontSize: 13, color: '#64748B' }} />}
+              sx={{ height: 22, fontSize: 'var(--font-2xs)', color: incoming ? '#5B21B6' : 'var(--info-text)', borderColor: incoming ? '#DDD6FE' : 'var(--info-border)' }} />
+            {status && !incoming && <Chip size="small" color={status.color} label={status.label} sx={{ height: 22, fontSize: 'var(--font-2xs)' }} />}
+            {message.attachments?.length > 0 && <AttachFileOutlined sx={{ fontSize: 16, color: 'var(--text-secondary)' }} />}
           </Box>
           {!open && (
-            <Typography noWrap sx={{ fontSize: '0.6875rem', color: '#64748B' }}>{message.snippet || '(no text)'}</Typography>
+            <Typography noWrap sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>{message.snippet || '(no text)'}</Typography>
           )}
         </Box>
-        <Typography sx={{ fontSize: '0.625rem', color: '#94A3B8', whiteSpace: 'nowrap' }}>{formatDateTime(message.date, '')}</Typography>
+        <Typography sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{formatDateTime(message.date, '')}</Typography>
       </Box>
       {open && (
         <Box sx={{ px: 1.25, pb: 1.25, pl: 5.5 }}>
           <Recipients message={message} />
           {message.subject && message.subject.replace(/^((re|fwd?):\s*)+/i, '') !== threadSubject && (
-            <Typography sx={{ fontSize: '0.6875rem', fontWeight: 700, mb: 0.5 }}>{message.subject}</Typography>
+            <Typography sx={{ fontSize: 'var(--font-sm)', fontWeight: 700, mb: 0.5 }}>{message.subject}</Typography>
           )}
           {message.email_error && (
-            <Alert severity={['failed', 'bounced'].includes(message.email_status) ? 'error' : 'warning'} sx={{ py: 0, mb: 0.75, fontSize: '0.6875rem' }}>
+            <Alert severity={['failed', 'bounced'].includes(message.email_status) ? 'error' : 'warning'} sx={{ py: 0.75, mb: 0.75, fontSize: 'var(--font-sm)' }}>
               {message.email_error}
             </Alert>
           )}
           {message.body_html_safe ? <EmailFrame html={message.body_html_safe} /> : (
-            <Typography sx={{ fontSize: '0.75rem', color: '#334155', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+            <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-body)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
               {message.body_text || '(no text)'}
             </Typography>
           )}
@@ -104,9 +104,9 @@ function MessageCard({ message, open, onToggle, threadSubject, onReply, onDownlo
             <Box sx={{ mt: 0.5 }}>
               <QuotedToggle open={showQuote} onClick={() => setShowQuote((v) => !v)} />
               {showQuote && (
-                <Box sx={{ mt: 0.5, borderLeft: '2px solid #E2E8F0', pl: 1 }}>
+                <Box sx={{ mt: 0.5, borderLeft: '2px solid var(--border-color)', pl: 1 }}>
                   {message.quoted_html_safe ? <EmailFrame html={message.quoted_html_safe} muted /> : (
-                    <Typography sx={{ fontSize: '0.6875rem', color: '#64748B', whiteSpace: 'pre-wrap' }}>{message.quoted_text}</Typography>
+                    <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', whiteSpace: 'pre-wrap' }}>{message.quoted_text}</Typography>
                   )}
                 </Box>
               )}
@@ -117,9 +117,9 @@ function MessageCard({ message, open, onToggle, threadSubject, onReply, onDownlo
               {message.attachments.map((att) => (
                 <Tooltip key={att.id} title={att.blocked ? `Blocked: ${att.blocked_reason}` : 'Download'}>
                   <Chip size="small" onClick={att.blocked || !onDownload ? undefined : () => onDownload(att)}
-                    icon={att.blocked ? <BlockOutlined sx={{ fontSize: 14 }} /> : <AttachFileOutlined sx={{ fontSize: 14 }} />}
+                    icon={att.blocked ? <BlockOutlined sx={{ fontSize: 16 }} /> : <AttachFileOutlined sx={{ fontSize: 16 }} />}
                     label={`${att.name} · ${formatSize(att.size)}`}
-                    sx={{ height: 22, fontSize: '0.625rem', bgcolor: '#FFFFFF', border: '1px solid #E2E8F0', color: att.blocked ? '#DC2626' : '#334155' }} />
+                    sx={{ height: 26, fontSize: 'var(--font-xs)', bgcolor: 'var(--bg-card)', border: '1px solid var(--border-color)', color: att.blocked ? 'var(--danger-text)' : 'var(--text-body)' }} />
                 </Tooltip>
               ))}
             </Box>
@@ -127,11 +127,11 @@ function MessageCard({ message, open, onToggle, threadSubject, onReply, onDownlo
           {onReply && (
             <Box sx={{ display: 'flex', gap: 0.5, mt: 1 }}>
               <Button size="small" variant="outlined" disabled={replyDisabled} onClick={() => onReply(message, 'reply')}
-                startIcon={<ReplyOutlined sx={{ fontSize: 15 }} />} sx={smallButton}>Reply</Button>
+                startIcon={<ReplyOutlined sx={{ fontSize: 18 }} />} sx={smallButton}>Reply</Button>
               <Button size="small" variant="outlined" disabled={replyDisabled} onClick={() => onReply(message, 'reply_all')}
-                startIcon={<ReplyAllOutlined sx={{ fontSize: 15 }} />} sx={smallButton}>Reply all</Button>
+                startIcon={<ReplyAllOutlined sx={{ fontSize: 18 }} />} sx={smallButton}>Reply all</Button>
               <Button size="small" variant="outlined" disabled={replyDisabled} onClick={() => onReply(message, 'forward')}
-                startIcon={<ForwardOutlined sx={{ fontSize: 15 }} />} sx={smallButton}>Forward this email</Button>
+                startIcon={<ForwardOutlined sx={{ fontSize: 18 }} />} sx={smallButton}>Forward this email</Button>
             </Box>
           )}
         </Box>
@@ -202,7 +202,7 @@ export function ConversationView({ threadId, focusId, replyRequest, composer, on
   };
 
   if (loading && !thread) return <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={20} /></Box>;
-  if (error) return <Alert severity="error" sx={{ fontSize: '0.75rem' }}>{error}</Alert>;
+  if (error) return <Alert severity="error" sx={{ fontSize: 'var(--font-base)' }}>{error}</Alert>;
   if (!thread) return null;
   const allOpen = openIds.size >= thread.messages.length;
   const messages = thread.messages;
@@ -217,31 +217,31 @@ export function ConversationView({ threadId, focusId, replyRequest, composer, on
   return (
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
-        <Typography sx={{ fontSize: '0.875rem', fontWeight: 700, color: '#262755' }}>{thread.subject}</Typography>
-        <Chip size="small" label={`${thread.message_count} email${thread.message_count === 1 ? '' : 's'}`} sx={{ height: 18, fontSize: '0.5625rem' }} />
-        <Typography sx={{ fontSize: '0.625rem', color: '#64748B', flex: 1, minWidth: 160 }} noWrap title={thread.participants.join(', ')}>
+        <Typography sx={{ fontSize: 'var(--font-md)', fontWeight: 700, color: 'var(--color-primary)' }}>{thread.subject}</Typography>
+        <Chip size="small" label={`${thread.message_count} email${thread.message_count === 1 ? '' : 's'}`} sx={{ height: 22, fontSize: 'var(--font-2xs)' }} />
+        <Typography sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-secondary)', flex: 1, minWidth: 160 }} noWrap title={thread.participants.join(', ')}>
           {thread.participants.join(', ')}
         </Typography>
         <Button size="small" onClick={() => { if (!allOpen) setShowMiddle(true); setOpenIds(allOpen ? new Set([thread.messages[thread.messages.length - 1].id]) : new Set(thread.messages.map((m) => m.id))); }}
-          startIcon={allOpen ? <UnfoldLessOutlined sx={{ fontSize: 15 }} /> : <UnfoldMoreOutlined sx={{ fontSize: 15 }} />}
-          sx={{ ...smallButton, color: '#475569' }}>{allOpen ? 'Collapse all' : 'Expand all'}</Button>
+          startIcon={allOpen ? <UnfoldLessOutlined sx={{ fontSize: 18 }} /> : <UnfoldMoreOutlined sx={{ fontSize: 18 }} />}
+          sx={{ ...smallButton, color: 'var(--text-body)' }}>{allOpen ? 'Collapse all' : 'Expand all'}</Button>
         {canReply && composer && (
           <Tooltip title={`Forward all ${thread.message_count} emails of this conversation, with their attachments`}>
             <span>
               <Button size="small" variant="outlined" disabled={Boolean(reply)} onClick={() => startReply(lastMessage, 'forward_all')}
-                startIcon={<ForwardToInboxOutlined sx={{ fontSize: 15 }} />} sx={smallButton}>Forward conversation</Button>
+                startIcon={<ForwardToInboxOutlined sx={{ fontSize: 18 }} />} sx={smallButton}>Forward conversation</Button>
             </span>
           </Tooltip>
         )}
       </Box>
-      <Card variant="outlined" sx={{ borderColor: '#E2E8F0' }}>
+      <Card variant="outlined" sx={{ borderColor: 'var(--border-color)' }}>
         {messages.map((message) => {
           if (foldedIds.has(message.id)) {
             return message.id !== firstFolded ? null : (
               <Box key="folded" onClick={() => setShowMiddle(true)} role="button" tabIndex={0}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setShowMiddle(true); }}
-                sx={{ py: 0.75, textAlign: 'center', cursor: 'pointer', borderBottom: '1px solid #F1F5F9', bgcolor: '#F8FAFC',
-                  fontSize: '0.6875rem', fontWeight: 600, color: '#4338CA', '&:hover': { bgcolor: '#EEF2FF' } }}>
+                sx={{ py: 0.75, textAlign: 'center', cursor: 'pointer', borderBottom: '1px solid var(--bg-subtle)', bgcolor: 'var(--bg-app)',
+                  fontSize: 'var(--font-sm)', fontWeight: 600, color: '#4338CA', '&:hover': { bgcolor: 'var(--color-primary-soft)' } }}>
                 {folded.length} older email{folded.length === 1 ? '' : 's'}
               </Box>
             );
@@ -253,10 +253,10 @@ export function ConversationView({ threadId, focusId, replyRequest, composer, on
           );
         })}
       </Card>
-      {composerError && <Alert severity="error" sx={{ mt: 1, py: 0, fontSize: '0.6875rem' }} onClose={() => setComposerError(null)}>{composerError}</Alert>}
+      {composerError && <Alert severity="error" sx={{ mt: 1, py: 0.75, fontSize: 'var(--font-sm)' }} onClose={() => setComposerError(null)}>{composerError}</Alert>}
       {reply && composer && (
-        <Card ref={composerBox} variant="outlined" sx={{ mt: 1.5, p: 1.25, borderColor: '#C7D2FE' }}>
-          <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#262755', mb: 1 }}>
+        <Card ref={composerBox} variant="outlined" sx={{ mt: 1.5, p: 2, borderColor: 'var(--info-border)' }}>
+          <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 700, color: 'var(--color-primary)', mb: 1 }}>
             {MODE_LABELS[reply.mode]}{replyFor?.sender_name ? ` · ${replyFor.sender_name}` : ''}
           </Typography>
           <EmailComposer key={`${reply.reply_to_id}-${reply.mode}`} {...composer} reply={reply}
@@ -271,9 +271,9 @@ export function ConversationView({ threadId, focusId, replyRequest, composer, on
 export function ConversationDialog({ open, onClose, ...props }) {
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.875rem', fontWeight: 700, display: 'flex', alignItems: 'center' }}>
+      <DialogTitle sx={{ fontSize: 'var(--font-md)', fontWeight: 700, display: 'flex', alignItems: 'center' }}>
         Email conversation
-        <IconButton size="small" onClick={onClose} sx={{ ml: 'auto' }} aria-label="Close"><CloseOutlined sx={{ fontSize: 18 }} /></IconButton>
+        <IconButton size="small" onClick={onClose} sx={{ ml: 'auto' }} aria-label="Close"><CloseOutlined sx={{ fontSize: 20 }} /></IconButton>
       </DialogTitle>
       <DialogContent dividers>{open && <ConversationView {...props} />}</DialogContent>
     </Dialog>

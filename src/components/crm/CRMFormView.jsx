@@ -588,94 +588,52 @@ export default function CRMFormView({
     }
   };
 
-  const statButtonSx = {
-    height: 28, px: 1, py: 0, fontSize: '0.6875rem', fontWeight: 600, color: '#475569', borderColor: '#CBD5E1',
-    bgcolor: '#FFFFFF', textTransform: 'none', borderRadius: '4px', '&:hover': { bgcolor: '#F8FAFC', borderColor: '#94A3B8' },
-  };
+  const statButtonSx = { px: 1.25, fontSize: 'var(--font-sm)', borderColor: 'var(--border-color)' };
   // Odoo-style smart stat buttons in the toolbar
   const statSlot = (
-    <Box sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 0.75, mr: 1 }}>
+    <Box sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', flexWrap: 'wrap', gap: 0.75 }}>
       <Button
         variant="outlined"
-        size="small"
-        startIcon={<CalendarTodayIcon sx={{ fontSize: '0.8125rem !important', color: '#714B67' }} />}
+       
+        startIcon={<CalendarTodayIcon sx={{ fontSize: '17px !important', color: 'var(--color-primary)' }} />}
         onClick={handleMeeting}
         title={nextMeeting ? `${nextMeeting.label} · ${nextMeeting.user_name}` : 'Schedule a meeting'}
-        sx={{
-          height: 28,
-          px: 1,
-          py: 0,
-          fontSize: '0.6875rem',
-          fontWeight: 600,
-          color: '#475569',
-          borderColor: '#CBD5E1',
-          bgcolor: '#FFFFFF',
-          textTransform: 'none',
-          borderRadius: '4px',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.02)',
-          '&:hover': { bgcolor: '#F8FAFC', borderColor: '#94A3B8' },
-        }}
+        sx={statButtonSx}
       >
         {nextMeeting ? (
           <>
             Meeting
             <Box component="span" sx={{ ml: 0.5, color: meetingColor, fontWeight: 700 }}>{deadlineText(nextMeeting.date_deadline)}</Box>
-            {meetings.length > 1 && <Box component="span" sx={{ ml: 0.5, color: '#94A3B8' }}>+{meetings.length - 1}</Box>}
+            {meetings.length > 1 && <Box component="span" sx={{ ml: 0.5, color: 'var(--text-muted)' }}>+{meetings.length - 1}</Box>}
           </>
         ) : 'No Meeting'}
       </Button>
 
       <Button
         variant="outlined"
-        size="small"
+       
         onClick={() => (isEditMode ? setQuotationsOpen(true) : setStageMessage('Save the record first.'))}
-        startIcon={<DescriptionOutlinedIcon sx={{ fontSize: '0.875rem !important', color: '#714B67' }} />}
-        sx={{
-          height: 28,
-          px: 1,
-          py: 0,
-          fontSize: '0.6875rem',
-          fontWeight: 600,
-          color: '#475569',
-          borderColor: '#CBD5E1',
-          bgcolor: '#FFFFFF',
-          textTransform: 'none',
-          borderRadius: '4px',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.02)',
-          '&:hover': { bgcolor: '#F8FAFC', borderColor: '#94A3B8' },
-        }}
+        startIcon={<DescriptionOutlinedIcon sx={{ fontSize: '17px !important', color: 'var(--color-primary)' }} />}
+        sx={statButtonSx}
       >
-        Quotations <Box component="span" sx={{ ml: 0.5, color: '#714B67', fontWeight: 700 }}>{initialData?.quotation_count ?? 0}</Box>
+        Quotations <Box component="span" sx={{ ml: 0.5, color: 'var(--color-primary)', fontWeight: 700 }}>{initialData?.quotation_count ?? 0}</Box>
       </Button>
 
       <Button
         variant="outlined"
-        size="small"
+       
         onClick={() => setSimilarOpen(true)}
         disabled={!isEditMode}
-        startIcon={<StarBorderIcon sx={{ fontSize: '0.875rem !important', color: '#D97706' }} />}
-        sx={{
-          height: 28,
-          px: 1,
-          py: 0,
-          fontSize: '0.6875rem',
-          fontWeight: 600,
-          color: '#475569',
-          borderColor: '#CBD5E1',
-          bgcolor: '#FFFFFF',
-          textTransform: 'none',
-          borderRadius: '4px',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.02)',
-          '&:hover': { bgcolor: '#F8FAFC', borderColor: '#94A3B8' },
-        }}
+        startIcon={<StarBorderIcon sx={{ fontSize: '17px !important', color: 'var(--color-primary)' }} />}
+        sx={statButtonSx}
       >
-        Similar Leads <Box component="span" sx={{ ml: 0.5, color: similar.length ? '#D97706' : '#475569', fontWeight: 700 }}>{similar.length}</Box>
+        Similar Leads <Box component="span" sx={{ ml: 0.5, color: similar.length ? 'var(--warning-text)' : 'var(--text-body)', fontWeight: 700 }}>{similar.length}</Box>
       </Button>
       {isEditMode && (
-        <Button variant="outlined" size="small" onClick={() => setSequenceOpen(true)} sx={statButtonSx}>Sequences</Button>
+        <Button variant="outlined" onClick={() => setSequenceOpen(true)} sx={statButtonSx}>Sequences</Button>
       )}
       {formData.partner_id && (
-        <Button variant="outlined" size="small" onClick={() => setC360Open(true)} sx={statButtonSx}
+        <Button variant="outlined" onClick={() => setC360Open(true)} sx={statButtonSx}
           title="Everything about this customer">Customer 360</Button>
       )}
     </Box>
@@ -714,67 +672,34 @@ export default function CRMFormView({
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: 1.5,
-            px: 2,
-            py: 1,
-            borderBottom: '1px solid #E2E8F0',
-            bgcolor: '#FFFFFF',
+            px: { xs: 2, md: 3 },
+            py: 1.5,
+            borderBottom: '1px solid var(--border-color)',
+            bgcolor: 'var(--bg-card)',
           }}
         >
           {/* Action buttons on left: New Quotation, Won (opportunities only, as in Odoo: a lead is converted first), Lost */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
             {isOpportunityForm && (
             <Button
               variant="contained"
-              size="small"
               onClick={handleNewQuotation}
               disabled={loading || stageUpdating}
-              sx={{
-                bgcolor: '#714B67',
-                color: '#FFFFFF',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                textTransform: 'none',
-                px: 1.5,
-                py: 0.4,
-                boxShadow: 'none',
-                borderRadius: '4px',
-                '&:hover': {
-                  bgcolor: '#5B3953',
-                  boxShadow: 'none',
-                },
-              }}
             >
               New Quotation
             </Button>
             )}
 
             {isLost ? (
-              <Button variant="contained" size="small" color="warning" onClick={handleRestore} disabled={loading}
-                sx={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'none', px: 1.5, py: 0.4, boxShadow: 'none' }}>
+              <Button variant="contained" color="warning" onClick={handleRestore} disabled={loading}>
                 Restore
               </Button>
             ) : (<>
             {isOpportunityForm && (
             <Button
               variant="outlined"
-              size="small"
               onClick={handleWon}
               disabled={loading || stageUpdating || wonStatus === 'won'}
-              sx={{
-                bgcolor: '#FFFFFF',
-                color: '#1E293B',
-                borderColor: '#CBD5E1',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                textTransform: 'none',
-                px: 1.5,
-                py: 0.4,
-                borderRadius: '4px',
-                '&:hover': {
-                  bgcolor: '#F1F5F9',
-                  borderColor: '#94A3B8',
-                },
-              }}
             >
               Won
             </Button>
@@ -782,24 +707,8 @@ export default function CRMFormView({
 
             <Button
               variant="outlined"
-              size="small"
               onClick={handleLost}
               disabled={loading || stageUpdating}
-              sx={{
-                bgcolor: '#FFFFFF',
-                color: '#1E293B',
-                borderColor: '#CBD5E1',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                textTransform: 'none',
-                px: 1.5,
-                py: 0.4,
-                borderRadius: '4px',
-                '&:hover': {
-                  bgcolor: '#F1F5F9',
-                  borderColor: '#94A3B8',
-                },
-              }}
             >
               Lost
             </Button>
@@ -809,24 +718,8 @@ export default function CRMFormView({
             {(formData.type || recordType) === 'lead' && isEditMode && (
               <Button
                 variant="outlined"
-                size="small"
                 onClick={handleConvertToOpportunity}
                 disabled={loading || stageUpdating || convertOpen}
-                sx={{
-                  bgcolor: '#F8FAFC',
-                  color: '#2563EB',
-                  borderColor: '#93C5FD',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  textTransform: 'none',
-                  px: 1.5,
-                  py: 0.4,
-                  borderRadius: '4px',
-                  '&:hover': {
-                    bgcolor: '#EFF6FF',
-                    borderColor: '#60A5FA',
-                  },
-                }}
               >
                 Convert to Opportunity
               </Button>
@@ -834,7 +727,7 @@ export default function CRMFormView({
           </Box>
 
           {/* Status Progression Chevrons on right */}
-          <Box sx={{ display: 'flex', alignItems: 'center', ml: 'auto' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', ml: { md: 'auto' }, maxWidth: '100%' }}>
             <StatusProgression
               stages={visibleStages}
               currentStageId={currentStageId}
@@ -846,9 +739,9 @@ export default function CRMFormView({
         </Box>
 
         {/* Form Body */}
-        <Box sx={{ p: 2.5, position: 'relative' }}>
+        <Box sx={{ p: { xs: 2, md: 3 }, position: 'relative' }}>
           <WonLostRibbon status={wonStatus} reason={initialData?.lost_reason_name} />
-          <Grid container spacing={2}>
+          <Grid container spacing={2.5}>
           {/* Name and expected revenue: what the deal is and what it is worth */}
           <Grid item xs={12} md={6}>
             <TextField
@@ -862,8 +755,8 @@ export default function CRMFormView({
               error={Boolean(fieldErrors.name)}
               helperText={fieldErrors.name}
               disabled={loading}
-              inputProps={{ style: { fontSize: '0.8125rem', fontWeight: 600 } }}
-              InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+              inputProps={{ style: { fontSize: 'var(--font-base)', fontWeight: 600 } }}
+              InputLabelProps={{ style: { fontSize: 'var(--font-sm)' } }}
             />
           </Grid>
           <Grid item xs={12} md={3}>
@@ -880,13 +773,13 @@ export default function CRMFormView({
               disabled={loading}
               InputProps={{
                 startAdornment: activeCurrencySymbol ? (
-                  <InputAdornment position="start" sx={{ '& p': { fontSize: '0.75rem', fontWeight: 600, color: '#475569' } }}>
+                  <InputAdornment position="start" sx={{ '& p': { fontSize: 'var(--font-base)', fontWeight: 600, color: 'var(--text-body)' } }}>
                     {activeCurrencySymbol}
                   </InputAdornment>
                 ) : null,
               }}
-              inputProps={{ min: 0, step: 'any', style: { fontSize: '0.75rem' } }}
-              InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+              inputProps={{ min: 0, step: 'any', style: { fontSize: 'var(--font-base)' } }}
+              InputLabelProps={{ style: { fontSize: 'var(--font-sm)' } }}
             />
           </Grid>
           {/* Probability: the stage's until typed over (point 3); weighted revenue = revenue x probability */}
@@ -900,13 +793,13 @@ export default function CRMFormView({
               onChange={(e) => updateFields({ probability: e.target.value, probability_manual: true })}
               error={Boolean(fieldErrors.probability)}
               helperText={fieldErrors.probability || (formData.probability_manual
-                ? <Box component="span" sx={{ cursor: 'pointer', color: '#2563EB' }} onClick={() => updateFields({ probability_manual: false, probability: '' })}>Use the stage's</Box>
+                ? <Box component="span" sx={{ cursor: 'pointer', color: 'var(--info-text)' }} onClick={() => updateFields({ probability_manual: false, probability: '' })}>Use the stage's</Box>
                 : `Weighted: ${activeCurrencySymbol}${Math.round((Number(formData.expected_revenue) || 0) * (Number(formData.probability) || 0) / 100).toLocaleString()}`)}
               disabled={loading || wonStatus !== 'pending'}
-              InputProps={{ endAdornment: <InputAdornment position="end" sx={{ '& p': { fontSize: '0.75rem' } }}>%</InputAdornment> }}
-              inputProps={{ min: 0, max: 100, step: 'any', style: { fontSize: '0.75rem' } }}
-              InputLabelProps={{ shrink: true, style: { fontSize: '0.75rem' } }}
-              FormHelperTextProps={{ sx: { fontSize: '0.65rem', mx: 0.5 } }}
+              InputProps={{ endAdornment: <InputAdornment position="end" sx={{ '& p': { fontSize: 'var(--font-base)' } }}>%</InputAdornment> }}
+              inputProps={{ min: 0, max: 100, step: 'any', style: { fontSize: 'var(--font-base)' } }}
+              InputLabelProps={{ shrink: true, style: { fontSize: 'var(--font-sm)' } }}
+              FormHelperTextProps={{ sx: { fontSize: 'var(--font-sm)', mx: 0.5 } }}
             />
           </Grid>
           <Grid item xs={4} md={1} sx={{ display: 'flex', alignItems: 'flex-start', pt: '20px !important' }}>
@@ -919,10 +812,10 @@ export default function CRMFormView({
 
           {/* Left: who the deal is with */}
           <Grid item xs={12} md={6}>
-            <Box sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.06em', mb: 1.25 }}>
+            <Box sx={{ fontSize: 'var(--font-sm)', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'none', letterSpacing: 'normal', mb: 1.25 }}>
               Customer
             </Box>
-            <Grid container spacing={2}>
+            <Grid container spacing={2.5}>
               <Grid item xs={12}>
                 <Many2oneField
                   label="Customer / Partner"
@@ -948,8 +841,8 @@ export default function CRMFormView({
                   error={Boolean(fieldErrors.partner_name)}
                   helperText={fieldErrors.partner_name}
                   disabled={loading}
-                  inputProps={{ style: { fontSize: '0.75rem' } }}
-                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                  inputProps={{ style: { fontSize: 'var(--font-base)' } }}
+                  InputLabelProps={{ style: { fontSize: 'var(--font-sm)' } }}
                 />
               </Grid>
               <Grid item xs={12} sm={6}>
@@ -963,8 +856,8 @@ export default function CRMFormView({
                   error={Boolean(fieldErrors.contact_name)}
                   helperText={fieldErrors.contact_name}
                   disabled={loading}
-                  inputProps={{ style: { fontSize: '0.75rem' } }}
-                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                  inputProps={{ style: { fontSize: 'var(--font-base)' } }}
+                  InputLabelProps={{ style: { fontSize: 'var(--font-sm)' } }}
                 />
               </Grid>
               <Grid item xs={12} sm={6}>
@@ -978,8 +871,8 @@ export default function CRMFormView({
                   error={Boolean(fieldErrors.function)}
                   helperText={fieldErrors.function}
                   disabled={loading}
-                  inputProps={{ style: { fontSize: '0.75rem' } }}
-                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                  inputProps={{ style: { fontSize: 'var(--font-base)' } }}
+                  InputLabelProps={{ style: { fontSize: 'var(--font-sm)' } }}
                 />
               </Grid>
               <Grid item xs={12}>
@@ -994,8 +887,8 @@ export default function CRMFormView({
                   error={Boolean(fieldErrors.email)}
                   helperText={fieldErrors.email}
                   disabled={loading}
-                  inputProps={{ style: { fontSize: '0.75rem' } }}
-                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                  inputProps={{ style: { fontSize: 'var(--font-base)' } }}
+                  InputLabelProps={{ style: { fontSize: 'var(--font-sm)' } }}
                 />
               </Grid>
               <Grid item xs={12}>
@@ -1009,8 +902,8 @@ export default function CRMFormView({
                   error={Boolean(fieldErrors.phone)}
                   helperText={fieldErrors.phone}
                   disabled={loading}
-                  inputProps={{ style: { fontSize: '0.75rem' } }}
-                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                  inputProps={{ style: { fontSize: 'var(--font-base)' } }}
+                  InputLabelProps={{ style: { fontSize: 'var(--font-sm)' } }}
                 />
               </Grid>
             </Grid>
@@ -1018,13 +911,13 @@ export default function CRMFormView({
 
           {/* Right: deal details. The status is set with the status steps at the top of the form. */}
           <Grid item xs={12} md={6}>
-            <Box sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.06em', mb: 1.25 }}>
+            <Box sx={{ fontSize: 'var(--font-sm)', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'none', letterSpacing: 'normal', mb: 1.25 }}>
               Deal details
             </Box>
-            <Grid container spacing={2}>
+            <Grid container spacing={2.5}>
               {initialData?.date_conversion && (
                 <Grid item xs={12}>
-                  <Typography sx={{ fontSize: '0.72rem', color: '#475569' }}>
+                  <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-body)' }}>
                     Converted from a lead on <b>{formatDateTime(initialData.date_conversion)}</b>
                   </Typography>
                 </Grid>
@@ -1073,8 +966,8 @@ export default function CRMFormView({
                   error={Boolean(fieldErrors.expected_closing_date)}
                   helperText={fieldErrors.expected_closing_date}
                   disabled={loading}
-                  InputLabelProps={{ shrink: true, style: { fontSize: '0.75rem' } }}
-                  inputProps={{ style: { fontSize: '0.75rem' } }}
+                  InputLabelProps={{ shrink: true, style: { fontSize: 'var(--font-sm)' } }}
+                  inputProps={{ style: { fontSize: 'var(--font-base)' } }}
                 />
               </Grid>
               <Grid item xs={12}>
@@ -1088,8 +981,8 @@ export default function CRMFormView({
                   error={Boolean(fieldErrors.reference)}
                   helperText={fieldErrors.reference}
                   disabled={loading}
-                  inputProps={{ style: { fontSize: '0.75rem' } }}
-                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                  inputProps={{ style: { fontSize: 'var(--font-base)' } }}
+                  InputLabelProps={{ style: { fontSize: 'var(--font-sm)' } }}
                 />
               </Grid>
               <Grid item xs={12} sm={4}>
@@ -1134,10 +1027,10 @@ export default function CRMFormView({
 
           {/* Customer address (all optional). Choosing a state fills in its country. */}
           <Grid item xs={12}>
-            <Box sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.06em', mb: 1.25 }}>
+            <Box sx={{ fontSize: 'var(--font-sm)', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'none', letterSpacing: 'normal', mb: 1.25 }}>
               Address
             </Box>
-            <Grid container spacing={2}>
+            <Grid container spacing={2.5}>
               <Grid item xs={12} sm={6}>
                 <TextField
                   fullWidth
@@ -1149,8 +1042,8 @@ export default function CRMFormView({
                   error={Boolean(fieldErrors.street)}
                   helperText={fieldErrors.street}
                   disabled={loading}
-                  inputProps={{ style: { fontSize: '0.75rem' } }}
-                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                  inputProps={{ style: { fontSize: 'var(--font-base)' } }}
+                  InputLabelProps={{ style: { fontSize: 'var(--font-sm)' } }}
                 />
               </Grid>
               <Grid item xs={12} sm={6}>
@@ -1164,8 +1057,8 @@ export default function CRMFormView({
                   error={Boolean(fieldErrors.street2)}
                   helperText={fieldErrors.street2}
                   disabled={loading}
-                  inputProps={{ style: { fontSize: '0.75rem' } }}
-                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                  inputProps={{ style: { fontSize: 'var(--font-base)' } }}
+                  InputLabelProps={{ style: { fontSize: 'var(--font-sm)' } }}
                 />
               </Grid>
               <Grid item xs={12} sm={6} md={3}>
@@ -1179,8 +1072,8 @@ export default function CRMFormView({
                   error={Boolean(fieldErrors.city)}
                   helperText={fieldErrors.city}
                   disabled={loading}
-                  inputProps={{ style: { fontSize: '0.75rem' } }}
-                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                  inputProps={{ style: { fontSize: 'var(--font-base)' } }}
+                  InputLabelProps={{ style: { fontSize: 'var(--font-sm)' } }}
                 />
               </Grid>
               <Grid item xs={12} sm={6} md={3}>
@@ -1206,8 +1099,8 @@ export default function CRMFormView({
                   error={Boolean(fieldErrors.zip)}
                   helperText={fieldErrors.zip}
                   disabled={loading}
-                  inputProps={{ style: { fontSize: '0.75rem' } }}
-                  InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+                  inputProps={{ style: { fontSize: 'var(--font-base)' } }}
+                  InputLabelProps={{ style: { fontSize: 'var(--font-sm)' } }}
                 />
               </Grid>
               <Grid item xs={12} sm={6} md={3}>
@@ -1238,8 +1131,8 @@ export default function CRMFormView({
               error={Boolean(fieldErrors.notes)}
               helperText={fieldErrors.notes}
               disabled={loading}
-              inputProps={{ style: { fontSize: '0.75rem' } }}
-              InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+              inputProps={{ style: { fontSize: 'var(--font-base)' } }}
+              InputLabelProps={{ style: { fontSize: 'var(--font-sm)' } }}
             />
           </Grid>
         </Grid>

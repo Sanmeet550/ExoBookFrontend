@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper,
+  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper,
   TextField, Typography,
 } from '@mui/material';
 import { EditOutlined, RestartAlt, TuneOutlined } from '@mui/icons-material';
 import { useAuth } from '../../context/AuthContext';
+import { PageHeader } from '../common/ui';
 import { useCompany } from '../../context/CompanyContext';
 import { useNotify } from '../../context/NotificationContext';
 import { configService } from '../../services/resources/configService';
@@ -27,7 +28,7 @@ import { actionSx, errorText, useStockLookups } from './stockShared';
  */
 const COSTING_KEY = 'valuation.costing_method';
 const VALUATION_KEY = 'valuation.valuation_method';
-const fieldSx = { InputProps: { sx: { fontSize: '0.8rem' } }, InputLabelProps: { shrink: true, sx: { fontSize: '0.8rem' } } };
+const fieldSx = { InputProps: { sx: { fontSize: 'var(--font-base)' } }, InputLabelProps: { shrink: true, sx: { fontSize: 'var(--font-sm)' } } };
 
 /** The name of the record a setting points to. */
 function RecordName({ model, id }) {
@@ -117,35 +118,35 @@ function SettingDialog({ open, setting, scope, scopeId, title, lookups, domain, 
     : setting.options || [];
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>{setting.label}{title ? `: ${title}` : ''}</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 600 }}>{setting.label}{title ? `: ${title}` : ''}</DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
-        {error && <Alert severity="error" sx={{ fontSize: '0.75rem' }}>{error}</Alert>}
-        {setting.help && <Typography sx={{ fontSize: '0.75rem', color: '#475569' }}>{setting.help}</Typography>}
+        {error && <Alert severity="error" sx={{ fontSize: 'var(--font-base)' }}>{error}</Alert>}
+        {setting.help && <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-body)' }}>{setting.help}</Typography>}
         {setting.type === 'many2one' && setting.model ? (
           // type-ahead on the setting's table (e.g. warehouse)
           <Many2oneField label={setting.label} model={setting.model} domain={domain} value={value ?? ''} onChange={(id) => setValue(id)}
-            selectedLabel={(setting.model === 'warehouse' && lookups?.name.warehouse(value)) || undefined} fontSize="0.8rem" />
+            selectedLabel={(setting.model === 'warehouse' && lookups?.name.warehouse(value)) || undefined} fontSize="var(--font-base)" />
         ) : ['selection', 'boolean', 'many2one'].includes(setting.type) ? (
           <TextField select label={setting.label} size="small" value={value ?? ''} onChange={(e) => setValue(e.target.value)} {...fieldSx}>
-            {options.map((o) => <MenuItem key={String(o.value)} value={o.value} sx={{ fontSize: '0.8rem' }}>{o.label}</MenuItem>)}
+            {options.map((o) => <MenuItem key={String(o.value)} value={o.value} sx={{ fontSize: 'var(--font-base)' }}>{o.label}</MenuItem>)}
           </TextField>
         ) : (
           <TextField label={setting.label} size="small" value={value ?? ''} onChange={(e) => setValue(e.target.value)}
             inputProps={{ inputMode: 'decimal' }} {...fieldSx} />
         )}
         {costing && stockInScope && (
-          <Alert severity="info" sx={{ fontSize: '0.72rem' }}>
+          <Alert severity="info" sx={{ fontSize: 'var(--font-sm)' }}>
             {impact.valuation_layers_in_stock} valuation layer(s) hold stock here. The stock on hand is revalued at the new
             method today (a revaluation out at the old value and in at the new one, with its journal entry).
           </Alert>
         )}
         {!costing && stockInScope && (
-          <Alert severity="warning" sx={{ fontSize: '0.72rem' }}>{impact.message}</Alert>
+          <Alert severity="warning" sx={{ fontSize: 'var(--font-sm)' }}>{impact.message}</Alert>
         )}
         {needsReason && (
           <TextField label="Reason" required size="small" multiline value={reason} onChange={(e) => setReason(e.target.value)}
             helperText="This setting affects valuation: the reason is kept in the change history." {...fieldSx}
-            FormHelperTextProps={{ sx: { fontSize: '0.65rem' } }} />
+            FormHelperTextProps={{ sx: { fontSize: 'var(--font-sm)' } }} />
         )}
       </DialogContent>
       <DialogActions>
@@ -162,23 +163,23 @@ function SettingDialog({ open, setting, scope, scopeId, title, lookups, domain, 
 
 function SettingRow({ setting, sourceText, lookups, canEdit, canReset, onEdit, onReset }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 1.25, borderBottom: '1px solid #F1F5F9' }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 1.25, borderBottom: '1px solid var(--bg-subtle)' }}>
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography sx={{ fontSize: '0.8rem', fontWeight: 600, color: '#0F172A' }}>{setting.label}</Typography>
-        {setting.help && <Typography sx={{ fontSize: '0.68rem', color: '#64748B' }}>{setting.help}</Typography>}
+        <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, color: 'var(--text-primary)' }}>{setting.label}</Typography>
+        {setting.help && <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>{setting.help}</Typography>}
       </Box>
       <Box sx={{ textAlign: 'right', minWidth: 200 }}>
-        <Typography sx={{ fontSize: '0.8rem', fontWeight: 600, color: '#262755' }}>
+        <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, color: 'var(--color-primary)' }}>
           {valueLabel(setting, setting.effective_value, lookups)}
         </Typography>
-        <Typography sx={{ fontSize: '0.65rem', color: '#94A3B8' }}>{sourceText}</Typography>
+        <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-muted)' }}>{sourceText}</Typography>
       </Box>
       <Box sx={{ display: 'flex', gap: 0.5, width: 150, justifyContent: 'flex-end' }}>
         {canEdit && (
-          <Button size="small" sx={actionSx} startIcon={<EditOutlined sx={{ fontSize: 14 }} />} onClick={() => onEdit(setting)}>Change</Button>
+          <Button size="small" sx={actionSx} startIcon={<EditOutlined sx={{ fontSize: 16 }} />} onClick={() => onEdit(setting)}>Change</Button>
         )}
         {canEdit && canReset && (
-          <Button size="small" color="inherit" sx={actionSx} startIcon={<RestartAlt sx={{ fontSize: 14 }} />} onClick={() => onReset(setting)}>
+          <Button size="small" color="inherit" sx={actionSx} startIcon={<RestartAlt sx={{ fontSize: 16 }} />} onClick={() => onReset(setting)}>
             Inherit
           </Button>
         )}
@@ -273,22 +274,16 @@ export function SettingsScreen({ title, intro, sections, domains = null, header 
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-        <Typography sx={{ fontSize: '1rem', fontWeight: 600, color: '#0F172A' }}>{title}</Typography>
-        {loading && <CircularProgress size={16} />}
-      </Box>
-      <Typography sx={{ fontSize: '0.72rem', color: '#64748B', mb: 1.5 }}>
-        {intro}
-      </Typography>
+      <PageHeader title={title} subtitle={intro} titleAdornment={loading && <CircularProgress size={16} />} />
       {header}
-      {error && <Alert severity="error" sx={{ mb: 1.5, fontSize: '0.75rem' }} onClose={() => setError(null)}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ mb: 2, fontSize: 'var(--font-base)' }} onClose={() => setError(null)}>{error}</Alert>}
       {grouped.map((section) => (
-        <Paper key={section.title} variant="outlined" sx={{ p: 2, mb: 2, borderColor: '#E2E8F0', borderRadius: 1.5 }}>
-          <Typography sx={{ fontSize: '0.9rem', fontWeight: 700, color: '#0F172A' }}>{section.title}</Typography>
-          <Typography sx={{ fontSize: '0.7rem', color: '#64748B', mb: 1 }}>{section.subtitle}</Typography>
+        <Paper key={section.title} variant="outlined" sx={{ p: { xs: 2, md: 3 }, mb: 2.5, borderColor: 'var(--border-color)', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-sm)' }}>
+          <Typography sx={{ fontSize: 'var(--font-xl)', fontWeight: 600, color: 'var(--text-primary)' }}>{section.title}</Typography>
+          <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', mb: 1 }}>{section.subtitle}</Typography>
           {section.groups.map((group) => (
             <Box key={group.name} sx={{ mb: 1 }}>
-              <Chip size="small" label={group.name} sx={{ height: 20, fontSize: '0.62rem', fontWeight: 700, mt: 1, bgcolor: '#F1F5F9' }} />
+              <Typography component="h3" sx={{ mt: 2.5, pb: 1, fontSize: 'var(--font-base)', fontWeight: 600, color: 'var(--color-primary)', borderBottom: '1px solid var(--border-color)' }}>{group.name}</Typography>
               {group.settings.map((setting) => {
                 const isCosting = setting.key === COSTING_KEY;
                 const canEdit = canWrite && (!setting.financial || canApprove) && (!isCosting || can('product_cost', 'approve'))

@@ -45,9 +45,9 @@ export const saleOrderConfig = {
         columns: [
           { value: 'draft', label: 'Quotation', color: '#3B82F6' },
           { value: 'sent', label: 'Quotation Sent', color: '#EAB308' },
-          { value: 'sale', label: 'Sales Order', color: '#10B981' },
-          { value: 'done', label: 'Locked', color: '#475569' },
-          { value: 'cancel', label: 'Cancelled', color: '#94A3B8' },
+          { value: 'sale', label: 'Sales Order', color: 'var(--success-text)' },
+          { value: 'done', label: 'Locked', color: 'var(--text-body)' },
+          { value: 'cancel', label: 'Cancelled', color: 'var(--text-muted)' },
         ],
       },
     ],

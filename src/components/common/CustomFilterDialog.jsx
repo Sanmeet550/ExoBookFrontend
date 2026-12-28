@@ -7,7 +7,7 @@ import Many2oneField from './Many2oneField';
 import Many2manyField from './Many2manyField';
 import { describeCondition, isConditionReady, NO_VALUE, operatorsFor } from './filterEngine';
 
-const small = { fontSize: '0.75rem' };
+const small = { fontSize: 'var(--font-base)' };
 const blank = () => ({ field: '', operator: '', value: '', value2: '' });
 
 /**
@@ -97,7 +97,7 @@ export default function CustomFilterDialog({ open, onClose, fields = [], valueOp
     return condition.operator === 'between' ? (
       <Box sx={{ flex: 1, display: 'flex', gap: 1, alignItems: 'center' }}>
         {box('value', 'From')}
-        <Typography sx={{ ...small, color: '#64748B' }}>and</Typography>
+        <Typography sx={{ ...small, color: 'var(--text-secondary)' }}>and</Typography>
         {box('value2', 'To')}
       </Box>
     ) : box('value', 'Value');
@@ -105,10 +105,10 @@ export default function CustomFilterDialog({ open, onClose, fields = [], valueOp
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.95rem', fontWeight: 700, color: '#262755' }}>Add Custom Filter</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 700, color: 'var(--color-primary)' }}>Add Custom Filter</DialogTitle>
       <DialogContent dividers>
         {conditions.length > 1 && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
             <Typography sx={small}>Match</Typography>
             <TextField select size="small" value={match} onChange={(e) => setMatch(e.target.value)} InputProps={{ sx: small }}>
               <MenuItem value="all" sx={small}>all</MenuItem>
@@ -150,9 +150,9 @@ export default function CustomFilterDialog({ open, onClose, fields = [], valueOp
               <IconButton
                 size="small"
                 onClick={() => setConditions((list) => (list.length > 1 ? list.filter((_, i) => i !== index) : [blank()]))}
-                sx={{ mt: 0.5, color: '#94A3B8', '&:hover': { color: '#EF4444' } }}
+                sx={{ mt: 0.5, color: 'var(--text-muted)', '&:hover': { color: 'var(--danger-text)' } }}
               >
-                <DeleteIcon sx={{ fontSize: 18 }} />
+                <DeleteIcon sx={{ fontSize: 20 }} />
               </IconButton>
             </Box>
           );
@@ -165,24 +165,24 @@ export default function CustomFilterDialog({ open, onClose, fields = [], valueOp
             startIcon={<AddIcon />}
             onClick={() => setConditions((list) => [...list, blank()])}
             disabled={!ready}
-            sx={{ ...small, textTransform: 'none', color: '#262755' }}
+            sx={{ ...small, textTransform: 'none', color: 'var(--color-primary)' }}
           >
             New condition
           </Button>
           {!ready && (
-            <Typography sx={{ fontSize: '0.68rem', color: '#94A3B8' }}>
+            <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-muted)' }}>
               Complete the condition above first.
             </Typography>
           )}
         </Box>
       </DialogContent>
       <DialogActions sx={{ px: 3, py: 1.5 }}>
-        <Button onClick={onClose} sx={{ ...small, textTransform: 'none', color: '#64748B' }}>Discard</Button>
+        <Button onClick={onClose} sx={{ ...small, textTransform: 'none', color: 'var(--text-secondary)' }}>Discard</Button>
         <Button
           variant="contained"
           onClick={apply}
           disabled={!ready}
-          sx={{ ...small, textTransform: 'none', bgcolor: '#262755', '&:hover': { bgcolor: '#1B1C3D' } }}
+          sx={{ ...small, textTransform: 'none', bgcolor: 'var(--color-primary)', '&:hover': { bgcolor: 'var(--color-primary-dark)' } }}
         >
           Add
         </Button>

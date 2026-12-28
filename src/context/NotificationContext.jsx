@@ -49,7 +49,7 @@ export function NotificationProvider({ children }) {
         onClose={close}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
       >
-        <Alert onClose={close} severity={toast?.severity || 'success'} variant="filled" sx={{ fontSize: '0.75rem', py: 0.25, alignItems: 'center' }}>
+        <Alert onClose={close} severity={toast?.severity || 'success'} variant="filled" sx={{ fontSize: 'var(--font-base)', py: 0.75, alignItems: 'center' }}>
           {toast?.message}
         </Alert>
       </Snackbar>

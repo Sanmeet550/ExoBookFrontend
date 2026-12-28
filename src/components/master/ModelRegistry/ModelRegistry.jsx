@@ -4,7 +4,7 @@ import {
 } from '@mui/material';
 import { Sync } from '@mui/icons-material';
 import { DynamicListView } from '../../common';
-import AppBreadcrumbs from '../../AppBreadcrumbs';
+import { PageHeader } from '../../common/ui';
 import { modelRegistryService } from '../../../services/resources/modelRegistryService';
 import useRecordRoute from '../../../navigation/useRecordRoute';
 import useServerRecords from '../useServerRecords';
@@ -32,25 +32,20 @@ const TYPE_COLORS = {
   boolean: '#059669', date: '#0891B2', datetime: '#0891B2', number: '#475569', text: '#64748B',
 };
 
-const cellSx = { fontSize: '0.6875rem' };
-const headSx = { fontSize: '0.625rem', fontWeight: 700, color: '#64748B' };
+const cellSx = { fontSize: 'var(--font-sm)' };
+const headSx = { fontSize: 'var(--font-xs)', fontWeight: 700, color: 'var(--text-secondary)' };
 const yes = (value) => (value ? 'Yes' : '');
 
 function ModelFields({ model, onBack }) {
   return (
     <Box sx={{ width: '100%', minWidth: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5, flexWrap: 'wrap' }}>
-        <Box>
-          <Typography sx={{ fontWeight: 700, color: '#0F172A', fontSize: '0.95rem', lineHeight: 1.2 }}>
-            {model.label} <Typography component="span" sx={{ fontSize: '0.75rem', color: '#64748B' }}>({model.name})</Typography>
-          </Typography>
-          <AppBreadcrumbs items={[{ label: 'Master' }, { label: 'Models', onClick: onBack }, { label: model.name }]} />
-        </Box>
-        <Typography sx={{ ml: 'auto', fontSize: '0.6875rem', color: '#64748B' }}>
-          Class <strong>{model.model_class}</strong> · module <strong>{model.module}</strong> · {model.field_ids.length} fields
-        </Typography>
-      </Box>
-      <Card sx={{ bgcolor: 'white', border: '1px solid #E2E8F0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflowX: 'auto' }}>
+      <PageHeader
+        title={model.label}
+        titleAdornment={<Typography component="span" sx={{ color: 'var(--text-secondary)' }}>({model.name})</Typography>}
+        subtitle={<>Class <strong>{model.model_class}</strong> · module <strong>{model.module}</strong> · {model.field_ids.length} fields</>}
+        breadcrumbs={[{ label: 'Master' }, { label: 'Models', onClick: onBack }, { label: model.name }]}
+      />
+      <Card sx={{ bgcolor: 'white', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-sm)', overflowX: 'auto' }}>
         <Table size="small">
           <TableHead>
             <TableRow>
@@ -67,13 +62,13 @@ function ModelFields({ model, onBack }) {
                 </TableCell>
                 <TableCell sx={cellSx}>{field.label}</TableCell>
                 <TableCell sx={cellSx}>
-                  <Chip size="small" label={field.field_type} sx={{ height: 18, fontSize: '0.5625rem', fontWeight: 700, color: '#FFFFFF', bgcolor: TYPE_COLORS[field.field_type] || '#64748B' }} />
+                  <Chip size="small" label={field.field_type} sx={{ height: 22, fontSize: 'var(--font-2xs)', fontWeight: 700, color: 'var(--text-inverse)', bgcolor: TYPE_COLORS[field.field_type] || 'var(--text-secondary)' }} />
                 </TableCell>
-                <TableCell sx={{ ...cellSx, fontFamily: 'monospace', color: '#475569' }}>{field.column_type || '—'}</TableCell>
+                <TableCell sx={{ ...cellSx, fontFamily: 'monospace', color: 'var(--text-body)' }}>{field.column_type || '—'}</TableCell>
                 <TableCell sx={{ ...cellSx, fontFamily: 'monospace' }}>{field.relation || ''}</TableCell>
                 <TableCell sx={cellSx}>{yes(field.required)}</TableCell>
                 <TableCell sx={cellSx}>{yes(field.unique)}</TableCell>
-                <TableCell sx={{ ...cellSx, color: '#475569', maxWidth: 320 }}>{field.selection || ''}</TableCell>
+                <TableCell sx={{ ...cellSx, color: 'var(--text-body)', maxWidth: 320 }}>{field.selection || ''}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -126,7 +121,7 @@ export default function ModelRegistry() {
   };
 
   if (detailLoading) {
-    return <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={24} sx={{ color: '#262755' }} /></Box>;
+    return <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={24} sx={{ color: 'var(--color-primary)' }} /></Box>;
   }
   if (selected) return <ModelFields model={selected} onBack={closeModel} />;
 
@@ -136,10 +131,10 @@ export default function ModelRegistry() {
         <Button
           size="small"
           variant="outlined"
-          startIcon={syncing ? <CircularProgress size={12} /> : <Sync sx={{ fontSize: 15 }} />}
+          startIcon={syncing ? <CircularProgress size={12} /> : <Sync sx={{ fontSize: 18 }} />}
           onClick={handleSync}
           disabled={syncing}
-          sx={{ height: 26, fontSize: '0.6875rem', textTransform: 'none', color: '#262755', borderColor: '#CBD5E1' }}
+          sx={{ height: 32, fontSize: 'var(--font-sm)', textTransform: 'none', color: 'var(--color-primary)', borderColor: 'var(--border-strong)' }}
         >
           Sync now
         </Button>

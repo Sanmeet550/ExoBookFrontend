@@ -207,7 +207,7 @@ export default function Transfers({ operation = null }) {
         <Box sx={{ mb: 1 }}>
           <Chip size="small" color="primary" variant="outlined" onDelete={clearFilter}
             label={`${filter.purchase_order_id ? 'Purchase Order' : 'Sales Order'}: ${filter.label || ''}`}
-            sx={{ fontSize: '0.7rem' }} />
+            sx={{ fontSize: 'var(--font-sm)' }} />
         </Box>
       )}
       {types === null ? (

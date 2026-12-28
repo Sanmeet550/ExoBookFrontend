@@ -111,9 +111,9 @@ function NewEmailDialog({ open, onClose, onSent }) {
   }, [open]);
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.875rem', fontWeight: 700 }}>New Email</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-md)', fontWeight: 700 }}>New Email</DialogTitle>
       <DialogContent dividers>
-        {error && <Alert severity="error" sx={{ mb: 1, py: 0, fontSize: '0.75rem' }} onClose={() => setError(null)}>{error}</Alert>}
+        {error && <Alert severity="error" sx={{ mb: 1, py: 0.75, fontSize: 'var(--font-base)' }} onClose={() => setError(null)}>{error}</Alert>}
         {open && (
           <EmailComposer standalone loadDefaults={mailLogService.composeDefaults} sendEmail={mailLogService.send}
             onSent={onSent} onError={setError} />
@@ -127,18 +127,18 @@ function NewEmailDialog({ open, onClose, onSent }) {
 function Info({ label, children, cols = 4 }) {
   return (
     <Grid item xs={12} sm={6} md={cols}>
-      <Typography sx={{ fontSize: '0.625rem', color: '#64748B', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+      <Typography sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'none', letterSpacing: 'normal' }}>
         {label}
       </Typography>
-      <Typography component="div" sx={{ fontSize: '0.75rem', color: '#0F172A', wordBreak: 'break-word', mt: 0.25 }}>
+      <Typography component="div" sx={{ fontSize: 'var(--font-base)', color: 'var(--text-primary)', wordBreak: 'break-word', mt: 0.25 }}>
         {children ?? children === 0 ? children : '—'}
       </Typography>
     </Grid>
   );
 }
 
-const cellSx = { fontSize: '0.6875rem', verticalAlign: 'top' };
-const headSx = { fontSize: '0.6875rem', fontWeight: 700 };
+const cellSx = { fontSize: 'var(--font-sm)', verticalAlign: 'top' };
+const headSx = { fontSize: 'var(--font-sm)', fontWeight: 700 };
 
 /** The sanitised HTML in a sandboxed iframe: no scripts, no same-origin access, links open outside. */
 function HtmlBody({ html }) {
@@ -147,7 +147,7 @@ function HtmlBody({ html }) {
     img{max-width:100%}table{max-width:100%}</style></head><body>${html}</body></html>`;
   return (
     <Box component="iframe" title="Email content" sandbox="allow-popups allow-popups-to-escape-sandbox"
-      srcDoc={doc} sx={{ width: '100%', minHeight: 320, border: '1px solid #E2E8F0', borderRadius: 1, bgcolor: '#fff' }} />
+      srcDoc={doc} sx={{ width: '100%', minHeight: 320, border: '1px solid var(--border-color)', borderRadius: 1, bgcolor: 'var(--bg-card)' }} />
   );
 }
 
@@ -264,38 +264,38 @@ function EmailDetail({ row, rows, onOpen, onBack, onChanged }) {
     <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
       {detail.can_send_now && (
         <Button size="small" variant="contained" disabled={Boolean(busy)} onClick={handleSendNow}
-          sx={{ ...actionButtonSx, backgroundColor: '#262755', color: '#FFFFFF', '&:hover': { backgroundColor: '#1B1C3D' } }}
-          startIcon={spinner('send') || <SendOutlined sx={{ fontSize: 15 }} />}>Send Now</Button>
+          sx={{ ...actionButtonSx, backgroundColor: 'var(--color-primary)', color: 'var(--text-inverse)', '&:hover': { backgroundColor: 'var(--color-primary-dark)' } }}
+          startIcon={spinner('send') || <SendOutlined sx={{ fontSize: 18 }} />}>Send Now</Button>
       )}
       {detail.can_retry && (
         <Button size="small" variant="outlined" sx={actionButtonSx} disabled={Boolean(busy)} onClick={handleRetry}
-          startIcon={spinner('retry') || <ReplayOutlined sx={{ fontSize: 15 }} />}>Retry</Button>
+          startIcon={spinner('retry') || <ReplayOutlined sx={{ fontSize: 18 }} />}>Retry</Button>
       )}
       {detail.can_resend && (
         <Button size="small" variant="outlined" sx={actionButtonSx} disabled={Boolean(busy)} onClick={() => setResendOpen(true)}
-          startIcon={spinner('resend') || <ForwardToInboxOutlined sx={{ fontSize: 15 }} />}>Resend</Button>
+          startIcon={spinner('resend') || <ForwardToInboxOutlined sx={{ fontSize: 18 }} />}>Resend</Button>
       )}
       {detail.can_cancel && (
         <Button size="small" variant="outlined" sx={actionButtonSx} disabled={Boolean(busy)} onClick={handleCancel}
-          startIcon={spinner('cancel') || <CancelScheduleSendOutlined sx={{ fontSize: 15 }} />}>Cancel Sending</Button>
+          startIcon={spinner('cancel') || <CancelScheduleSendOutlined sx={{ fontSize: 18 }} />}>Cancel Sending</Button>
       )}
       {detail.thread_id && detail.email_message_id && (
         <>
           <Button size="small" variant="outlined" sx={actionButtonSx} onClick={() => answer('reply')}
-            startIcon={<ReplyOutlined sx={{ fontSize: 15 }} />}>Reply</Button>
+            startIcon={<ReplyOutlined sx={{ fontSize: 18 }} />}>Reply</Button>
           <Button size="small" variant="outlined" sx={actionButtonSx} onClick={() => answer('reply_all')}
-            startIcon={<ReplyAllOutlined sx={{ fontSize: 15 }} />}>Reply All</Button>
+            startIcon={<ReplyAllOutlined sx={{ fontSize: 18 }} />}>Reply All</Button>
           <Button size="small" variant="outlined" sx={actionButtonSx} onClick={() => answer('forward')}
-            startIcon={<ForwardOutlined sx={{ fontSize: 15 }} />}>Forward This Email</Button>
+            startIcon={<ForwardOutlined sx={{ fontSize: 18 }} />}>Forward This Email</Button>
           {detail.thread_count > 1 && (
             <Button size="small" variant="outlined" sx={actionButtonSx} onClick={() => answer('forward_all')}
-              startIcon={<ForwardToInboxOutlined sx={{ fontSize: 15 }} />}>Forward Conversation ({detail.thread_count})</Button>
+              startIcon={<ForwardToInboxOutlined sx={{ fontSize: 18 }} />}>Forward Conversation ({detail.thread_count})</Button>
           )}
         </>
       )}
       {recordPath && (
         <Button size="small" variant="outlined" sx={actionButtonSx} onClick={() => navigate(recordPath(detail.record_id, detail.related_kind))}
-          startIcon={<OpenInNewOutlined sx={{ fontSize: 15 }} />}>View Related Record</Button>
+          startIcon={<OpenInNewOutlined sx={{ fontSize: 18 }} />}>View Related Record</Button>
       )}
     </Box>
   );
@@ -317,30 +317,30 @@ function EmailDetail({ row, rows, onOpen, onBack, onChanged }) {
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress size={24} /></Box>
       ) : detail && (
         <Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
-            <Typography sx={{ fontSize: '1rem', fontWeight: 700, color: '#262755' }}>{detail.subject || '(no subject)'}</Typography>
-            <Chip size="small" label={status.label} color={status.color} sx={{ height: 20, fontSize: '0.625rem', fontWeight: 700 }} />
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
+            <Typography sx={{ fontSize: 'var(--font-lg)', fontWeight: 700, color: 'var(--color-primary)' }}>{detail.subject || '(no subject)'}</Typography>
+            <Chip size="small" label={status.label} color={status.color} sx={{ height: 24, fontSize: 'var(--font-xs)', fontWeight: 700 }} />
             <Chip size="small" variant="outlined" label={detail.direction === 'incoming' ? 'Incoming' : 'Outgoing'}
-              sx={{ height: 20, fontSize: '0.625rem' }} />
+              sx={{ height: 24, fontSize: 'var(--font-xs)' }} />
           </Box>
 
           {detail.email_error && (
-            <Alert severity={['failed', 'bounced'].includes(detail.email_status) ? 'error' : 'warning'} sx={{ mb: 1.5, fontSize: '0.75rem' }}>
+            <Alert severity={['failed', 'bounced'].includes(detail.email_status) ? 'error' : 'warning'} sx={{ mb: 2, fontSize: 'var(--font-base)' }}>
               {detail.email_error}
             </Alert>
           )}
           {detail.queue_state && (
-            <Alert severity="info" sx={{ mb: 1.5, fontSize: '0.75rem' }}>
+            <Alert severity="info" sx={{ mb: 2, fontSize: 'var(--font-base)' }}>
               Waiting in the queue{detail.next_try_at ? ` (next try ${formatDateTime(detail.next_try_at)})` : ''}. The mail worker sends it.
             </Alert>
           )}
           {detail.email_status === 'sent' && (
-            <Typography sx={{ fontSize: '0.6875rem', color: '#64748B', mb: 1.5 }}>
+            <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', mb: 2 }}>
               Sent means the mail server accepted the email; it is not proof that it reached the inbox.
             </Typography>
           )}
 
-          <Grid container spacing={1.5} sx={{ mb: 2 }}>
+          <Grid container spacing={2} sx={{ mb: 2 }}>
             <Info label="From">{detail.email_from}</Info>
             <Info label="To">{detail.email_to}</Info>
             <Info label="CC">{detail.email_cc}</Info>
@@ -348,7 +348,7 @@ function EmailDetail({ row, rows, onOpen, onBack, onChanged }) {
             <Info label="Company">{detail.company_name}</Info>
             <Info label="Related Document">
               {recordPath ? (
-                <Link component="button" sx={{ fontSize: '0.75rem' }} onClick={() => navigate(recordPath(detail.record_id, detail.related_kind))}>
+                <Link component="button" sx={{ fontSize: 'var(--font-base)' }} onClick={() => navigate(recordPath(detail.record_id, detail.related_kind))}>
                   {detail.related_name}
                 </Link>
               ) : detail.related_name}
@@ -358,8 +358,8 @@ function EmailDetail({ row, rows, onOpen, onBack, onChanged }) {
             <Info label="Message ID" cols={8}>{detail.email_message_id}</Info>
           </Grid>
 
-          <Tabs value={tab === 'auto' ? 'content' : tab} onChange={(_, value) => setTab(value)} sx={{ minHeight: 32, borderBottom: '1px solid #E2E8F0', mb: 1.5,
-            '& .MuiTab-root': { minHeight: 32, fontSize: '0.6875rem', textTransform: 'none', py: 0.5 } }}>
+          <Tabs value={tab === 'auto' ? 'content' : tab} onChange={(_, value) => setTab(value)} sx={{ minHeight: 44, borderBottom: '1px solid var(--border-color)', mb: 2,
+            '& .MuiTab-root': { minHeight: 44, fontSize: 'var(--font-sm)', textTransform: 'none', py: 0.5 } }}>
             {detail.thread_id && <Tab value="conversation" label={`Conversation (${detail.thread_count})`} />}
             <Tab value="content" label="Email Content" />
             <Tab value="attachments" label={`Attachments (${detail.attachments.length})`} />
@@ -379,18 +379,18 @@ function EmailDetail({ row, rows, onOpen, onBack, onChanged }) {
             <Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
                 <ToggleButtonGroup size="small" exclusive value={bodyMode} onChange={(_, v) => v && setBodyMode(v)}>
-                  <ToggleButton value="html" disabled={!detail.body_html_safe} sx={{ fontSize: '0.625rem', py: 0.25, textTransform: 'none' }}>HTML</ToggleButton>
-                  <ToggleButton value="text" sx={{ fontSize: '0.625rem', py: 0.25, textTransform: 'none' }}>Plain Text</ToggleButton>
+                  <ToggleButton value="html" disabled={!detail.body_html_safe} sx={{ fontSize: 'var(--font-xs)', py: 0.25, textTransform: 'none' }}>HTML</ToggleButton>
+                  <ToggleButton value="text" sx={{ fontSize: 'var(--font-xs)', py: 0.25, textTransform: 'none' }}>Plain Text</ToggleButton>
                 </ToggleButtonGroup>
                 {detail.remote_images_removed && bodyMode === 'html' && (
-                  <Typography sx={{ fontSize: '0.625rem', color: '#64748B' }}>
+                  <Typography sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-secondary)' }}>
                     Remote images were removed (they can track when an email is opened).
                   </Typography>
                 )}
               </Box>
               {bodyMode === 'html' && detail.body_html_safe ? <HtmlBody html={detail.body_html_safe} /> : (
-                <Box component="pre" sx={{ m: 0, p: 1.5, border: '1px solid #E2E8F0', borderRadius: 1, bgcolor: '#F8FAFC',
-                  fontSize: '0.75rem', fontFamily: 'inherit', whiteSpace: 'pre-wrap', wordBreak: 'break-word', minHeight: 120 }}>
+                <Box component="pre" sx={{ m: 0, p: 2, border: '1px solid var(--border-color)', borderRadius: 1, bgcolor: 'var(--bg-app)',
+                  fontSize: 'var(--font-base)', fontFamily: 'inherit', whiteSpace: 'pre-wrap', wordBreak: 'break-word', minHeight: 120 }}>
                   {detail.body || '(no text)'}
                 </Box>
               )}
@@ -398,7 +398,7 @@ function EmailDetail({ row, rows, onOpen, onBack, onChanged }) {
           )}
 
           {tab === 'attachments' && (detail.attachments.length === 0 ? (
-            <Typography sx={{ fontSize: '0.75rem', color: '#64748B' }}>No attachments.</Typography>
+            <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-secondary)' }}>No attachments.</Typography>
           ) : (
             <Table size="small">
               <TableHead><TableRow>
@@ -409,7 +409,7 @@ function EmailDetail({ row, rows, onOpen, onBack, onChanged }) {
                   <TableRow key={att.id}>
                     <TableCell sx={cellSx}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        {att.blocked ? <BlockOutlined sx={{ fontSize: 14, color: '#DC2626' }} /> : <AttachFileOutlined sx={{ fontSize: 14, color: '#64748B' }} />}
+                        {att.blocked ? <BlockOutlined sx={{ fontSize: 16, color: 'var(--danger-text)' }} /> : <AttachFileOutlined sx={{ fontSize: 16, color: 'var(--text-secondary)' }} />}
                         {att.name}{att.is_inline ? ' (inline)' : ''}
                       </Box>
                     </TableCell>
@@ -417,10 +417,10 @@ function EmailDetail({ row, rows, onOpen, onBack, onChanged }) {
                     <TableCell sx={cellSx}>{formatSize(att.size)}</TableCell>
                     <TableCell sx={cellSx} align="right">
                       {att.blocked ? (
-                        <Typography sx={{ fontSize: '0.6875rem', color: '#DC2626' }}>Blocked: {att.blocked_reason}</Typography>
+                        <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--danger-text)' }}>Blocked: {att.blocked_reason}</Typography>
                       ) : (
                         <Button size="small" onClick={() => download(() => mailLogService.downloadAttachment(att))}
-                          startIcon={<FileDownloadOutlined sx={{ fontSize: 14 }} />} sx={{ fontSize: '0.6875rem', textTransform: 'none' }}>
+                          startIcon={<FileDownloadOutlined sx={{ fontSize: 16 }} />} sx={{ fontSize: 'var(--font-sm)', textTransform: 'none' }}>
                           Download
                         </Button>
                       )}
@@ -432,7 +432,7 @@ function EmailDetail({ row, rows, onOpen, onBack, onChanged }) {
           ))}
 
           {tab === 'attempts' && (detail.attempts.length === 0 ? (
-            <Typography sx={{ fontSize: '0.75rem', color: '#64748B' }}>
+            <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-secondary)' }}>
               {detail.direction === 'incoming' ? 'Received emails have no delivery attempts.' : 'No delivery attempt yet.'}
             </Typography>
           ) : (
@@ -457,7 +457,7 @@ function EmailDetail({ row, rows, onOpen, onBack, onChanged }) {
           ))}
 
           {tab === 'routing' && (!detail.processing?.length ? (
-            <Typography sx={{ fontSize: '0.75rem', color: '#64748B' }}>No routing decision recorded.</Typography>
+            <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-secondary)' }}>No routing decision recorded.</Typography>
           ) : (
             <Table size="small">
               <TableHead><TableRow>
@@ -467,7 +467,7 @@ function EmailDetail({ row, rows, onOpen, onBack, onChanged }) {
                 {detail.processing.map((p) => (
                   <TableRow key={p.id}>
                     <TableCell sx={{ ...cellSx, whiteSpace: 'nowrap' }}>{formatDateTime(p.created_at)}</TableCell>
-                    <TableCell sx={{ ...cellSx, color: p.level === 'error' ? '#DC2626' : p.level === 'warning' ? '#B45309' : undefined }}>
+                    <TableCell sx={{ ...cellSx, color: p.level === 'error' ? 'var(--danger-text)' : p.level === 'warning' ? 'var(--warning-text)' : undefined }}>
                       {STEP_LABELS[p.step] || p.step}
                     </TableCell>
                     <TableCell sx={{ ...cellSx, whiteSpace: 'pre-wrap' }}>{p.details}</TableCell>
@@ -479,7 +479,7 @@ function EmailDetail({ row, rows, onOpen, onBack, onChanged }) {
 
           {tab === 'technical' && (
             <Box>
-              <Grid container spacing={1.5} sx={{ mb: 1.5 }}>
+              <Grid container spacing={2} sx={{ mb: 2 }}>
                 <Info label="Outgoing Server">{detail.outgoing_server_name}</Info>
                 <Info label="Incoming Server">{detail.incoming_server_name}</Info>
                 <Info label="Sending Attempts">{detail.attempt_count}</Info>
@@ -493,9 +493,9 @@ function EmailDetail({ row, rows, onOpen, onBack, onChanged }) {
               </Grid>
               <Box sx={{ display: 'flex', gap: 0.75 }}>
                 <Button size="small" variant="outlined" sx={actionButtonSx} onClick={showHeaders}
-                  startIcon={<CodeOutlined sx={{ fontSize: 15 }} />}>View Original Headers</Button>
+                  startIcon={<CodeOutlined sx={{ fontSize: 18 }} />}>View Original Headers</Button>
                 <Button size="small" variant="outlined" sx={actionButtonSx} onClick={() => download(() => mailLogService.downloadRaw(row.id))}
-                  startIcon={<FileDownloadOutlined sx={{ fontSize: 15 }} />}>Download Original (.eml)</Button>
+                  startIcon={<FileDownloadOutlined sx={{ fontSize: 18 }} />}>Download Original (.eml)</Button>
               </Box>
             </Box>
           )}
@@ -503,19 +503,19 @@ function EmailDetail({ row, rows, onOpen, onBack, onChanged }) {
       )}
 
       <Dialog open={Boolean(headers)} onClose={() => setHeaders(null)} maxWidth="md" fullWidth>
-        <DialogTitle sx={{ fontSize: '0.875rem', fontWeight: 700 }}>
+        <DialogTitle sx={{ fontSize: 'var(--font-md)', fontWeight: 700 }}>
           Original Headers{headers?.source === 'summary' ? ' (as built by ExoBook)' : ''}
         </DialogTitle>
         <DialogContent dividers>
-          <Box component="pre" sx={{ m: 0, fontSize: '0.6875rem', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{headers?.headers}</Box>
+          <Box component="pre" sx={{ m: 0, fontSize: 'var(--font-sm)', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{headers?.headers}</Box>
         </DialogContent>
         <DialogActions><Button onClick={() => setHeaders(null)} sx={{ textTransform: 'none' }}>Close</Button></DialogActions>
       </Dialog>
 
       <Dialog open={resendOpen} onClose={() => setResendOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontSize: '0.875rem', fontWeight: 700 }}>Send this email again?</DialogTitle>
+        <DialogTitle sx={{ fontSize: 'var(--font-md)', fontWeight: 700 }}>Send this email again?</DialogTitle>
         <DialogContent>
-          <DialogContentText sx={{ fontSize: '0.75rem' }}>
+          <DialogContentText sx={{ fontSize: 'var(--font-base)' }}>
             It was already sent{detail?.sent_at ? ` on ${formatDateTime(detail.sent_at)}` : ''}. Resending delivers a second
             copy to every recipient ({[detail?.email_to, detail?.email_cc, detail?.email_bcc].filter(Boolean).join(', ')}).
             The copy gets its own entry in the Email Logs.
@@ -599,7 +599,7 @@ export default function EmailLogs() {
       {health?.warnings?.length > 0 && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mb: 1 }}>
           {health.warnings.map((text) => (
-            <Alert key={text} severity="warning" sx={{ py: 0, fontSize: '0.75rem' }}>{text}</Alert>
+            <Alert key={text} severity="warning" sx={{ py: 0.75, fontSize: 'var(--font-base)' }}>{text}</Alert>
           ))}
         </Box>
       )}

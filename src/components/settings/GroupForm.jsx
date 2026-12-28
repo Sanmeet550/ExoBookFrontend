@@ -20,9 +20,9 @@ const PERMS = [
 ];
 const FOLLOWS = { perm_export: 'perm_read', perm_import: 'perm_create', perm_approve: 'perm_write',
   perm_validate: 'perm_write', perm_cancel: 'perm_write' };
-const inputSx = { style: { fontSize: '0.75rem' } };
-const cellSx = { fontSize: '0.6875rem', py: 0.25, px: 0.75 };
-const headSx = { fontSize: '0.625rem', fontWeight: 700, color: '#64748B', py: 0.5, px: 0.75 };
+const inputSx = { style: { fontSize: 'var(--font-base)' } };
+const cellSx = { fontSize: 'var(--font-sm)', py: 0.5, px: 0.75 };
+const headSx = { fontSize: 'var(--font-xs)', fontWeight: 700, color: 'var(--text-secondary)', py: 1, px: 0.75 };
 
 const toLine = (line) => ({
   id: line.id, name: line.name || '', model_id: line.model_id || '', domain: line.domain || '',
@@ -138,7 +138,7 @@ export default function GroupForm({ record, records, onNavigate, onNew, onBack, 
       model="res_groups"
       chatter={record?.id ? { model: 'res_groups', recordId: record.id, refreshKey: record } : null}
     >
-      <Grid container spacing={2} sx={{ mb: 1.5 }}>
+      <Grid container spacing={2.5} sx={{ mb: 2 }}>
         <Grid item xs={12} sm={6}>
           <TextField fullWidth size="small" required label="Group Name" value={form.name}
             onChange={(e) => set({ name: e.target.value })} inputProps={inputSx} InputLabelProps={inputSx} />
@@ -166,9 +166,9 @@ export default function GroupForm({ record, records, onNavigate, onNew, onBack, 
         </Grid>
       </Grid>
 
-      <Tabs value={tab} onChange={(_, value) => setTab(value)} sx={{ minHeight: 32, borderBottom: '1px solid #E2E8F0', mb: 1.5 }}>
+      <Tabs value={tab} onChange={(_, value) => setTab(value)} sx={{ minHeight: 44, borderBottom: '1px solid var(--border-color)', mb: 2 }}>
         {[`Users (${form.user_ids.length})`, 'Dependencies', `Access Rights (${form.lines.length})`].map((label) => (
-          <Tab key={label} label={label} sx={{ minHeight: 32, py: 0.5, fontSize: '0.72rem', textTransform: 'none' }} />
+          <Tab key={label} label={label} sx={{ minHeight: 44, py: 0.5, fontSize: 'var(--font-sm)', textTransform: 'none' }} />
         ))}
       </Tabs>
 
@@ -192,11 +192,11 @@ export default function GroupForm({ record, records, onNavigate, onNew, onBack, 
             helperText="Users of this group automatically get these groups too."
           />
           <Box>
-            <Typography sx={{ fontSize: '0.65rem', color: '#64748B', mb: 0.5 }}>Implying groups (they include this one)</Typography>
+            <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', mb: 0.5 }}>Implying groups (they include this one)</Typography>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-              {implying.length === 0 && <Typography sx={{ fontSize: '0.6875rem', color: '#94A3B8' }}>None</Typography>}
+              {implying.length === 0 && <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-muted)' }}>None</Typography>}
               {implying.map((g) => (
-                <Chip key={g.id} size="small" label={g.full_name || g.name} sx={{ height: 20, fontSize: '0.625rem' }} />
+                <Chip key={g.id} size="small" label={g.full_name || g.name} sx={{ height: 24, fontSize: 'var(--font-xs)' }} />
               ))}
             </Box>
           </Box>
@@ -205,11 +205,11 @@ export default function GroupForm({ record, records, onNavigate, onNew, onBack, 
 
       {tab === 2 && (
         <Box>
-          <Typography sx={{ fontSize: '0.65rem', color: '#64748B', mb: 0.75 }}>
+          <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', mb: 0.75 }}>
             Permissions of this group: the ticked operations on the model, for the records the domain matches
             (empty: every record). Permissions add up (or); restrictions without group (Settings &gt; Access Rules) limit everyone.
           </Typography>
-          <Box sx={{ border: '1px solid #E2E8F0', borderRadius: '4px', overflowX: 'auto' }}>
+          <Box sx={{ border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', overflowX: 'auto' }}>
             <Table size="small">
               <TableHead>
                 <TableRow>
@@ -241,13 +241,13 @@ export default function GroupForm({ record, records, onNavigate, onNew, onBack, 
                     <TableCell sx={cellSx}>
                       <TextField variant="standard" fullWidth value={line.domain} placeholder="every record"
                         onChange={(e) => setLine(index, { domain: e.target.value })}
-                        inputProps={{ style: { fontSize: '0.6875rem', fontFamily: 'monospace' } }} />
+                        inputProps={{ style: { fontSize: 'var(--font-sm)', fontFamily: 'monospace' } }} />
                     </TableCell>
                     <TableCell sx={cellSx} align="right">
                       <Tooltip title="Remove line">
                         <IconButton size="small" aria-label={`Remove ${line.name}`}
                           onClick={() => set({ lines: form.lines.filter((_, i) => i !== index) })}>
-                          <DeleteIcon sx={{ fontSize: 16 }} />
+                          <DeleteIcon sx={{ fontSize: 18 }} />
                         </IconButton>
                       </Tooltip>
                     </TableCell>
@@ -256,7 +256,7 @@ export default function GroupForm({ record, records, onNavigate, onNew, onBack, 
               </TableBody>
             </Table>
           </Box>
-          <Button size="small" sx={{ mt: 0.75, textTransform: 'none', fontSize: '0.72rem' }}
+          <Button size="small" sx={{ mt: 0.75, textTransform: 'none', fontSize: 'var(--font-sm)' }}
             onClick={() => set({ lines: [...form.lines, toLine({ perm_read: true })] })}>
             Add a line
           </Button>

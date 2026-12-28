@@ -18,9 +18,8 @@ import {
   SupportAgentOutlined,
   AdminPanelSettingsOutlined,
   ShoppingCartOutlined,
-  ExpandLess,
   ExpandMore,
-  FiberManualRecord,
+  FactCheckOutlined,
   CorporateFare,
   WarehouseOutlined,
   BadgeOutlined,
@@ -30,26 +29,40 @@ import {
   AccountTreeOutlined,
   AppsOutlined,
 } from '@mui/icons-material';
+import { HEADER_HEIGHT, SIDEBAR_COLLAPSED_WIDTH, SIDEBAR_EXPANDED_WIDTH } from '../theme/tokens';
 
 const iconMap = {
-  MonetizationOnOutlined: <MonetizationOnOutlined sx={{ fontSize: 18 }} />,
-  FolderSpecialOutlined: <FolderSpecialOutlined sx={{ fontSize: 18 }} />,
-  TrendingUpOutlined: <TrendingUpOutlined sx={{ fontSize: 18 }} />,
-  SupportAgentOutlined: <SupportAgentOutlined sx={{ fontSize: 18 }} />,
-  AdminPanelSettingsOutlined: <AdminPanelSettingsOutlined sx={{ fontSize: 18 }} />,
-  ShoppingCartOutlined: <ShoppingCartOutlined sx={{ fontSize: 18 }} />,
+  MonetizationOnOutlined,
+  FolderSpecialOutlined,
+  TrendingUpOutlined,
+  SupportAgentOutlined,
+  AdminPanelSettingsOutlined,
+  ShoppingCartOutlined,
   // Icons the application registry may give to menus (backend manifests)
-  WarehouseOutlined: <WarehouseOutlined sx={{ fontSize: 18 }} />,
-  BadgeOutlined: <BadgeOutlined sx={{ fontSize: 18 }} />,
-  ContactsOutlined: <ContactsOutlined sx={{ fontSize: 18 }} />,
-  AccountBalanceOutlined: <AccountBalanceOutlined sx={{ fontSize: 18 }} />,
-  PrecisionManufacturingOutlined: <PrecisionManufacturingOutlined sx={{ fontSize: 18 }} />,
-  AccountTreeOutlined: <AccountTreeOutlined sx={{ fontSize: 18 }} />,
-  AppsOutlined: <AppsOutlined sx={{ fontSize: 18 }} />,
+  WarehouseOutlined,
+  BadgeOutlined,
+  ContactsOutlined,
+  AccountBalanceOutlined,
+  PrecisionManufacturingOutlined,
+  AccountTreeOutlined,
+  FactCheckOutlined,
+  AppsOutlined,
 };
 
-export const SIDEBAR_EXPANDED_WIDTH = 220;
-export const SIDEBAR_COLLAPSED_WIDTH = 56;
+export { SIDEBAR_EXPANDED_WIDTH, SIDEBAR_COLLAPSED_WIDTH };
+
+// A caption above these menus: business modules first, then what administrators set up. The order of the
+// menus stays the registry's.
+const ADMIN_MENUS = ['master', 'settings'];
+const sectionOf = (menuId) => (ADMIN_MENUS.includes(menuId) ? 'Administration' : 'Modules');
+
+const ink = { idle: 'rgba(255, 255, 255, 0.74)', faint: 'rgba(255, 255, 255, 0.5)', line: 'rgba(255, 255, 255, 0.1)' };
+// "You are here": the yellow marker on the left edge of the active entry.
+const marker = {
+  content: '""', position: 'absolute', left: 0, top: 9, bottom: 9, width: 3,
+  borderRadius: '0 3px 3px 0', backgroundColor: 'var(--color-secondary)',
+};
+const captionSx = { fontSize: 'var(--font-xs)', fontWeight: 500, color: ink.faint };
 
 // Hover intent: a short delay before expanding (passing over the sidebar does not open it) and before
 // collapsing (a brief slip off the edge does not close it).
@@ -64,7 +77,8 @@ const HOVER_COLLAPSE_DELAY = 180;
  *   (the space it takes in the layout stays the collapsed width, so the content never shifts), and
  *   collapses again when the pointer leaves. Expanded with the toggle button, it stays expanded.
  * - Smooth transition between states
- * - Brand styling (#262755, #fdd53d)
+ * - Small screens (`isMobile`): hidden until opened, then over the page with a backdrop (MainLayout)
+ * - Brand styling: navy surface, yellow marker on the active entry
  */
 export default function Sidebar({
   menuConfig,
@@ -74,14 +88,15 @@ export default function Sidebar({
   expandedMenus,
   onToggleMenu,
   onSelectSubmenu,
+  isMobile = false,
 }) {
   const [isHovered, setIsHovered] = useState(false);
   const hoverTimer = useRef(null);
   // Shown expanded: pinned open with the toggle button, or hovered while collapsed.
   const expanded = isSidebarOpen || isHovered;
-  const isOverlay = !isSidebarOpen && isHovered;
+  const isOverlay = isMobile ? isSidebarOpen : !isSidebarOpen && isHovered;
   // Space in the layout: only the pinned state counts, so hovering never moves the main content.
-  const layoutWidth = isSidebarOpen ? SIDEBAR_EXPANDED_WIDTH : SIDEBAR_COLLAPSED_WIDTH;
+  const layoutWidth = isMobile ? 0 : isSidebarOpen ? SIDEBAR_EXPANDED_WIDTH : SIDEBAR_COLLAPSED_WIDTH;
   const currentWidth = expanded ? SIDEBAR_EXPANDED_WIDTH : SIDEBAR_COLLAPSED_WIDTH;
 
   const scheduleHover = (value, delay) => {
@@ -110,109 +125,101 @@ export default function Sidebar({
         boxSizing: 'border-box',
         '& .MuiDrawer-paper': {
           width: currentWidth,
-          transition: 'width 0.22s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.22s ease',
-          boxShadow: isOverlay ? '4px 0 18px rgba(15, 23, 42, 0.28)' : 'none',
+          transform: isMobile && !isSidebarOpen ? 'translateX(-100%)' : 'none',
+          visibility: isMobile && !isSidebarOpen ? 'hidden' : 'visible',
+          transition: 'width 0.22s cubic-bezier(0.4, 0, 0.2, 1), transform 0.22s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.22s, box-shadow 0.22s ease',
+          boxShadow: isOverlay ? '8px 0 32px rgba(27, 28, 61, 0.32)' : 'none',
           boxSizing: 'border-box',
-          backgroundColor: '#262755', // Brand Navy
-          color: '#F8FAFC',
-          borderRight: '1px solid rgba(255, 255, 255, 0.08)',
-          overflowX: 'hidden',
+          backgroundColor: 'var(--color-primary)',
+          color: 'var(--text-inverse)',
+          borderRight: 'none',
+          overflow: 'hidden', // the menu list scrolls, the brand stays
           zIndex: (theme) => theme.zIndex.drawer + 2,
         },
       }}
     >
-      {/* Brand Header */}
+      {/* Brand */}
       <Box
         sx={{
-          height: 42,
-          px: expanded ? 1.5 : 0.8,
+          height: HEADER_HEIGHT,
+          flexShrink: 0,
+          px: 2.25,
           display: 'flex',
           alignItems: 'center',
-          justifyContent: expanded ? 'flex-start' : 'center',
-          gap: 1.2,
-          bgcolor: '#1B1C3D',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+          gap: 1.5,
+          borderBottom: `1px solid ${ink.line}`,
         }}
       >
-        <CorporateFare sx={{ color: '#fdd53d', fontSize: 20 }} />
+        <Box
+          sx={{
+            width: 36, height: 36, flexShrink: 0, borderRadius: 'var(--radius-md)', bgcolor: 'var(--color-secondary)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}
+        >
+          <CorporateFare sx={{ color: 'var(--color-primary)', fontSize: 21 }} />
+        </Box>
         {expanded && (
           <Box sx={{ overflow: 'hidden' }}>
-            <Typography
-              sx={{
-                fontWeight: 800,
-                letterSpacing: '0.06em',
-                color: '#FFFFFF',
-                lineHeight: 1.1,
-                fontSize: '0.78rem',
-              }}
-            >
-              EXOBOOK
+            <Typography sx={{ fontWeight: 700, letterSpacing: '-0.01em', color: 'var(--text-inverse)', lineHeight: 1.2, fontSize: 'var(--font-xl)' }}>
+              ExoBook
             </Typography>
-            <Typography sx={{ color: 'rgba(253, 213, 61, 0.85)', fontSize: '0.52rem', letterSpacing: '0.08em', fontWeight: 600 }}>
-              ENTERPRISE ERP
-            </Typography>
+            <Typography sx={{ ...captionSx, lineHeight: 1.3 }}>Enterprise ERP</Typography>
           </Box>
         )}
       </Box>
 
       {/* Menus */}
-      <List sx={{ px: 0.8, py: 1 }}>
-        {menuConfig.map((item) => {
+      <List
+        component="nav"
+        aria-label="Main navigation"
+        sx={{
+          px: 1.5, py: 1.5, flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden',
+          scrollbarWidth: 'thin', scrollbarColor: 'rgba(255, 255, 255, 0.22) transparent',
+        }}
+      >
+        {menuConfig.map((item, itemIndex) => {
           const isSelected = activeMenuId === item.id;
           const isExpanded = Boolean(expandedMenus[item.id]) && expanded;
           const hasChildren = item.hasSubmenu && item.submenus?.length > 0;
+          const Icon = iconMap[item.icon] || FolderSpecialOutlined;
+          const section = sectionOf(item.id);
+          const startsSection = itemIndex === 0 || sectionOf(menuConfig[itemIndex - 1].id) !== section;
 
           const buttonContent = (
             <ListItemButton
               onClick={() => onToggleMenu(item, { expanded })}
+              aria-label={item.label}
+              aria-expanded={hasChildren ? isExpanded : undefined}
+              aria-current={isSelected && !hasChildren ? 'page' : undefined}
               sx={{
-                borderRadius: '5px',
-                py: 0.6,
-                px: expanded ? 1 : 0.8,
-                minHeight: 32,
-                justifyContent: expanded ? 'initial' : 'center',
-                backgroundColor:
-                  isSelected && !hasChildren
-                    ? '#fdd53d'
-                    : isSelected
-                    ? 'rgba(253, 213, 61, 0.12)'
-                    : 'transparent',
-                color: isSelected && !hasChildren ? '#262755' : isSelected ? '#fdd53d' : '#CBD5E1',
-                '&:hover': {
-                  backgroundColor:
-                    isSelected && !hasChildren
-                      ? '#e6be27'
-                      : 'rgba(255, 255, 255, 0.08)',
-                  color: isSelected && !hasChildren ? '#262755' : '#FFFFFF',
-                },
+                position: 'relative',
+                minHeight: 42,
+                px: 1.75,
+                py: 0.75,
+                borderRadius: 'var(--radius-md)',
+                color: isSelected ? 'var(--text-inverse)' : ink.idle,
+                backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.12)' : 'transparent',
+                transition: 'background-color 0.15s ease, color 0.15s ease',
+                '&::before': isSelected ? marker : undefined,
+                '&:hover': { backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.07)', color: 'var(--text-inverse)' },
+                '&.Mui-focusVisible': { outline: '2px solid var(--color-secondary)', outlineOffset: -2 },
               }}
             >
-              <ListItemIcon
-                sx={{
-                  minWidth: 0,
-                  mr: expanded ? 1.2 : 'auto',
-                  justifyContent: 'center',
-                  color: isSelected && !hasChildren ? '#262755' : isSelected ? '#fdd53d' : '#CBD5E1',
-                }}
-              >
-                {iconMap[item.icon] || <FolderSpecialOutlined sx={{ fontSize: 18 }} />}
+              <ListItemIcon sx={{ minWidth: 0, mr: expanded ? 1.5 : 0, color: isSelected ? 'var(--color-secondary)' : 'inherit' }}>
+                <Icon sx={{ fontSize: 20 }} />
               </ListItemIcon>
 
               {expanded && (
                 <>
                   <ListItemText
                     primary={item.label}
-                    primaryTypographyProps={{
-                      fontSize: '0.72rem',
-                      fontWeight: isSelected ? 600 : 500,
-                    }}
+                    primaryTypographyProps={{ fontSize: 'var(--font-base)', fontWeight: isSelected ? 600 : 500, noWrap: true }}
                   />
-                  {hasChildren &&
-                    (isExpanded ? (
-                      <ExpandLess sx={{ fontSize: 15, color: '#94A3B8' }} />
-                    ) : (
-                      <ExpandMore sx={{ fontSize: 15, color: '#64748B' }} />
-                    ))}
+                  {hasChildren && (
+                    <ExpandMore
+                      sx={{ fontSize: 18, color: ink.faint, transition: 'transform 0.2s ease', transform: isExpanded ? 'rotate(180deg)' : 'none' }}
+                    />
+                  )}
                 </>
               )}
             </ListItemButton>
@@ -220,9 +227,14 @@ export default function Sidebar({
 
           return (
             <React.Fragment key={item.id}>
-              <ListItem disablePadding sx={{ mb: 0.3 }}>
+              {startsSection && (expanded ? (
+                <Typography component="div" sx={{ ...captionSx, px: 1.75, pt: itemIndex === 0 ? 0.5 : 2.25, pb: 0.75 }}>{section}</Typography>
+              ) : (
+                itemIndex > 0 && <Box sx={{ height: '1px', bgcolor: ink.line, mx: 1, my: 1.25 }} />
+              ))}
+              <ListItem component="div" disablePadding sx={{ mb: 0.5 }}>
                 {!expanded ? (
-                  <Tooltip title={item.label} placement="right">
+                  <Tooltip title={item.label} placement="right" arrow>
                     {buttonContent}
                   </Tooltip>
                 ) : (
@@ -233,7 +245,7 @@ export default function Sidebar({
               {/* Submenus (Accordion) */}
               {hasChildren && expanded && (
                 <Collapse in={isExpanded} timeout="auto" unmountOnExit>
-                  <List component="div" disablePadding sx={{ pl: 2, pb: 0.3 }}>
+                  <List component="div" disablePadding sx={{ ml: 2.9, pl: 1.25, mb: 1.25, borderLeft: `1px solid ${ink.line}` }}>
                     {item.submenus.map((sub, index) => {
                       const isSubSelected = activeSubmenuId === sub.id;
                       // Optional group heading (menuConfig `group`), shown above the first entry of each group,
@@ -242,43 +254,37 @@ export default function Sidebar({
 
                       return (
                         <React.Fragment key={sub.id}>
-                        {showGroup && (
-                          <Typography
-                            component="div"
-                            sx={{ px: 1, pt: 1, pb: 0.4, fontSize: '0.5625rem', fontWeight: 700, letterSpacing: '0.06em',
-                              textTransform: 'uppercase', color: '#64748B' }}
-                          >
-                            {sub.group}
-                          </Typography>
-                        )}
-                        <ListItem disablePadding sx={{ mb: 0.2 }}>
-                          <ListItemButton
-                            onClick={() => onSelectSubmenu(item, sub)}
-                            sx={{
-                              borderRadius: '4px',
-                              py: 0.45,
-                              px: 1,
-                              minHeight: 26,
-                              backgroundColor: isSubSelected ? '#fdd53d' : 'transparent',
-                              color: isSubSelected ? '#262755' : '#CBD5E1',
-                              '&:hover': {
-                                backgroundColor: isSubSelected ? '#e6be27' : 'rgba(255, 255, 255, 0.06)',
-                                color: isSubSelected ? '#262755' : '#FFFFFF',
-                              },
-                            }}
-                          >
-                            <ListItemIcon sx={{ minWidth: 16, color: isSubSelected ? '#262755' : '#64748B' }}>
-                              <FiberManualRecord sx={{ fontSize: 4 }} />
-                            </ListItemIcon>
-                            <ListItemText
-                              primary={sub.label}
-                              primaryTypographyProps={{
-                                fontSize: '0.6875rem',
-                                fontWeight: isSubSelected ? 600 : 400,
+                          {showGroup && (
+                            <Typography component="div" sx={{ ...captionSx, px: 1.25, pt: index === 0 ? 0.25 : 1.5, pb: 0.5 }}>
+                              {sub.group}
+                            </Typography>
+                          )}
+                          <ListItem component="div" disablePadding sx={{ mb: 0.25 }}>
+                            <ListItemButton
+                              onClick={() => onSelectSubmenu(item, sub)}
+                              aria-current={isSubSelected ? 'page' : undefined}
+                              title={sub.label}
+                              sx={{
+                                minHeight: 34,
+                                px: 1.25,
+                                py: 0.5,
+                                borderRadius: 'var(--radius-sm)',
+                                color: isSubSelected ? 'var(--color-secondary)' : ink.idle,
+                                backgroundColor: isSubSelected ? 'rgba(253, 213, 61, 0.12)' : 'transparent',
+                                transition: 'background-color 0.15s ease, color 0.15s ease',
+                                '&:hover': {
+                                  backgroundColor: isSubSelected ? 'rgba(253, 213, 61, 0.18)' : 'rgba(255, 255, 255, 0.07)',
+                                  color: isSubSelected ? 'var(--color-secondary)' : 'var(--text-inverse)',
+                                },
+                                '&.Mui-focusVisible': { outline: '2px solid var(--color-secondary)', outlineOffset: -2 },
                               }}
-                            />
-                          </ListItemButton>
-                        </ListItem>
+                            >
+                              <ListItemText
+                                primary={sub.label}
+                                primaryTypographyProps={{ fontSize: 'var(--font-sm)', fontWeight: isSubSelected ? 600 : 400, noWrap: true }}
+                              />
+                            </ListItemButton>
+                          </ListItem>
                         </React.Fragment>
                       );
                     })}

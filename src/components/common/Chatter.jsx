@@ -52,13 +52,13 @@ const FILTERS = [
 ];
 
 const TYPE_STYLES = {
-  field_change: { label: 'Field changes', color: '#475569', bg: '#F1F5F9', border: '#E2E8F0' },
-  log_note: { label: 'Log note · internal', color: '#92400E', bg: '#FFFBEB', border: '#FDE68A' },
-  message_internal: { label: 'Message · internal', color: '#1E40AF', bg: '#EFF6FF', border: '#BFDBFE' },
-  message_public: { label: 'Message · customer-facing', color: '#065F46', bg: '#ECFDF5', border: '#A7F3D0' },
+  field_change: { label: 'Field changes', color: 'var(--text-body)', bg: 'var(--bg-subtle)', border: 'var(--border-color)' },
+  log_note: { label: 'Log note · internal', color: 'var(--warning-text)', bg: 'var(--warning-soft)', border: 'var(--warning-border)' },
+  message_internal: { label: 'Message · internal', color: 'var(--info-text)', bg: 'var(--info-soft)', border: 'var(--info-border)' },
+  message_public: { label: 'Message · customer-facing', color: 'var(--success-text)', bg: 'var(--success-soft)', border: 'var(--success-border)' },
   email_incoming: { label: 'Email received', color: '#5B21B6', bg: '#F5F3FF', border: '#DDD6FE' },
-  email_outgoing: { label: 'Email sent', color: '#1D4ED8', bg: '#F8FAFF', border: '#C7D2FE' },
-  activity_done: { label: 'Activity done', color: '#047857', bg: '#F0FDF4', border: '#BBF7D0' },
+  email_outgoing: { label: 'Email sent', color: 'var(--info-text)', bg: 'var(--info-soft)', border: 'var(--info-border)' },
+  activity_done: { label: 'Activity done', color: 'var(--success-text)', bg: 'var(--success-soft)', border: 'var(--success-border)' },
 };
 
 const EMAIL_STATUS = {
@@ -77,8 +77,8 @@ const REFRESH_WHILE_PENDING_MS = 5000;
 const MAX_FILE_MB = 25;
 const COLLAPSED_CHANGES = 5;
 const PREVIEW_CHARS = 400;
-const smallButton = { height: 26, fontSize: '0.6875rem', textTransform: 'none' };
-const fieldProps = { size: 'small', InputProps: { sx: { fontSize: '0.75rem' } }, InputLabelProps: { sx: { fontSize: '0.75rem' } } };
+const smallButton = { height: 32, fontSize: 'var(--font-sm)', textTransform: 'none' };
+const fieldProps = { size: 'small', InputProps: { sx: { fontSize: 'var(--font-base)' } }, InputLabelProps: { sx: { fontSize: 'var(--font-sm)' } } };
 
 const styleOf = (activity) =>
   TYPE_STYLES[activity.activity_type === 'message' ? (activity.is_internal ? 'message_internal' : 'message_public') : activity.activity_type]
@@ -104,9 +104,9 @@ function ToggleButton({ active, label, onClick }) {
       onClick={onClick}
       sx={{
         ...smallButton,
-        backgroundColor: active ? '#262755' : 'transparent',
-        color: active ? '#FFFFFF' : '#475569',
-        '&:hover': { backgroundColor: active ? '#1B1C3D' : 'rgba(0,0,0,0.04)' },
+        backgroundColor: active ? 'var(--color-primary-soft)' : 'transparent',
+        color: active ? 'var(--color-primary)' : 'var(--text-secondary)',
+        '&:hover': { backgroundColor: active ? 'var(--color-primary-soft)' : 'var(--bg-subtle)' },
       }}
     >
       {label}
@@ -120,21 +120,21 @@ function FieldChanges({ values }) {
   return (
     <Box>
       {visible.map((change) => (
-        <Box key={change.field_name} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', fontSize: '0.75rem', mb: 0.25 }}>
-          <Typography component="span" sx={{ fontSize: 'inherit', fontWeight: 700, color: '#0F172A', minWidth: 110 }}>
+        <Box key={change.field_name} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', fontSize: 'var(--font-base)', mb: 0.25 }}>
+          <Typography component="span" sx={{ fontSize: 'inherit', fontWeight: 700, color: 'var(--text-primary)', minWidth: 110 }}>
             {change.field_label}
           </Typography>
-          <Typography component="span" sx={{ fontSize: 'inherit', color: '#64748B', wordBreak: 'break-word' }}>
+          <Typography component="span" sx={{ fontSize: 'inherit', color: 'var(--text-secondary)', wordBreak: 'break-word' }}>
             {formatValue(change.old_value, change.field_type)}
           </Typography>
-          <Typography component="span" sx={{ fontSize: 'inherit', color: '#94A3B8' }}>→</Typography>
-          <Typography component="span" sx={{ fontSize: 'inherit', color: '#0F172A', fontWeight: 600, wordBreak: 'break-word' }}>
+          <Typography component="span" sx={{ fontSize: 'inherit', color: 'var(--text-muted)' }}>→</Typography>
+          <Typography component="span" sx={{ fontSize: 'inherit', color: 'var(--text-primary)', fontWeight: 600, wordBreak: 'break-word' }}>
             {formatValue(change.new_value, change.field_type)}
           </Typography>
         </Box>
       ))}
       {values.length > COLLAPSED_CHANGES && (
-        <Button size="small" onClick={() => setExpanded((current) => !current)} sx={{ ...smallButton, height: 20, p: 0, color: '#475569' }}>
+        <Button size="small" onClick={() => setExpanded((current) => !current)} sx={{ ...smallButton, height: 24, p: 0, color: 'var(--text-body)' }}>
           {expanded ? 'Show less' : `Show ${values.length - COLLAPSED_CHANGES} more`}
         </Button>
       )}
@@ -151,11 +151,11 @@ function Attachments({ items, onDownload }) {
         <Tooltip key={att.id} title={att.blocked ? `Blocked: ${att.blocked_reason}` : 'Download'}>
           <Chip
             size="small"
-            icon={att.blocked ? <BlockOutlined sx={{ fontSize: 14 }} /> : <AttachFileOutlined sx={{ fontSize: 14 }} />}
+            icon={att.blocked ? <BlockOutlined sx={{ fontSize: 16 }} /> : <AttachFileOutlined sx={{ fontSize: 16 }} />}
             label={`${att.name} · ${formatSize(att.size)}`}
             onClick={att.blocked ? undefined : () => onDownload(att)}
-            sx={{ height: 22, fontSize: '0.625rem', bgcolor: '#FFFFFF', border: '1px solid #E2E8F0',
-              color: att.blocked ? '#DC2626' : '#334155' }}
+            sx={{ height: 26, fontSize: 'var(--font-xs)', bgcolor: 'var(--bg-card)', border: '1px solid var(--border-color)',
+              color: att.blocked ? 'var(--danger-text)' : 'var(--text-body)' }}
           />
         </Tooltip>
       ))}
@@ -170,7 +170,7 @@ function PendingFiles({ files, onRemove }) {
     <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 0.75 }}>
       {files.map((file, index) => (
         <Chip key={`${file.name}-${index}`} size="small" label={`${file.name} · ${formatSize(file.size)}`}
-          onDelete={() => onRemove(index)} sx={{ height: 22, fontSize: '0.625rem' }} />
+          onDelete={() => onRemove(index)} sx={{ height: 26, fontSize: 'var(--font-xs)' }} />
       ))}
     </Box>
   );
@@ -188,7 +188,7 @@ function AttachButton({ onFiles, onError, disabled }) {
     <>
       <input ref={input} type="file" multiple hidden onChange={(e) => { pick([...e.target.files]); e.target.value = ''; }} />
       <Button size="small" disabled={disabled} onClick={() => input.current?.click()}
-        startIcon={<AttachFileOutlined sx={{ fontSize: 15 }} />} sx={{ ...smallButton, color: '#475569' }}>
+        startIcon={<AttachFileOutlined sx={{ fontSize: 18 }} />} sx={{ ...smallButton, color: 'var(--text-body)' }}>
         Attach
       </Button>
     </>
@@ -217,30 +217,30 @@ function ActivityItem({ activity, onEdit, onDelete, onDownload, onConversation }
 
   return (
     <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
-      <Avatar sx={{ width: 26, height: 26, fontSize: '0.625rem', bgcolor: activity.activity_type === 'email_incoming' ? '#6D28D9' : '#262755' }}>
+      <Avatar sx={{ width: 26, height: 26, fontSize: 'var(--font-xs)', bgcolor: activity.activity_type === 'email_incoming' ? '#6D28D9' : 'var(--color-primary)' }}>
         {initials(author)}
       </Avatar>
-      <Box sx={{ flexGrow: 1, minWidth: 0, p: 1.25, borderRadius: '6px', border: `1px solid ${style.border}`, bgcolor: style.bg }}>
+      <Box sx={{ flexGrow: 1, minWidth: 0, p: 2, borderRadius: 'var(--radius-md)', border: `1px solid ${style.border}`, bgcolor: style.bg }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5, flexWrap: 'wrap' }}>
-          <Typography sx={{ fontSize: '0.6875rem', fontWeight: 700, color: '#0F172A' }}>
+          <Typography sx={{ fontSize: 'var(--font-sm)', fontWeight: 700, color: 'var(--text-primary)' }}>
             {isFieldChange ? `Changes made by ${author}` : author}
           </Typography>
-          <Chip size="small" label={style.label} sx={{ height: 18, fontSize: '0.5625rem', fontWeight: 700, color: style.color, bgcolor: '#FFFFFF', border: `1px solid ${style.border}` }} />
+          <Chip size="small" label={style.label} sx={{ height: 22, fontSize: 'var(--font-2xs)', fontWeight: 700, color: style.color, bgcolor: 'var(--bg-card)', border: `1px solid ${style.border}` }} />
           {status && activity.activity_type === 'email_outgoing' && (
-            <Chip size="small" color={status.color} label={status.label} sx={{ height: 18, fontSize: '0.5625rem', fontWeight: 700 }} />
+            <Chip size="small" color={status.color} label={status.label} sx={{ height: 22, fontSize: 'var(--font-2xs)', fontWeight: 700 }} />
           )}
-          <Typography sx={{ fontSize: '0.625rem', color: '#94A3B8', ml: 'auto' }}>{formatDateTime(activity.created_at)}</Typography>
+          <Typography sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-muted)', ml: 'auto' }}>{formatDateTime(activity.created_at)}</Typography>
           {activity.can_edit && draft === null && (
             <>
-              <Tooltip title="Edit"><IconButton size="small" onClick={() => setDraft(activity.body || '')} sx={{ p: 0.25 }}><EditOutlined sx={{ fontSize: 14 }} /></IconButton></Tooltip>
-              <Tooltip title="Delete"><IconButton size="small" onClick={() => onDelete(activity)} sx={{ p: 0.25 }}><DeleteOutline sx={{ fontSize: 14 }} /></IconButton></Tooltip>
+              <Tooltip title="Edit"><IconButton size="small" onClick={() => setDraft(activity.body || '')} sx={{ p: 0.25 }}><EditOutlined sx={{ fontSize: 16 }} /></IconButton></Tooltip>
+              <Tooltip title="Delete"><IconButton size="small" onClick={() => onDelete(activity)} sx={{ p: 0.25 }}><DeleteOutline sx={{ fontSize: 16 }} /></IconButton></Tooltip>
             </>
           )}
         </Box>
 
-        {activity.subject && <Typography sx={{ fontSize: '0.75rem', fontWeight: 700 }}>{activity.subject}</Typography>}
+        {activity.subject && <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 700 }}>{activity.subject}</Typography>}
         {isEmail && (
-          <Typography sx={{ fontSize: '0.625rem', color: '#64748B', mb: 0.5, wordBreak: 'break-word' }}>
+          <Typography sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-secondary)', mb: 0.5, wordBreak: 'break-word' }}>
             From {activity.email_from || '—'} · To {activity.email_to || '—'}
             {activity.email_cc ? ` · Cc ${activity.email_cc}` : ''}
             {activity.email_bcc ? ` · Bcc ${activity.email_bcc}` : ''}
@@ -248,7 +248,7 @@ function ActivityItem({ activity, onEdit, onDelete, onDownload, onConversation }
         )}
         {isEmail && activity.email_error && (
           <Alert severity={['failed', 'bounced'].includes(activity.email_status) ? 'error' : 'warning'}
-            sx={{ py: 0, mb: 0.5, fontSize: '0.6875rem' }}>
+            sx={{ py: 0.75, mb: 0.5, fontSize: 'var(--font-sm)' }}>
             {activity.email_error}
           </Alert>
         )}
@@ -256,20 +256,20 @@ function ActivityItem({ activity, onEdit, onDelete, onDownload, onConversation }
 
         {draft !== null ? (
           <Box>
-            <TextField fullWidth multiline minRows={2} size="small" value={draft} onChange={(e) => setDraft(e.target.value)} InputProps={{ sx: { fontSize: '0.75rem', bgcolor: '#FFFFFF' } }} />
+            <TextField fullWidth multiline minRows={2} size="small" value={draft} onChange={(e) => setDraft(e.target.value)} InputProps={{ sx: { fontSize: 'var(--font-base)', bgcolor: 'var(--bg-card)' } }} />
             <Box sx={{ display: 'flex', gap: 0.5, mt: 0.5 }}>
-              <Button size="small" variant="contained" disabled={!draft.trim()} onClick={saveDraft} sx={{ ...smallButton, backgroundColor: '#262755' }}>Save</Button>
-              <Button size="small" onClick={() => setDraft(null)} sx={{ ...smallButton, color: '#64748B' }}>Cancel</Button>
+              <Button size="small" variant="contained" disabled={!draft.trim()} onClick={saveDraft} sx={{ ...smallButton, backgroundColor: 'var(--color-primary)' }}>Save</Button>
+              <Button size="small" onClick={() => setDraft(null)} sx={{ ...smallButton, color: 'var(--text-secondary)' }}>Cancel</Button>
             </Box>
           </Box>
         ) : (
           text && (
             <Box>
-              <Typography sx={{ fontSize: '0.75rem', color: '#334155', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+              <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-body)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                 {long && !expanded ? `${text.slice(0, PREVIEW_CHARS)}…` : text}
               </Typography>
               {long && (
-                <Link component="button" onClick={() => setExpanded((v) => !v)} sx={{ fontSize: '0.625rem' }}>
+                <Link component="button" onClick={() => setExpanded((v) => !v)} sx={{ fontSize: 'var(--font-xs)' }}>
                   {expanded ? 'Show less' : 'Show the whole email'}
                 </Link>
               )}
@@ -281,10 +281,10 @@ function ActivityItem({ activity, onEdit, onDelete, onDownload, onConversation }
           <Box sx={{ display: 'flex', gap: 0.25, mt: 0.75, flexWrap: 'wrap' }}>
             {[['reply', 'Reply', ReplyOutlined], ['reply_all', 'Reply all', ReplyAllOutlined], ['forward', 'Forward', ForwardOutlined]].map(([mode, label, Icon]) => (
               <Button key={mode} size="small" onClick={() => onConversation(activity, mode)}
-                startIcon={<Icon sx={{ fontSize: 14 }} />} sx={{ ...smallButton, height: 22, color: '#475569' }}>{label}</Button>
+                startIcon={<Icon sx={{ fontSize: 16 }} />} sx={{ ...smallButton, height: 26, color: 'var(--text-body)' }}>{label}</Button>
             ))}
             <Button size="small" onClick={() => onConversation(activity, null)}
-              startIcon={<ForumOutlined sx={{ fontSize: 14 }} />} sx={{ ...smallButton, height: 22, color: '#475569' }}>View conversation</Button>
+              startIcon={<ForumOutlined sx={{ fontSize: 16 }} />} sx={{ ...smallButton, height: 26, color: 'var(--text-body)' }}>View conversation</Button>
           </Box>
         )}
       </Box>
@@ -344,12 +344,12 @@ function AddressField({ label, value, onChange, options, disabled }) {
       renderTags={(items, getTagProps) => items.map((item, index) => (
         <Chip size="small" label={item} {...getTagProps({ index })} key={item}
           color={isAddress(item) ? 'default' : 'error'} title={isAddress(item) ? item : 'Not a valid email address'}
-          sx={{ height: 20, fontSize: '0.625rem' }} />
+          sx={{ height: 24, fontSize: 'var(--font-xs)' }} />
       ))}
       renderInput={(params) => (
         <TextField {...params} label={label} placeholder={value.length ? '' : 'Type an email address (Enter or comma to add)'}
-          InputLabelProps={{ ...params.InputLabelProps, sx: { fontSize: '0.75rem' } }}
-          InputProps={{ ...params.InputProps, sx: { fontSize: '0.75rem' } }} />
+          InputLabelProps={{ ...params.InputLabelProps, sx: { fontSize: 'var(--font-sm)' } }}
+          InputProps={{ ...params.InputProps, sx: { fontSize: 'var(--font-base)' } }} />
       )}
     />
   );
@@ -571,12 +571,12 @@ export function EmailComposer({
   };
 
   if (loadingDefaults && !defaults) {
-    return <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={18} sx={{ color: '#262755' }} /></Box>;
+    return <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={18} sx={{ color: 'var(--color-primary)' }} /></Box>;
   }
   if (!defaults) return null;
   if (!defaults.senders.length) {
     return (
-      <Alert severity="info" sx={{ py: 0.25, fontSize: '0.6875rem' }}>
+      <Alert severity="info" sx={{ py: 0.75, fontSize: 'var(--font-sm)' }}>
         {standalone
           ? 'There is no address to send from: create a General Inbox Email Alias, or set the company email.'
           : 'There is no address to send from: create an Email Alias for this kind of record, or set the company email.'}
@@ -600,7 +600,7 @@ export function EmailComposer({
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       {!defaults.configured && (
-        <Alert severity="warning" sx={{ py: 0.25, fontSize: '0.6875rem' }}>
+        <Alert severity="warning" sx={{ py: 0.75, fontSize: 'var(--font-sm)' }}>
           No outgoing mail server is set up yet: the email will stay Queued in the Email Logs and goes out once one is
           added (Settings &gt; Technical · Email &gt; Outgoing Mail Servers).
         </Alert>
@@ -608,21 +608,21 @@ export function EmailComposer({
       <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
         <TextField select label="From" value={emailFrom} onChange={(e) => setEmailFrom(e.target.value)} disabled={disabled}
           sx={{ minWidth: 240, flex: 1 }} {...fieldProps}>
-          {defaults.senders.map((s) => <MenuItem key={s.email} value={s.email} sx={{ fontSize: '0.75rem' }}>{s.label}</MenuItem>)}
+          {defaults.senders.map((s) => <MenuItem key={s.email} value={s.email} sx={{ fontSize: 'var(--font-base)' }}>{s.label}</MenuItem>)}
         </TextField>
         {defaults.can_choose_server && (
           <TextField select label="Outgoing Server" value={serverId} onChange={(e) => setServerId(e.target.value)} disabled={disabled}
             sx={{ minWidth: 170 }} {...fieldProps}
             SelectProps={{ displayEmpty: true }} InputLabelProps={{ ...fieldProps.InputLabelProps, shrink: true }}>
-            <MenuItem value="" sx={{ fontSize: '0.75rem' }}>Automatic</MenuItem>
-            {defaults.servers.map((s) => <MenuItem key={s.id} value={s.id} sx={{ fontSize: '0.75rem' }}>{s.name}</MenuItem>)}
+            <MenuItem value="" sx={{ fontSize: 'var(--font-base)' }}>Automatic</MenuItem>
+            {defaults.servers.map((s) => <MenuItem key={s.id} value={s.id} sx={{ fontSize: 'var(--font-base)' }}>{s.name}</MenuItem>)}
           </TextField>
         )}
       </Box>
       <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
         <Box sx={{ flex: 1 }}><AddressField label="To" value={to} onChange={setTo} options={suggestions} disabled={disabled} /></Box>
         {!showCopies && (
-          <Button size="small" onClick={() => setShowCopies(true)} sx={{ ...smallButton, mt: 0.5, color: '#475569' }}>Cc / Bcc</Button>
+          <Button size="small" onClick={() => setShowCopies(true)} sx={{ ...smallButton, mt: 0.5, color: 'var(--text-body)' }}>Cc / Bcc</Button>
         )}
       </Box>
       {showCopies && (
@@ -638,7 +638,7 @@ export function EmailComposer({
       )}
       {templates.length > 0 && (
         <TextField select label="Use a template" value="" onChange={(e) => applyTemplate(e.target.value)} disabled={disabled} fullWidth {...fieldProps}>
-          {templates.map((t) => <MenuItem key={t.id} value={t.id} sx={{ fontSize: '0.75rem' }}>{t.name}</MenuItem>)}
+          {templates.map((t) => <MenuItem key={t.id} value={t.id} sx={{ fontSize: 'var(--font-base)' }}>{t.name}</MenuItem>)}
         </TextField>
       )}
       <TextField label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} disabled={disabled} fullWidth {...fieldProps} />
@@ -649,13 +649,13 @@ export function EmailComposer({
           onRemove={() => setIncludeHistory(false)} />
       )}
       {history && !includeHistory && !forwarding && (
-        <Typography sx={{ fontSize: '0.625rem', color: '#64748B' }}>
+        <Typography sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-secondary)' }}>
           The quoted conversation is removed.{' '}
           <Link component="button" onClick={() => setIncludeHistory(true)} sx={{ fontSize: 'inherit' }}>Include it again</Link>
         </Typography>
       )}
       {newcomers.length > 0 && includeHistory && (
-        <Alert severity="info" icon={false} sx={{ py: 0.25, px: 1, fontSize: '0.6875rem', '& .MuiAlert-message': { width: '100%' } }}>
+        <Alert severity="info" icon={false} sx={{ py: 0.75, px: 1, fontSize: 'var(--font-sm)', '& .MuiAlert-message': { width: '100%' } }}>
           <Box>
             <b>{newcomers.join(', ')}</b> {newcomers.length === 1 ? 'was' : 'were'} not in this conversation and
             will receive its complete history ({history.count} email{history.count === 1 ? '' : 's'}) below your message
@@ -664,12 +664,12 @@ export function EmailComposer({
           {history.historyAttachments.length > 0 && (
             <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 0.5, alignItems: 'center' }}>
               {history.historyAttachments.filter((a) => historyKept.includes(a.id)).map((a) => (
-                <Chip key={a.id} size="small" icon={<AttachFileOutlined sx={{ fontSize: 14 }} />} label={`${a.name} · ${formatSize(a.size)}`}
+                <Chip key={a.id} size="small" icon={<AttachFileOutlined sx={{ fontSize: 16 }} />} label={`${a.name} · ${formatSize(a.size)}`}
                   onDelete={disabled ? undefined : () => setHistoryKept((prev) => prev.filter((id) => id !== a.id))}
-                  sx={{ height: 22, fontSize: '0.625rem', bgcolor: '#FFFFFF' }} />
+                  sx={{ height: 26, fontSize: 'var(--font-xs)', bgcolor: 'var(--bg-card)' }} />
               ))}
               {historyKept.length < history.historyAttachments.length && (
-                <Link component="button" onClick={() => setHistoryKept(history.historyAttachments.map((a) => a.id))} sx={{ fontSize: '0.625rem' }}>
+                <Link component="button" onClick={() => setHistoryKept(history.historyAttachments.map((a) => a.id))} sx={{ fontSize: 'var(--font-xs)' }}>
                   Attach all again
                 </Link>
               )}
@@ -680,22 +680,22 @@ export function EmailComposer({
       {forwarding && history.attachments?.length > 0 && (
         <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
           {history.attachments.filter((a) => forwardKept?.includes(a.id)).map((a) => (
-            <Chip key={a.id} size="small" icon={<AttachFileOutlined sx={{ fontSize: 14 }} />} label={`${a.name} · ${formatSize(a.size)}`}
-              onDelete={() => setForwardKept((prev) => prev.filter((id) => id !== a.id))} sx={{ height: 22, fontSize: '0.625rem' }} />
+            <Chip key={a.id} size="small" icon={<AttachFileOutlined sx={{ fontSize: 16 }} />} label={`${a.name} · ${formatSize(a.size)}`}
+              onDelete={() => setForwardKept((prev) => prev.filter((id) => id !== a.id))} sx={{ height: 26, fontSize: 'var(--font-xs)' }} />
           ))}
         </Box>
       )}
       <PendingFiles files={files} onRemove={(index) => setFiles((prev) => prev.filter((_, i) => i !== index))} />
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
         <AttachButton onFiles={(picked) => setFiles((prev) => [...prev, ...picked])} onError={onError} disabled={disabled} />
-        <Typography sx={{ fontSize: '0.625rem', color: '#64748B' }}>{hint.trim()}</Typography>
+        <Typography sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-secondary)' }}>{hint.trim()}</Typography>
         <Box sx={{ ml: 'auto', display: 'flex', gap: 0.5 }}>
-          {onCancel && <Button size="small" onClick={onCancel} disabled={disabled} sx={{ ...smallButton, color: '#64748B' }}>Discard</Button>}
+          {onCancel && <Button size="small" onClick={onCancel} disabled={disabled} sx={{ ...smallButton, color: 'var(--text-secondary)' }}>Discard</Button>}
           <Button
             size="small" variant="contained" onClick={send}
             disabled={sending || !to.length || !subject.trim() || (!hasText && !files.length && !forwarding)}
-            startIcon={sending ? <CircularProgress size={12} color="inherit" /> : <SendOutlined sx={{ fontSize: 14 }} />}
-            sx={{ ...smallButton, backgroundColor: '#262755', '&:hover': { backgroundColor: '#1B1C3D' } }}
+            startIcon={sending ? <CircularProgress size={12} color="inherit" /> : <SendOutlined sx={{ fontSize: 16 }} />}
+            sx={{ ...smallButton, backgroundColor: 'var(--color-primary)', '&:hover': { backgroundColor: 'var(--color-primary-dark)' } }}
           >
             Send
           </Button>
@@ -730,14 +730,14 @@ function NoteComposer({ model, recordId, onPosted, onError }) {
     <>
       <TextField fullWidth multiline minRows={2} size="small" placeholder="Log an internal note..." value={body}
         onChange={(e) => setBody(e.target.value)} disabled={posting}
-        InputProps={{ sx: { fontSize: '0.75rem', bgcolor: '#FFFBEB' } }} />
+        InputProps={{ sx: { fontSize: 'var(--font-base)', bgcolor: 'var(--warning-soft)' } }} />
       <PendingFiles files={files} onRemove={(index) => setFiles((prev) => prev.filter((_, i) => i !== index))} />
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1, flexWrap: 'wrap' }}>
         <AttachButton onFiles={(picked) => setFiles((prev) => [...prev, ...picked])} onError={onError} disabled={posting} />
-        <Typography sx={{ fontSize: '0.625rem', color: '#64748B' }}>Log notes are internal and never sent to anyone.</Typography>
+        <Typography sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-secondary)' }}>Log notes are internal and never sent to anyone.</Typography>
         <Button size="small" variant="contained" onClick={post} disabled={posting || !body.trim()}
           startIcon={posting ? <CircularProgress size={12} color="inherit" /> : null}
-          sx={{ ...smallButton, ml: 'auto', backgroundColor: '#262755', '&:hover': { backgroundColor: '#1B1C3D' } }}>
+          sx={{ ...smallButton, ml: 'auto', backgroundColor: 'var(--color-primary)', '&:hover': { backgroundColor: 'var(--color-primary-dark)' } }}>
           Log
         </Button>
       </Box>
@@ -830,8 +830,8 @@ export default function Chatter({ model, recordId, refreshKey = null, onActivity
   if (!model || !recordId || !available) return null;
 
   return (
-    <Card sx={{ mt: 1.5, p: 2, bgcolor: 'white', border: '1px solid #E2E8F0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-      <Box sx={{ display: 'flex', gap: 0.5, mb: 1, flexWrap: 'wrap' }}>
+    <Card sx={{ mt: 2.5, p: { xs: 2, md: 2.5 } }}>
+      <Box sx={{ display: 'flex', gap: 0.5, mb: 1.5, flexWrap: 'wrap' }}>
         {COMPOSERS.map((item) => (
           <ToggleButton key={item.id} label={item.label} active={composer === item.id} onClick={() => { setError(null); setComposer(item.id); }} />
         ))}
@@ -844,24 +844,24 @@ export default function Chatter({ model, recordId, refreshKey = null, onActivity
         ? <EmailComposer key={`${model}-${recordId}`} model={model} recordId={recordId} onSent={afterPost} onError={setError} />
         : <NoteComposer model={model} recordId={recordId} onPosted={afterPost} onError={setError} />}
 
-      {error && <Alert severity="error" sx={{ mt: 1, py: 0.25, fontSize: '0.6875rem' }} onClose={() => setError(null)}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ mt: 1, py: 0.75, fontSize: 'var(--font-sm)' }} onClose={() => setError(null)}>{error}</Alert>}
 
       {withActivities && (
         <ActivityPanel model={model} recordId={recordId} refreshKey={refreshKey} scheduleRequest={panelRequest}
           onActivitiesChange={onActivitiesChange} onTimelineChanged={afterPost} />
       )}
 
-      <Box sx={{ display: 'flex', gap: 0.5, mt: 2, mb: 1, pt: 1, borderTop: '1px solid #E2E8F0', flexWrap: 'wrap' }}>
+      <Box sx={{ display: 'flex', gap: 0.5, mt: 2, mb: 1, pt: 1, borderTop: '1px solid var(--border-color)', flexWrap: 'wrap' }}>
         {filters.map((item) => (
           <ToggleButton key={item.id} label={item.label} active={filter === item.id} onClick={() => setFilter(item.id)} />
         ))}
       </Box>
 
       {loading && activities.length === 0 && (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={18} sx={{ color: '#262755' }} /></Box>
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={18} sx={{ color: 'var(--color-primary)' }} /></Box>
       )}
       {!loading && visible.length === 0 && (
-        <Typography sx={{ fontSize: '0.6875rem', color: '#94A3B8', textAlign: 'center', py: 1.5 }}>
+        <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-muted)', textAlign: 'center', py: 1.5 }}>
           {activities.length === 0 ? 'No history yet.' : 'Nothing in this filter.'}
         </Typography>
       )}

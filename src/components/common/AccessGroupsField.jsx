@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Box, Checkbox, Chip, FormControlLabel, Grid, MenuItem, TextField, Tooltip, Typography } from '@mui/material';
 import { relationCacheService } from '../../services/relationCacheService';
 
-const sectionSx = { fontSize: '0.7rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.06em', mb: 1 };
-const textSx = { fontSize: '0.75rem' };
+const sectionSx = { fontSize: 'var(--font-sm)', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'none', letterSpacing: 'normal', mb: 1 };
+const textSx = { fontSize: 'var(--font-base)' };
 const bySequence = (a, b) => (a.sequence ?? 10) - (b.sequence ?? 10) || a.id - b.id;
 
 /**
@@ -69,9 +69,9 @@ export default function AccessGroupsField({ value, onChange, disabled = false })
   const toggle = (groupId, on) => onChange(on ? [...selected, groupId] : [...selected].filter((id) => id !== groupId));
 
   return (
-    <Box sx={{ border: '1px solid #E2E8F0', borderRadius: '4px', p: 1.5 }}>
+    <Box sx={{ border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', p: 2 }}>
       <Box sx={sectionSx}>Access Rights</Box>
-      <Grid container spacing={1.5}>
+      <Grid container spacing={2}>
         {privileges.filter((privilege) => levels(privilege).length > 0).map((privilege) => (
           <Grid item xs={12} sm={6} key={privilege.id}>
             <TextField
@@ -85,7 +85,7 @@ export default function AccessGroupsField({ value, onChange, disabled = false })
               helperText={privilege.description || ' '}
               InputProps={{ sx: textSx }}
               InputLabelProps={{ sx: textSx }}
-              FormHelperTextProps={{ sx: { fontSize: '0.625rem' } }}
+              FormHelperTextProps={{ sx: { fontSize: 'var(--font-xs)' } }}
             >
               <MenuItem value="" sx={textSx}><em>No access</em></MenuItem>
               {levels(privilege).map((group) => (
@@ -117,11 +117,11 @@ export default function AccessGroupsField({ value, onChange, disabled = false })
 
       {implied.length > 0 && (
         <Box sx={{ mt: 1 }}>
-          <Typography sx={{ fontSize: '0.65rem', color: '#64748B', mb: 0.5 }}>Added automatically</Typography>
+          <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', mb: 0.5 }}>Added automatically</Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
             {implied.map((group) => (
               <Chip key={group.id} size="small" label={group.full_name}
-                sx={{ height: 20, fontSize: '0.625rem', bgcolor: '#F1F5F9', color: '#334155' }} />
+                sx={{ height: 24, fontSize: 'var(--font-xs)', bgcolor: 'var(--bg-subtle)', color: 'var(--text-body)' }} />
             ))}
           </Box>
         </Box>

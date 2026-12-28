@@ -41,14 +41,14 @@ export default function RichTextEditor({ initialHtml = '', resetKey, onChange, p
   };
 
   return (
-    <Box sx={{ border: '1px solid #CBD5E1', borderRadius: '6px', bgcolor: disabled ? '#F8FAFC' : '#FFFFFF' }}>
-      <Box sx={{ display: 'flex', gap: 0.25, px: 0.5, py: 0.25, borderBottom: '1px solid #E2E8F0' }}>
+    <Box sx={{ border: '1px solid var(--border-strong)', borderRadius: 'var(--radius-md)', bgcolor: disabled ? 'var(--bg-app)' : 'var(--bg-card)' }}>
+      <Box sx={{ display: 'flex', gap: 0.25, px: 0.5, py: 0.25, borderBottom: '1px solid var(--border-color)' }}>
         {TOOLS.map(({ command, icon: Icon, title }) => (
           <Tooltip key={command} title={title}>
             <span>
               {/* onMouseDown keeps the text selection in the editor */}
               <IconButton size="small" disabled={disabled} onMouseDown={(e) => { e.preventDefault(); run(command); }} sx={{ p: 0.5 }}>
-                <Icon sx={{ fontSize: 16 }} />
+                <Icon sx={{ fontSize: 18 }} />
               </IconButton>
             </span>
           </Tooltip>
@@ -69,9 +69,9 @@ export default function RichTextEditor({ initialHtml = '', resetKey, onChange, p
           document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
         }}
         sx={{
-          minHeight, maxHeight: 360, overflowY: 'auto', p: 1.25, fontSize: '0.8125rem', outline: 'none', lineHeight: 1.5,
+          minHeight, maxHeight: 360, overflowY: 'auto', p: 2, fontSize: 'var(--font-base)', outline: 'none', lineHeight: 1.5,
           '& p': { m: 0 }, '& ul, & ol': { my: 0.5, pl: 3 },
-          '&:empty:before': { content: 'attr(data-placeholder)', color: '#94A3B8' },
+          '&:empty:before': { content: 'attr(data-placeholder)', color: 'var(--text-muted)' },
         }}
       />
     </Box>

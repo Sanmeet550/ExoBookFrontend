@@ -69,7 +69,7 @@ export default function Many2oneField({
   loading = false,
   noOptionsText = 'No matches',
   limit = 100,
-  fontSize = '0.75rem',
+  fontSize = 'var(--font-base)',
   variant = 'outlined',
   inline = false,
   InputProps: extraInputProps = {},
@@ -193,7 +193,7 @@ export default function Many2oneField({
           <li
             key={`${key}-${option.value}`}
             {...rest}
-            style={more ? { color: '#4F46E5', fontWeight: 600, borderTop: option.value === CREATE_EDIT ? undefined : '1px solid #E2E8F0' } : undefined}
+            style={more ? { color: 'var(--color-primary)', fontWeight: 600, borderTop: option.value === CREATE_EDIT ? undefined : '1px solid var(--border-color)' } : undefined}
           >
             {option.label}
           </li>
@@ -208,7 +208,7 @@ export default function Many2oneField({
           required={required}
           error={error}
           helperText={helperText}
-          InputLabelProps={{ ...params.InputLabelProps, sx: { fontSize } }}
+          InputLabelProps={{ ...params.InputLabelProps, sx: { fontSize: 'var(--font-sm)' } }}
           InputProps={{
             ...params.InputProps,
             ...extraInputProps,

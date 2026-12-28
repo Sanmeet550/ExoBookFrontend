@@ -21,7 +21,7 @@ import {
  * Quality (backend api/quality.py, services/quality/engine.py; QUALITY.md): Configuration > Control Points,
  * Operations > Quality Checks, and the checks panel shown on a manufacturing order and on a receipt.
  */
-const smallSx = { fontSize: '0.75rem' };
+const smallSx = { fontSize: 'var(--font-base)' };
 
 function useCompanyDomain() {
   const { activeCompanyId } = useCompany();
@@ -31,7 +31,7 @@ function useCompanyDomain() {
 export function StateChip({ check }) {
   const state = CHECK_STATES[check.quality_state] || CHECK_STATES.none;
   return <Chip size="small" label={state.label} color={state.color} variant={check.quality_state === 'none' ? 'outlined' : 'filled'}
-    sx={{ height: 20, fontSize: '0.6875rem' }} />;
+    sx={{ height: 24, fontSize: 'var(--font-sm)' }} />;
 }
 
 // ---------------------------------------------------------------- doing a check
@@ -142,7 +142,7 @@ export function QualityChecksPanel({ params, onChanged = () => {} }) {
         {checks.map((c) => (
           <TableRow key={c.id}>
             <TableCell sx={cellSx}>{c.name}</TableCell>
-            <TableCell sx={cellSx}>{c.title}{c.blocking && <Chip size="small" color="warning" label="Blocking" sx={{ ml: 1, height: 18, fontSize: '0.625rem' }} />}</TableCell>
+            <TableCell sx={cellSx}>{c.title}{c.blocking && <Chip size="small" color="warning" label="Blocking" sx={{ ml: 1, height: 22, fontSize: 'var(--font-xs)' }} />}</TableCell>
             <TableCell sx={cellSx}>{c.workorder_name || labelOf(TRIGGERS, c.trigger)}</TableCell>
             <TableCell sx={cellSx}>{labelOf(TEST_TYPES, c.test_type)}{c.test_type === 'measure' ? ` ${toleranceText(c)}` : ''}</TableCell>
             <TableCell sx={cellSx}>{fmtQty(c.quantity)}</TableCell>

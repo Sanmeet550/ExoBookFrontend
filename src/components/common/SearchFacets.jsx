@@ -10,8 +10,8 @@ import CustomFilterDialog from './CustomFilterDialog';
 
 const TYPE_HINTS = { many2one: 'link', many2many: 'tags', selection: 'choice', number: 'number', text: 'text' };
 
-const sectionTitle = { px: 2, pt: 1, pb: 0.5, fontSize: '0.625rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' };
-const chipSx = { height: 20, fontSize: '0.625rem', '& .MuiChip-deleteIcon': { fontSize: 14 } };
+const sectionTitle = { px: 2, pt: 1, pb: 0.5, fontSize: 'var(--font-sm)', fontWeight: 700, color: 'var(--text-secondary)' };
+const chipSx = { height: 24, fontSize: 'var(--font-xs)', '& .MuiChip-deleteIcon': { fontSize: 16 } };
 
 /** Text of a facet chip. */
 const facetLabel = (facet) => {
@@ -129,22 +129,24 @@ export default function SearchFacets({
           alignItems: 'center',
           flexWrap: 'wrap',
           gap: 0.5,
-          minHeight: 30,
-          px: 1,
+          minHeight: 40,
+          px: 1.25,
           py: 0.25,
-          bgcolor: '#FFFFFF',
+          transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
+          boxShadow: focused ? 'var(--shadow-focus)' : 'none',
+          bgcolor: 'var(--bg-card)',
           border: '1px solid',
-          borderColor: focused ? '#262755' : '#E2E8F0',
-          borderRadius: '6px',
+          borderColor: focused ? 'var(--color-primary)' : 'var(--border-strong)',
+          borderRadius: 'var(--radius-md)',
           cursor: 'text',
         }}
       >
-        <SearchIcon sx={{ color: '#94A3B8', fontSize: 16 }} />
+        <SearchIcon sx={{ color: 'var(--text-muted)', fontSize: 18 }} />
         {facets.map((facet, index) => {
           if (facet.kind === 'groupby' && !allowGroupBy) return null; // views without Group By (kanban) ignore it
           const tone = facet.kind === 'groupby'
-            ? { bg: '#E0F2FE', fg: '#075985' }
-            : facet.kind ? { bg: '#F3E8FF', fg: '#6B21A8' } : { bg: '#EEF0FB', fg: '#262755' };
+            ? { bg: 'var(--info-soft)', fg: 'var(--info-text)' }
+            : facet.kind ? { bg: 'var(--warning-soft)', fg: 'var(--warning-text)' } : { bg: 'var(--color-primary-soft)', fg: 'var(--color-primary)' };
           return (
             <Chip
               // eslint-disable-next-line react/no-array-index-key
@@ -158,7 +160,7 @@ export default function SearchFacets({
                 maxWidth: 420,
                 bgcolor: tone.bg,
                 color: tone.fg,
-                '& .MuiChip-icon': { fontSize: 13, ml: 0.5, color: tone.fg },
+                '& .MuiChip-icon': { fontSize: 16, ml: 0.5, color: tone.fg },
               }}
             />
           );
@@ -168,7 +170,7 @@ export default function SearchFacets({
             size="small"
             label={<strong>{pendingField.label}:</strong>}
             onDelete={() => setPendingField(null)}
-            sx={{ height: 20, fontSize: '0.625rem', bgcolor: '#262755', color: '#FFFFFF', '& .MuiChip-deleteIcon': { fontSize: 14, color: 'rgba(255,255,255,0.7)' } }}
+            sx={{ height: 24, fontSize: 'var(--font-xs)', bgcolor: 'var(--color-primary)', color: 'var(--text-inverse)', '& .MuiChip-deleteIcon': { fontSize: 16, color: 'rgba(255,255,255,0.7)' } }}
           />
         )}
         <InputBase
@@ -186,7 +188,7 @@ export default function SearchFacets({
           onKeyDown={handleKeyDown}
           placeholder={pendingField ? `Type a ${pendingField.label} and press Enter` : facets.length ? '' : placeholder}
           inputProps={{ 'aria-label': 'search' }}
-          sx={{ flex: 1, minWidth: facets.length || pendingField ? 60 : 120, fontSize: '0.6875rem' }}
+          sx={{ flex: 1, minWidth: facets.length || pendingField ? 60 : 120 }}
         />
         <Tooltip title={showGroupBy ? 'Filters and Group By' : 'Filters'}>
           <IconButton
@@ -197,17 +199,17 @@ export default function SearchFacets({
               e.stopPropagation();
               setPanelOpen((value) => !value);
             }}
-            sx={{ p: 0.25, ml: 'auto', borderLeft: '1px solid #E2E8F0', borderRadius: 0, color: panelOpen ? '#262755' : '#64748B' }}
+            sx={{ p: 0.5, ml: 'auto', color: panelOpen ? 'var(--color-primary)' : 'var(--text-secondary)' }}
           >
-            <FilterIcon sx={{ fontSize: 15 }} />
-            <ArrowDropDownIcon sx={{ fontSize: 16 }} />
+            <FilterIcon sx={{ fontSize: 18 }} />
+            <ArrowDropDownIcon sx={{ fontSize: 18 }} />
           </IconButton>
         </Tooltip>
       </Box>
       <Popper open={options.length > 0} anchorEl={anchorRef.current} placement="bottom-start" style={{ zIndex: 1300 }}>
-        <Paper sx={{ mt: 0.5, minWidth: anchorRef.current?.offsetWidth, maxHeight: 320, overflowY: 'auto', border: '1px solid #E2E8F0', boxShadow: '0 6px 18px rgba(15,23,42,0.12)' }}>
+        <Paper sx={{ mt: 0.5, minWidth: anchorRef.current?.offsetWidth, maxHeight: 320, overflowY: 'auto', borderRadius: 'var(--radius-md)', pb: 0.75, '& .MuiMenuItem-root': { mx: 0.75 }, border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-lg)' }}>
           {mode === 'pick' && (
-            <Typography sx={{ px: 2, pt: 1, pb: 0.5, fontSize: '0.625rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            <Typography sx={{ px: 2, pt: 1, pb: 0.5, fontSize: 'var(--font-xs)', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'none', letterSpacing: 'normal' }}>
               Filter by field
             </Typography>
           )}
@@ -218,12 +220,12 @@ export default function SearchFacets({
               onMouseEnter={() => setHighlight(index)}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => choose(field)}
-              sx={{ fontSize: '0.6875rem', py: 0.6, display: 'flex', justifyContent: 'space-between', gap: 2 }}
+              sx={{ py: 1, display: 'flex', justifyContent: 'space-between', gap: 2 }}
             >
               {mode === 'pick' ? (
                 <>
                   <span>{field.label}</span>
-                  <Typography component="span" sx={{ fontSize: '0.5625rem', color: '#94A3B8' }}>
+                  <Typography component="span" sx={{ fontSize: 'var(--font-2xs)', color: 'var(--text-muted)' }}>
                     {TYPE_HINTS[field.type] || field.type}
                   </Typography>
                 </>
@@ -239,17 +241,17 @@ export default function SearchFacets({
 
       <Popper open={panelOpen} anchorEl={anchorRef.current} placement="bottom-end" style={{ zIndex: 1300 }}>
         <ClickAwayListener onClickAway={() => setPanelOpen(false)}>
-          <Paper sx={{ mt: 0.5, display: 'flex', border: '1px solid #E2E8F0', boxShadow: '0 6px 18px rgba(15,23,42,0.12)', maxHeight: 420 }}>
+          <Paper sx={{ mt: 0.5, display: 'flex', flexWrap: { xs: 'wrap', sm: 'nowrap' }, maxWidth: 'calc(100vw - 32px)', borderRadius: 'var(--radius-md)', '& .MuiMenuItem-root': { mx: 0.75 }, border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-lg)', maxHeight: 420, overflow: 'auto' }}>
             <Box sx={{ minWidth: 220, py: 0.5, overflowY: 'auto' }}>
               <Typography sx={sectionTitle}>
-                <FilterIcon sx={{ fontSize: 12, verticalAlign: 'middle', mr: 0.5, color: '#9333EA' }} />
+                <FilterIcon sx={{ fontSize: 14, verticalAlign: 'middle', mr: 0.5, color: 'var(--color-primary)' }} />
                 Filters
               </Typography>
               {presetFilters.map((preset, index) => (
                 <Box key={preset.key}>
                   {index > 0 && preset.group !== presetFilters[index - 1].group && <Divider sx={{ my: 0.5 }} />}
-                  <MenuItem onClick={() => onTogglePreset?.(preset.key)} sx={{ fontSize: '0.72rem', py: 0.5, gap: 1 }}>
-                    <CheckIcon sx={{ fontSize: 14, color: '#262755', visibility: activePresets.has(preset.key) ? 'visible' : 'hidden' }} />
+                  <MenuItem onClick={() => onTogglePreset?.(preset.key)} sx={{ py: 1, gap: 1 }}>
+                    <CheckIcon sx={{ fontSize: 16, color: 'var(--color-primary)', visibility: activePresets.has(preset.key) ? 'visible' : 'hidden' }} />
                     {preset.label}
                   </MenuItem>
                 </Box>
@@ -261,23 +263,23 @@ export default function SearchFacets({
                   setCustomOpen(true);
                 }}
                 disabled={filterFields.length === 0}
-                sx={{ fontSize: '0.72rem', py: 0.5, pl: 4.25, color: '#262755', fontWeight: 600 }}
+                sx={{ py: 1, pl: 4.25, color: 'var(--color-primary)', fontWeight: 600 }}
               >
                 Add Custom Filter
               </MenuItem>
             </Box>
             {showGroupBy && (
-              <Box sx={{ minWidth: 200, py: 0.5, borderLeft: '1px solid #E2E8F0', overflowY: 'auto' }}>
+              <Box sx={{ minWidth: 200, py: 0.5, borderLeft: '1px solid var(--border-color)', overflowY: 'auto' }}>
                 <Typography sx={sectionTitle}>
-                  <GroupIcon sx={{ fontSize: 12, verticalAlign: 'middle', mr: 0.5, color: '#0284C7' }} />
+                  <GroupIcon sx={{ fontSize: 14, verticalAlign: 'middle', mr: 0.5, color: 'var(--color-primary)' }} />
                   Group By
                 </Typography>
                 {groupFields.map((field) => (
-                  <MenuItem key={field.name} onClick={() => onGroupBy(field.name)} sx={{ fontSize: '0.72rem', py: 0.5, gap: 1 }}>
-                    <CheckIcon sx={{ fontSize: 14, color: '#262755', visibility: groupBy.includes(field.name) ? 'visible' : 'hidden' }} />
+                  <MenuItem key={field.name} onClick={() => onGroupBy(field.name)} sx={{ py: 1, gap: 1 }}>
+                    <CheckIcon sx={{ fontSize: 16, color: 'var(--color-primary)', visibility: groupBy.includes(field.name) ? 'visible' : 'hidden' }} />
                     {field.label}
                     {(field.type === 'date' || field.type === 'datetime') && (
-                      <Typography component="span" sx={{ fontSize: '0.6rem', color: '#94A3B8', ml: 'auto' }}>month</Typography>
+                      <Typography component="span" sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-muted)', ml: 'auto' }}>month</Typography>
                     )}
                   </MenuItem>
                 ))}
@@ -293,8 +295,8 @@ export default function SearchFacets({
                           if (e.target.value) onGroupBy(e.target.value);
                         }}
                         style={{
-                          width: '100%', fontSize: '0.72rem', padding: '4px 6px', color: '#262755', fontWeight: 600,
-                          border: '1px solid #CBD5E1', borderRadius: 4, background: '#FFFFFF', cursor: 'pointer',
+                          width: '100%', fontSize: 'var(--font-sm)', padding: '7px 8px', color: 'var(--color-primary)', fontWeight: 600,
+                          border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg-card)', cursor: 'pointer',
                         }}
                       >
                         <option value="">Add Custom Group</option>

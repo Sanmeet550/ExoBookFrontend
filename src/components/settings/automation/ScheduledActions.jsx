@@ -48,7 +48,7 @@ const CRON_EXAMPLES = [
   { cron: '0 8 * * 1', label: 'Mondays at 08:00' },
   { cron: '0 0 1 * *', label: 'first day of the month' },
 ];
-const fieldProps = { size: 'small', InputProps: { sx: { fontSize: '0.75rem' } }, InputLabelProps: { sx: { fontSize: '0.75rem' } } };
+const fieldProps = { size: 'small', InputProps: { sx: { fontSize: 'var(--font-base)' } }, InputLabelProps: { sx: { fontSize: 'var(--font-sm)' } } };
 const SCHEDULE_KEYS = ['schedule_type', 'interval_number', 'interval_type', 'cron_expression', 'timezone'];
 
 const presetOf = (data) => {
@@ -125,9 +125,9 @@ function ScheduleEditor({ formData, setValues, fieldErrors, disabled, nextEdited
       <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <TextField select label="Run" value={mode} onChange={(e) => choose(e.target.value)} disabled={disabled}
           sx={{ minWidth: 220 }} {...fieldProps}>
-          {PRESETS.map((p) => <MenuItem key={p.key} value={p.key} sx={{ fontSize: '0.75rem' }}>{p.label}</MenuItem>)}
-          <MenuItem value="custom" sx={{ fontSize: '0.75rem' }}>Custom interval…</MenuItem>
-          <MenuItem value="cron" sx={{ fontSize: '0.75rem' }}>Cron expression (advanced)…</MenuItem>
+          {PRESETS.map((p) => <MenuItem key={p.key} value={p.key} sx={{ fontSize: 'var(--font-base)' }}>{p.label}</MenuItem>)}
+          <MenuItem value="custom" sx={{ fontSize: 'var(--font-base)' }}>Custom interval…</MenuItem>
+          <MenuItem value="cron" sx={{ fontSize: 'var(--font-base)' }}>Cron expression (advanced)…</MenuItem>
         </TextField>
         {mode === 'custom' && (
           <>
@@ -137,7 +137,7 @@ function ScheduleEditor({ formData, setValues, fieldErrors, disabled, nextEdited
               inputProps={{ min: 1 }} {...fieldProps} />
             <TextField select label="Interval Unit" value={formData.interval_type || 'hours'} disabled={disabled}
               onChange={(e) => setValues({ interval_type: e.target.value })} sx={{ width: 150 }} {...fieldProps}>
-              {UNITS.map((u) => <MenuItem key={u.value} value={u.value} sx={{ fontSize: '0.75rem' }}>{u.label}</MenuItem>)}
+              {UNITS.map((u) => <MenuItem key={u.value} value={u.value} sx={{ fontSize: 'var(--font-base)' }}>{u.label}</MenuItem>)}
             </TextField>
           </>
         )}
@@ -146,7 +146,7 @@ function ScheduleEditor({ formData, setValues, fieldErrors, disabled, nextEdited
             onChange={(e) => setValues({ cron_expression: e.target.value })} sx={{ minWidth: 220, flex: 1 }}
             placeholder="minute hour day month weekday" error={Boolean(fieldErrors.cron_expression)}
             helperText={fieldErrors.cron_expression || 'minute · hour · day of month · month · day of week'}
-            InputProps={{ sx: { fontSize: '0.8125rem', fontFamily: 'Consolas, Menlo, monospace' } }}
+            InputProps={{ sx: { fontSize: 'var(--font-base)', fontFamily: 'Consolas, Menlo, monospace' } }}
             InputLabelProps={fieldProps.InputLabelProps} size="small" />
         )}
         <Autocomplete
@@ -156,29 +156,29 @@ function ScheduleEditor({ formData, setValues, fieldErrors, disabled, nextEdited
             <TextField {...params} label="Timezone" size="small" error={Boolean(fieldErrors.timezone)}
               helperText={fieldErrors.timezone || (mode === 'cron' || ['days', 'weeks'].includes(formData.interval_type)
                 ? 'Times of day are read in this zone' : ' ')}
-              InputProps={{ ...params.InputProps, sx: { fontSize: '0.75rem' } }} InputLabelProps={fieldProps.InputLabelProps} />
+              InputProps={{ ...params.InputProps, sx: { fontSize: 'var(--font-base)' } }} InputLabelProps={fieldProps.InputLabelProps} />
           )}
-          ListboxProps={{ sx: { fontSize: '0.75rem' } }}
+          ListboxProps={{ sx: { fontSize: 'var(--font-base)' } }}
         />
       </Box>
       {mode === 'cron' && (
         <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
-          <Typography sx={{ fontSize: '0.6875rem', color: '#64748B', mr: 0.5 }}>Examples:</Typography>
+          <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', mr: 0.5 }}>Examples:</Typography>
           {CRON_EXAMPLES.map((ex) => (
             <Chip key={ex.cron} size="small" variant="outlined" clickable disabled={disabled}
               label={<span><code>{ex.cron}</code> {ex.label}</span>}
-              onClick={() => setValues({ cron_expression: ex.cron })} sx={{ fontSize: '0.625rem', height: 22 }} />
+              onClick={() => setValues({ cron_expression: ex.cron })} sx={{ fontSize: 'var(--font-xs)', height: 26 }} />
           ))}
         </Box>
       )}
       <Alert severity={preview && !preview.valid ? 'error' : 'info'} icon={<ScheduleOutlined fontSize="small" />}
-        sx={{ py: 0.25, fontSize: '0.75rem', alignItems: 'center' }}>
+        sx={{ py: 0.75, fontSize: 'var(--font-base)', alignItems: 'center' }}>
         {checking && !preview ? 'Checking the schedule…' : preview && !preview.valid ? preview.error : preview && (
           <Box>
             <Box sx={{ fontWeight: 700 }}>{preview.description}</Box>
-            <Box sx={{ color: '#475569', mt: 0.25 }}>
+            <Box sx={{ color: 'var(--text-body)', mt: 0.25 }}>
               {useStoredNext ? 'Next runs' : 'Next runs after saving'}: {preview.next_runs.map((r) => formatDateTime(r)).join(' · ')}
-              {' '}<span style={{ color: '#94A3B8' }}>(your time zone: {getUserTimeZone()})</span>
+              {' '}<span style={{ color: 'var(--text-muted)' }}>(your time zone: {getUserTimeZone()})</span>
             </Box>
           </Box>
         )}
@@ -216,30 +216,30 @@ function ExecutionHistory({ actionId, refreshKey, onRunningChange }) {
     load();
   }, [load, refreshKey]);
 
-  const cell = { fontSize: '0.6875rem', py: 0.75 };
+  const cell = { fontSize: 'var(--font-sm)', py: 1.25 };
   const pages = Math.max(1, Math.ceil(total / PAGE));
   return (
-    <Card variant="outlined" sx={{ mt: 3, borderColor: '#E2E8F0' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', px: 1.5, py: 1, borderBottom: '1px solid #E2E8F0', gap: 1 }}>
-        <Typography sx={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0F172A' }}>Execution History</Typography>
-        <Typography sx={{ fontSize: '0.6875rem', color: '#64748B' }}>{total} execution(s)</Typography>
+    <Card variant="outlined" sx={{ mt: 3, borderColor: 'var(--border-color)' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', px: 1.5, py: 1, borderBottom: '1px solid var(--border-color)', gap: 1 }}>
+        <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 700, color: 'var(--text-primary)' }}>Execution History</Typography>
+        <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>{total} execution(s)</Typography>
         <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 0.5 }}>
-          <Button size="small" disabled={page === 0} onClick={() => setPage(page - 1)} sx={{ minWidth: 0, fontSize: '0.6875rem', textTransform: 'none' }}>Newer</Button>
-          <Typography sx={{ fontSize: '0.6875rem', color: '#64748B' }}>{page + 1} / {pages}</Typography>
-          <Button size="small" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)} sx={{ minWidth: 0, fontSize: '0.6875rem', textTransform: 'none' }}>Older</Button>
-          <Tooltip title="Refresh"><IconButton size="small" onClick={load}>{loading ? <CircularProgress size={14} /> : <RefreshOutlined sx={{ fontSize: 16 }} />}</IconButton></Tooltip>
+          <Button size="small" disabled={page === 0} onClick={() => setPage(page - 1)} sx={{ minWidth: 0, fontSize: 'var(--font-sm)', textTransform: 'none' }}>Newer</Button>
+          <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>{page + 1} / {pages}</Typography>
+          <Button size="small" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)} sx={{ minWidth: 0, fontSize: 'var(--font-sm)', textTransform: 'none' }}>Older</Button>
+          <Tooltip title="Refresh"><IconButton size="small" onClick={load}>{loading ? <CircularProgress size={14} /> : <RefreshOutlined sx={{ fontSize: 18 }} />}</IconButton></Tooltip>
         </Box>
       </Box>
-      {error && <Alert severity="error" sx={{ m: 1, fontSize: '0.75rem' }}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ m: 1, fontSize: 'var(--font-base)' }}>{error}</Alert>}
       {rows.length === 0 && !loading ? (
-        <Typography sx={{ p: 2, fontSize: '0.75rem', color: '#64748B' }}>This action has not run yet.</Typography>
+        <Typography sx={{ p: 2, fontSize: 'var(--font-base)', color: 'var(--text-secondary)' }}>This action has not run yet.</Typography>
       ) : (
         <Box sx={{ overflowX: 'auto' }}>
           <Table size="small">
             <TableHead>
               <TableRow>
                 {['Execution Date', 'Start Time', 'End Time', 'Duration', 'Status', 'Records Processed', 'Trigger', 'Retry', 'Error'].map((h) => (
-                  <TableCell key={h} sx={{ ...cell, fontWeight: 700, color: '#475569', whiteSpace: 'nowrap' }}>{h}</TableCell>
+                  <TableCell key={h} sx={{ ...cell, fontWeight: 700, color: 'var(--text-body)', whiteSpace: 'nowrap' }}>{h}</TableCell>
                 ))}
               </TableRow>
             </TableHead>
@@ -254,7 +254,7 @@ function ExecutionHistory({ actionId, refreshKey, onRunningChange }) {
                   <TableCell sx={cell}>{r.records_processed}</TableCell>
                   <TableCell sx={cell}>{TRIGGERS[r.trigger] || r.trigger}{r.triggered_by ? ` (${r.triggered_by})` : ''}</TableCell>
                   <TableCell sx={cell}>{r.retry_number || '—'}</TableCell>
-                  <TableCell sx={{ ...cell, color: '#B91C1C', maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <TableCell sx={{ ...cell, color: 'var(--danger-text)', maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {r.error_message || ''}
                   </TableCell>
                 </TableRow>
@@ -342,10 +342,10 @@ const buildConfig = (jobs, { isSystem = false, nextEditedRef, onNextEdited, save
       name: 'last_status', label: 'Last Execution Status', type: 'custom', cols: 3, invisible: (d) => !d.id,
       render: ({ formData }) => (
         <Box>
-          <Typography sx={{ fontSize: '0.6875rem', color: '#64748B', mb: 0.5 }}>Last Execution Status</Typography>
+          <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', mb: 0.5 }}>Last Execution Status</Typography>
           <StatusChip status={formData.is_running ? 'running' : formData.last_status} />
           {formData.last_duration != null && (
-            <Typography component="span" sx={{ fontSize: '0.6875rem', color: '#64748B', ml: 1 }}>
+            <Typography component="span" sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', ml: 1 }}>
               in {formatDuration(formData.last_duration)}
             </Typography>
           )}
@@ -567,7 +567,7 @@ export default function ScheduledActions() {
   });
 
   if (!configs) {
-    return <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={24} sx={{ color: '#262755' }} /></Box>;
+    return <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={24} sx={{ color: 'var(--color-primary)' }} /></Box>;
   }
 
   const breadcrumbs = [
@@ -586,13 +586,13 @@ export default function ScheduledActions() {
           <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', alignItems: 'center' }}>
             {running && <StatusChip status="running" />}
             <Button size="small" variant="contained" disabled={busy || running} onClick={() => runNow(selectedRecord)}
-              sx={{ ...actionButtonSx, color: '#FFFFFF', bgcolor: '#262755', '&:hover': { bgcolor: '#1B1C3D' } }}
-              startIcon={busyAction === `run-${selectedRecord.id}` ? <CircularProgress size={12} color="inherit" /> : <PlayArrowOutlined sx={{ fontSize: 16 }} />}>
+              sx={{ ...actionButtonSx, color: 'var(--text-inverse)', bgcolor: 'var(--color-primary)', '&:hover': { bgcolor: 'var(--color-primary-dark)' } }}
+              startIcon={busyAction === `run-${selectedRecord.id}` ? <CircularProgress size={12} color="inherit" /> : <PlayArrowOutlined sx={{ fontSize: 18 }} />}>
               Run Manually
             </Button>
             <Button size="small" variant="outlined" disabled={busy} onClick={toggleActive} sx={actionButtonSx}
               startIcon={busyAction === 'toggle' ? <CircularProgress size={12} /> : (selectedRecord.active
-                ? <PauseCircleOutline sx={{ fontSize: 15 }} /> : <PlayCircleOutline sx={{ fontSize: 15 }} />)}>
+                ? <PauseCircleOutline sx={{ fontSize: 18 }} /> : <PlayCircleOutline sx={{ fontSize: 18 }} />)}>
               {selectedRecord.active ? 'Deactivate' : 'Activate'}
             </Button>
           </Box>
@@ -609,13 +609,13 @@ export default function ScheduledActions() {
         onBack={handleBackToList}
       >
         {isExisting && !selectedRecord.handler_registered && (
-          <Alert severity="warning" sx={{ mt: 2, fontSize: '0.75rem' }}>
+          <Alert severity="warning" sx={{ mt: 2, fontSize: 'var(--font-base)' }}>
             The job <code>{selectedRecord.handler}</code> is not registered any more (its module may have been removed).
             This action fails until it is deactivated or given another job.
           </Alert>
         )}
         {isExisting && job?.description && job.description !== selectedRecord.description && (
-          <Typography sx={{ mt: 2, fontSize: '0.6875rem', color: '#64748B' }}>
+          <Typography sx={{ mt: 2, fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>
             <b>{job.name}</b>: {job.description}
           </Typography>
         )}
@@ -634,8 +634,8 @@ export default function ScheduledActions() {
         field: 'run', headerName: 'Actions', width: 120,
         render: (row) => (
           <Button size="small" variant="outlined" disabled={Boolean(busyAction) || row.is_running}
-            onClick={(e) => { e.stopPropagation(); runNow(row); }} sx={{ ...actionButtonSx, height: 22 }}
-            startIcon={busyAction === `run-${row.id}` ? <CircularProgress size={10} /> : <PlayArrowOutlined sx={{ fontSize: 14 }} />}>
+            onClick={(e) => { e.stopPropagation(); runNow(row); }} sx={{ ...actionButtonSx, height: 26 }}
+            startIcon={busyAction === `run-${row.id}` ? <CircularProgress size={10} /> : <PlayArrowOutlined sx={{ fontSize: 16 }} />}>
             Run Now
           </Button>
         ),
@@ -645,7 +645,7 @@ export default function ScheduledActions() {
   return (
     <Box>
       {warnings.map((w) => (
-        <Alert key={w} severity="warning" sx={{ mb: 1, fontSize: '0.75rem' }}>{w}</Alert>
+        <Alert key={w} severity="warning" sx={{ mb: 1, fontSize: 'var(--font-base)' }}>{w}</Alert>
       ))}
       <DynamicListView
         config={listConfig}

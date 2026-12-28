@@ -115,33 +115,33 @@ function FetchHistoryDialog({ server, open, onClose }) {
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.875rem', fontWeight: 700 }}>Fetch History · {server?.name}</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-md)', fontWeight: 700 }}>Fetch History · {server?.name}</DialogTitle>
       <DialogContent dividers>
         {loading && <CircularProgress size={20} />}
-        {error && <Typography color="error" sx={{ fontSize: '0.75rem' }}>{error}</Typography>}
+        {error && <Typography color="error" sx={{ fontSize: 'var(--font-base)' }}>{error}</Typography>}
         {!loading && !error && rows.length === 0 && (
-          <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>This server has not been fetched yet.</Typography>
+          <Typography sx={{ fontSize: 'var(--font-base)', color: 'text.secondary' }}>This server has not been fetched yet.</Typography>
         )}
         {!loading && rows.length > 0 && (
           <Table size="small">
             <TableHead>
               <TableRow>
                 {['Started', 'Trigger', 'Status', 'Downloaded', 'Imported', 'Duplicates', 'Failed', 'Error'].map((h) => (
-                  <TableCell key={h} sx={{ fontSize: '0.6875rem', fontWeight: 700 }}>{h}</TableCell>
+                  <TableCell key={h} sx={{ fontSize: 'var(--font-sm)', fontWeight: 700 }}>{h}</TableCell>
                 ))}
               </TableRow>
             </TableHead>
             <TableBody>
               {rows.map((run) => (
                 <TableRow key={run.id}>
-                  <TableCell sx={{ fontSize: '0.6875rem', whiteSpace: 'nowrap' }}>{formatDateTime(run.started_at)}</TableCell>
-                  <TableCell sx={{ fontSize: '0.6875rem' }}>{run.trigger === 'manual' ? 'Fetch Now' : 'Scheduled'}</TableCell>
-                  <TableCell sx={{ fontSize: '0.6875rem' }}>{RUN_LABELS[run.status] || run.status}</TableCell>
-                  <TableCell sx={{ fontSize: '0.6875rem' }}>{run.fetched_count}</TableCell>
-                  <TableCell sx={{ fontSize: '0.6875rem' }}>{run.imported_count}</TableCell>
-                  <TableCell sx={{ fontSize: '0.6875rem' }}>{run.duplicate_count}</TableCell>
-                  <TableCell sx={{ fontSize: '0.6875rem' }}>{run.failed_count}</TableCell>
-                  <TableCell sx={{ fontSize: '0.6875rem', whiteSpace: 'pre-wrap', maxWidth: 260 }}>{run.error || '—'}</TableCell>
+                  <TableCell sx={{ fontSize: 'var(--font-sm)', whiteSpace: 'nowrap' }}>{formatDateTime(run.started_at)}</TableCell>
+                  <TableCell sx={{ fontSize: 'var(--font-sm)' }}>{run.trigger === 'manual' ? 'Fetch Now' : 'Scheduled'}</TableCell>
+                  <TableCell sx={{ fontSize: 'var(--font-sm)' }}>{RUN_LABELS[run.status] || run.status}</TableCell>
+                  <TableCell sx={{ fontSize: 'var(--font-sm)' }}>{run.fetched_count}</TableCell>
+                  <TableCell sx={{ fontSize: 'var(--font-sm)' }}>{run.imported_count}</TableCell>
+                  <TableCell sx={{ fontSize: 'var(--font-sm)' }}>{run.duplicate_count}</TableCell>
+                  <TableCell sx={{ fontSize: 'var(--font-sm)' }}>{run.failed_count}</TableCell>
+                  <TableCell sx={{ fontSize: 'var(--font-sm)', whiteSpace: 'pre-wrap', maxWidth: 260 }}>{run.error || '—'}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -331,20 +331,20 @@ export default function IncomingMailServers() {
           statusBarSlot={isExisting ? (
             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
               <Button size="small" variant="outlined" disabled={busy} onClick={handleTest} sx={actionButtonSx}
-                startIcon={spinner('test') || <CableOutlined sx={{ fontSize: 15 }} />}>
+                startIcon={spinner('test') || <CableOutlined sx={{ fontSize: 18 }} />}>
                 Test Connection
               </Button>
               <Button size="small" variant="outlined" disabled={busy || !selectedRecord.active} onClick={handleFetch}
-                sx={actionButtonSx} startIcon={spinner('fetch') || <CloudDownloadOutlined sx={{ fontSize: 15 }} />}>
+                sx={actionButtonSx} startIcon={spinner('fetch') || <CloudDownloadOutlined sx={{ fontSize: 18 }} />}>
                 Fetch Now
               </Button>
               <Button size="small" variant="outlined" disabled={busy} onClick={() => setHistoryOpen(true)} sx={actionButtonSx}
-                startIcon={<HistoryOutlined sx={{ fontSize: 15 }} />}>
+                startIcon={<HistoryOutlined sx={{ fontSize: 18 }} />}>
                 Fetch History
               </Button>
               <Button size="small" variant="outlined" disabled={busy} onClick={handleArchiveToggle} sx={actionButtonSx}
                 startIcon={spinner('archive') || (selectedRecord.active
-                  ? <ArchiveOutlined sx={{ fontSize: 15 }} /> : <UnarchiveOutlined sx={{ fontSize: 15 }} />)}>
+                  ? <ArchiveOutlined sx={{ fontSize: 18 }} /> : <UnarchiveOutlined sx={{ fontSize: 18 }} />)}>
                 {selectedRecord.active ? 'Archive' : 'Activate'}
               </Button>
             </Box>

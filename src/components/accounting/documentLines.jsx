@@ -130,22 +130,22 @@ export function FiscalFields({ header, onPosition, onTerm, disabled, size = { xs
 
 const Row = ({ label, value, strong }) => (
   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 3, mb: 0.5 }}>
-    <Typography sx={{ fontSize: strong ? '0.75rem' : '0.6875rem', fontWeight: strong ? 700 : 400, color: strong ? '#0F172A' : '#64748B' }}>{label}</Typography>
-    <Typography sx={{ fontSize: strong ? '0.85rem' : '0.6875rem', fontWeight: strong ? 700 : 600, color: strong ? '#262755' : '#0F172A' }}>{value}</Typography>
+    <Typography sx={{ fontSize: strong ? 'var(--font-base)' : 'var(--font-sm)', fontWeight: strong ? 700 : 400, color: strong ? 'var(--text-primary)' : 'var(--text-secondary)' }}>{label}</Typography>
+    <Typography sx={{ fontSize: strong ? 'var(--font-base)' : 'var(--font-sm)', fontWeight: strong ? 700 : 600, color: strong ? 'var(--color-primary)' : 'var(--text-primary)' }}>{value}</Typography>
   </Box>
 );
 
 /** Untaxed amount, the taxes by group, total (and the amount due of an invoice). */
 export function TotalsBox({ totals, money, error, due }) {
   return (
-    <Box sx={{ minWidth: 260, border: '1px solid #E2E8F0', borderRadius: 1.5, p: 1.5, bgcolor: '#F8FAFC' }}>
+    <Box sx={{ minWidth: 260, border: '1px solid var(--border-color)', borderRadius: 1.5, p: 2, bgcolor: 'var(--bg-app)' }}>
       <Row label="Untaxed Amount:" value={money(totals?.amount_untaxed)} />
       {(totals?.tax_totals || []).map((tax) => <Row key={tax.name} label={`${tax.name}:`} value={money(tax.amount)} />)}
       <Row label="Total Tax:" value={money(totals?.amount_tax)} />
       <Divider sx={{ my: 0.5 }} />
       <Row strong label="Total Amount:" value={money(totals?.amount_total)} />
       {due !== undefined && <Row strong label="Amount Due:" value={money(due)} />}
-      {error && <Typography sx={{ fontSize: '0.65rem', color: '#B91C1C', maxWidth: 260 }}>{error}</Typography>}
+      {error && <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--danger-text)', maxWidth: 260 }}>{error}</Typography>}
     </Box>
   );
 }
@@ -182,13 +182,13 @@ export function CreateDocumentDialog({ open, word, lines, onClose, onCreate, onC
   const any = lines.some((line) => number(quantities[line.id]) > 0);
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>Create {word}</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 600 }}>Create {word}</DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
-        {error && <Alert severity="error" sx={{ fontSize: '0.75rem' }}>{error}</Alert>}
+        {error && <Alert severity="error" sx={{ fontSize: 'var(--font-base)' }}>{error}</Alert>}
         <TextField label={`${word} Date`} type="date" size="small" value={date} onChange={(e) => setDate(e.target.value)} sx={{ width: 200 }}
-          InputProps={{ sx: { fontSize: '0.75rem' } }} InputLabelProps={{ shrink: true, sx: { fontSize: '0.75rem' } }} />
+          InputProps={{ sx: { fontSize: 'var(--font-base)' } }} InputLabelProps={{ shrink: true, sx: { fontSize: 'var(--font-sm)' } }} />
         <Table size="small">
-          <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+          <TableHead sx={{ bgcolor: 'var(--bg-app)' }}>
             <TableRow>
               <TableCell sx={headCellSx}>Product</TableCell>
               <TableCell sx={headCellSx} align="right">Ordered</TableCell>
@@ -206,13 +206,13 @@ export function CreateDocumentDialog({ open, word, lines, onClose, onCreate, onC
                   <TextField variant="standard" type="number" value={quantities[line.id] ?? ''}
                     inputProps={{ min: 0, max: line.qty_to_invoice, step: 'any', style: { textAlign: 'right' } }}
                     onChange={(e) => setQuantities((prev) => ({ ...prev, [line.id]: e.target.value }))}
-                    InputProps={{ sx: { fontSize: '0.75rem' } }} />
+                    InputProps={{ sx: { fontSize: 'var(--font-base)' } }} />
                 </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
-        <Typography sx={{ fontSize: '0.68rem', color: '#64748B' }}>A draft is created: check it, then post it.</Typography>
+        <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>A draft is created: check it, then post it.</Typography>
       </DialogContent>
       <DialogActions>
         <Button size="small" sx={actionSx} onClick={onClose} disabled={busy}>Cancel</Button>

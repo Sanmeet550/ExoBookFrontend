@@ -156,8 +156,8 @@ function CopyButtons({ row, onCopied }) {
   };
   return (
     <>
-      <Button size="small" onClick={copy('URL')} sx={{ textTransform: 'none', fontSize: '0.7rem' }}>Copy URL</Button>
-      <Button size="small" onClick={copy('HTML form')} sx={{ textTransform: 'none', fontSize: '0.7rem' }}>Copy HTML</Button>
+      <Button size="small" onClick={copy('URL')} sx={{ textTransform: 'none', fontSize: 'var(--font-sm)' }}>Copy URL</Button>
+      <Button size="small" onClick={copy('HTML form')} sx={{ textTransform: 'none', fontSize: 'var(--font-sm)' }}>Copy HTML</Button>
     </>
   );
 }

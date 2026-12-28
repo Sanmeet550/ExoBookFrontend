@@ -260,8 +260,8 @@ function ErpApp() {
       default:
         return (
           <Card sx={{ p: 4, textAlign: 'center', bgcolor: 'white' }}>
-            <ConstructionOutlined sx={{ fontSize: 36, color: '#94A3B8', mb: 1.5 }} />
-            <Typography variant="h6" sx={{ fontWeight: 600, color: '#0F172A', mb: 1 }}>
+            <ConstructionOutlined sx={{ fontSize: 36, color: 'var(--text-muted)', mb: 2 }} />
+            <Typography variant="h6" sx={{ fontWeight: 600, color: 'var(--text-primary)', mb: 1 }}>
               {activeView.title}
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 450, mx: 'auto', mb: 2 }}>

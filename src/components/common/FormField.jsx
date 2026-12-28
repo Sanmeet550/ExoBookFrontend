@@ -4,12 +4,12 @@ import {
   MenuItem,
   FormControlLabel,
   Switch,
-  Typography,
   Box,
 } from '@mui/material';
 import { relationCacheService } from '../../services/relationCacheService';
 import Many2oneField from './Many2oneField';
 import Many2manyField from './Many2manyField';
+import { FormSection } from './ui';
 import AccessGroupsField from './AccessGroupsField';
 import ReadOnlyRelation from './ReadOnlyRelation';
 import { formatDateTime } from '../../utils/dateTime';
@@ -17,7 +17,7 @@ import { modelForEndpoint } from '../../config/relationModels';
 
 /**
  * FormField Component
- * Compact enterprise input field supporting many2one, selection, boolean, number, textarea, and date.
+ * Input field supporting many2one, selection, boolean, number, textarea, and date.
  * Also:
  *   type 'section'   a heading that starts a group of fields (use cols: 1 for a full row)
  *   type 'password'  masked input, never pre-filled; field.placeholder explains "blank = keep"
@@ -121,11 +121,7 @@ export default function FormField({
 
   // 0a. Section heading (not an input)
   if (type === 'section') {
-    return (
-      <Typography sx={{ mt: 1, pb: 0.5, fontSize: '0.75rem', fontWeight: 700, color: '#262755', borderBottom: '1px solid #E2E8F0' }}>
-        {label}
-      </Typography>
-    );
+    return <FormSection title={label} />;
   }
 
   // 0b. Read-only value (written by the server, e.g. last fetch status)
@@ -146,8 +142,7 @@ export default function FormField({
         multiline={type === 'textarea'}
         minRows={type === 'textarea' ? rows : undefined}
         helperText={helperText}
-        InputProps={{ readOnly: true, sx: { fontSize: '0.6875rem', bgcolor: '#F8FAFC' } }}
-        InputLabelProps={{ shrink: true, sx: { fontSize: '0.6875rem' } }}
+        InputProps={{ readOnly: true, sx: { bgcolor: 'var(--bg-app)' } }}
       />
     );
   }
@@ -168,8 +163,6 @@ export default function FormField({
         disabled={disabled}
         error={error}
         helperText={helperText}
-        InputProps={{ sx: { fontSize: '0.6875rem' } }}
-        InputLabelProps={{ shrink: Boolean(field.placeholder) || undefined, sx: { fontSize: '0.6875rem' } }}
       />
     );
   }
@@ -194,7 +187,6 @@ export default function FormField({
         error={error}
         helperText={parentHint || helperText}
         loading={loadingRelation}
-        fontSize="0.6875rem"
       />
     );
   }
@@ -214,7 +206,6 @@ export default function FormField({
         error={error}
         helperText={helperText}
         loading={loadingRelation}
-        fontSize="0.6875rem"
       />
     );
   }
@@ -236,7 +227,6 @@ export default function FormField({
         disabled={disabled}
         error={error}
         helperText={helperText}
-        fontSize="0.6875rem"
       />
     );
   }
@@ -255,14 +245,12 @@ export default function FormField({
         disabled={disabled}
         error={error}
         helperText={helperText}
-        InputProps={{ sx: { fontSize: '0.6875rem' } }}
-        InputLabelProps={{ sx: { fontSize: '0.6875rem' } }}
       >
-        <MenuItem value="" sx={{ fontSize: '0.6875rem' }}>
+        <MenuItem value="">
           <em>-- Select {label} --</em>
         </MenuItem>
         {dropdownOptions.map((opt) => (
-          <MenuItem key={opt.value} value={opt.value} sx={{ fontSize: '0.6875rem' }}>
+          <MenuItem key={opt.value} value={opt.value}>
             {opt.label}
           </MenuItem>
         ))}
@@ -273,25 +261,18 @@ export default function FormField({
   // 3. Boolean Switch
   if (type === 'boolean') {
     return (
-      <Box sx={{ display: 'flex', alignItems: 'center', height: '100%', pt: 0.5 }}>
+      <Box sx={{ display: 'flex', alignItems: 'flex-end', height: '100%' }}>
         <FormControlLabel
+          sx={{ minHeight: 40, ml: -0.75 }}
           control={
             <Switch
               size="small"
               checked={Boolean(value)}
               onChange={(e) => onChange(name, e.target.checked)}
               disabled={disabled}
-              sx={{
-                '& .MuiSwitch-switchBase.Mui-checked': {
-                  color: '#262755',
-                },
-                '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
-                  backgroundColor: '#262755',
-                },
-              }}
             />
           }
-          label={<Typography variant="body2" sx={{ fontSize: '0.6875rem', fontWeight: 500 }}>{label}</Typography>}
+          label={label}
         />
       </Box>
     );
@@ -312,8 +293,6 @@ export default function FormField({
         disabled={disabled}
         error={error}
         helperText={helperText}
-        InputProps={{ sx: { fontSize: '0.6875rem' } }}
-        InputLabelProps={{ sx: { fontSize: '0.6875rem' } }}
       />
     );
   }
@@ -332,8 +311,6 @@ export default function FormField({
         disabled={disabled}
         error={error}
         helperText={helperText}
-        InputLabelProps={{ shrink: true, sx: { fontSize: '0.6875rem' } }}
-        InputProps={{ sx: { fontSize: '0.6875rem' } }}
       />
     );
   }
@@ -355,8 +332,6 @@ export default function FormField({
         disabled={disabled}
         error={error}
         helperText={helperText}
-        InputProps={{ sx: { fontSize: '0.6875rem' } }}
-        InputLabelProps={{ sx: { fontSize: '0.6875rem' } }}
       />
     );
   }
@@ -373,8 +348,6 @@ export default function FormField({
       disabled={disabled}
       error={error}
       helperText={helperText}
-      InputProps={{ sx: { fontSize: '0.6875rem' } }}
-      InputLabelProps={{ sx: { fontSize: '0.6875rem' } }}
     />
   );
 }

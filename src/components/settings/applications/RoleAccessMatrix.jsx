@@ -16,8 +16,8 @@ import { applicationService } from '../../../services/resources/applicationServi
 import { useNotify } from '../../../context/NotificationContext';
 import { AppIcon } from './appShared';
 
-const headSx = { fontSize: '0.625rem', fontWeight: 700, color: '#475569', py: 0.75, px: 1, whiteSpace: 'nowrap' };
-const cellSx = { fontSize: '0.6875rem', py: 0.25, px: 1 };
+const headSx = { fontSize: 'var(--font-xs)', fontWeight: 700, color: 'var(--text-body)', py: 1.25, px: 1, whiteSpace: 'nowrap' };
+const cellSx = { fontSize: 'var(--font-sm)', py: 0.5, px: 1 };
 
 /**
  * Role Access: which roles (groups) may use which application, as in SAP's role matrix.
@@ -70,20 +70,20 @@ export default function RoleAccessMatrix({ onChanged }) {
 
   return (
     <Box sx={{ p: 2 }}>
-      <Typography sx={{ fontSize: '0.6875rem', color: '#64748B', mb: 1.5 }}>
+      <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', mb: 2 }}>
         Tick the roles that may use each application; users get the applications of all their roles (and of the
         roles those include). An application without roles is open to every internal user. Installing an
         application and giving access to it are separate: an application that is not installed is unavailable to
         everyone.
       </Typography>
       {saving && <LinearProgress sx={{ mb: 1 }} />}
-      <Box sx={{ border: '1px solid #E2E8F0', borderRadius: '6px', overflow: 'auto', maxHeight: '65vh' }}>
+      <Box sx={{ border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', overflow: 'auto', maxHeight: '65vh' }}>
         <Table size="small" stickyHeader>
           <TableHead>
             <TableRow>
-              <TableCell sx={{ ...headSx, minWidth: 220, bgcolor: '#F8FAFC' }}>Role</TableCell>
+              <TableCell sx={{ ...headSx, minWidth: 220, bgcolor: 'var(--bg-app)' }}>Role</TableCell>
               {applications.map((app) => (
-                <TableCell key={app.id} align="center" sx={{ ...headSx, bgcolor: '#F8FAFC' }}>
+                <TableCell key={app.id} align="center" sx={{ ...headSx, bgcolor: 'var(--bg-app)' }}>
                   <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.25,
                     opacity: app.is_installed ? 1 : 0.5 }}>
                     <AppIcon app={app} size={22} />
@@ -96,7 +96,7 @@ export default function RoleAccessMatrix({ onChanged }) {
             </TableRow>
           </TableHead>
           <TableBody>
-            <TableRow sx={{ bgcolor: '#FFFBEB' }}>
+            <TableRow sx={{ bgcolor: 'var(--warning-soft)' }}>
               <TableCell sx={{ ...cellSx, fontWeight: 600 }}>Every internal user (no role needed)</TableCell>
               {applications.map((app) => (
                 <TableCell key={app.id} align="center" sx={cellSx}>
@@ -114,7 +114,7 @@ export default function RoleAccessMatrix({ onChanged }) {
               <TableRow key={group.id} hover>
                 <TableCell sx={cellSx}>
                   {group.full_name}
-                  {group.key && <Typography component="span" sx={{ fontSize: '0.5625rem', color: '#94A3B8', ml: 0.75 }}>{group.key}</Typography>}
+                  {group.key && <Typography component="span" sx={{ fontSize: 'var(--font-2xs)', color: 'var(--text-muted)', ml: 0.75 }}>{group.key}</Typography>}
                 </TableCell>
                 {applications.map((app) => (
                   <TableCell key={app.id} align="center" sx={cellSx}>

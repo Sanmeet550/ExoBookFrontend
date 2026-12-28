@@ -3,10 +3,10 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import Many2oneField from './Many2oneField';
 
-const headSx = { fontSize: '0.6875rem', fontWeight: 600, color: 'text.secondary', py: 0.75, px: 1, whiteSpace: 'nowrap' };
-const cellSx = { fontSize: '0.75rem', py: 0.25, px: 1, verticalAlign: 'middle' };
+const headSx = { fontSize: 'var(--font-sm)', fontWeight: 600, color: 'text.secondary', py: 1.25, px: 1, whiteSpace: 'nowrap' };
+const cellSx = { fontSize: 'var(--font-base)', py: 0.5, px: 1, verticalAlign: 'middle' };
 const inputSx = {
-  '& .MuiInputBase-input': { fontSize: '0.75rem', py: 0.5 },
+  '& .MuiInputBase-input': { fontSize: 'var(--font-base)', py: 0.5 },
   // no spin buttons: they hide the digits of a narrow quantity column
   '& input[type=number]': { MozAppearance: 'textfield' },
   '& input[type=number]::-webkit-outer-spin-button, & input[type=number]::-webkit-inner-spin-button': { WebkitAppearance: 'none', margin: 0 },
@@ -65,7 +65,7 @@ export default function LineEditor({
         return (
           <TextField select variant="standard" fullWidth value={value ?? ''} disabled={readOnly} sx={inputSx}
             onChange={(e) => set(e.target.value || null)}>
-            {(column.options || []).map((o) => <MenuItem key={o.value} value={o.value} sx={{ fontSize: '0.75rem' }}>{o.label}</MenuItem>)}
+            {(column.options || []).map((o) => <MenuItem key={o.value} value={o.value} sx={{ fontSize: 'var(--font-base)' }}>{o.label}</MenuItem>)}
           </TextField>
         );
       case 'checkbox':
@@ -86,7 +86,7 @@ export default function LineEditor({
 
   return (
     <Box>
-      <Box sx={{ overflowX: 'auto' }}>
+      <Box sx={{ overflowX: 'auto', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)' }}>
       <Table size="small">
         <TableHead>
           <TableRow>
@@ -106,7 +106,7 @@ export default function LineEditor({
               {!disabled && (
                 <TableCell sx={cellSx}>
                   <IconButton size="small" aria-label="Remove line" onClick={() => remove(index)}>
-                    <DeleteOutlineIcon sx={{ fontSize: 16 }} />
+                    <DeleteOutlineIcon sx={{ fontSize: 18 }} />
                   </IconButton>
                 </TableCell>
               )}
@@ -115,7 +115,7 @@ export default function LineEditor({
           {!lines.length && (
             <TableRow>
               <TableCell colSpan={columns.length + 1} sx={{ ...cellSx, color: 'text.secondary', py: 1.5 }}>
-                <Typography sx={{ fontSize: '0.75rem' }}>{empty || 'No lines yet.'}</Typography>
+                <Typography sx={{ fontSize: 'var(--font-base)' }}>{empty || 'No lines yet.'}</Typography>
               </TableCell>
             </TableRow>
           )}
@@ -123,7 +123,7 @@ export default function LineEditor({
       </Table>
       </Box>
       {!disabled && (
-        <Button size="small" startIcon={<AddIcon />} onClick={add} sx={{ mt: 0.5, fontSize: '0.75rem', textTransform: 'none' }}>
+        <Button size="small" startIcon={<AddIcon />} onClick={add} sx={{ mt: 1 }}>
           {addLabel}
         </Button>
       )}

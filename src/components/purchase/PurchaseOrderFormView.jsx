@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Button, Chip, Divider, Grid, IconButton, Tab, Table, TableBody, TableCell, TableContainer, TableHead,
-  TableRow, Tabs, TextField, Typography,
+  Box, Button, Divider, Grid, IconButton, Tab, Table, TableBody, TableCell, TableContainer, TableHead,
+  TableRow, Tabs, TextField,
 } from '@mui/material';
 import {
   Add as AddIcon, DeleteOutline as DeleteIcon, CheckCircleOutline, CancelOutlined, RestartAlt, LocalShippingOutlined,
@@ -9,6 +9,7 @@ import {
 } from '@mui/icons-material';
 import FormView from '../common/FormView';
 import SmartButton from '../common/SmartButton';
+import { StatusBadge, StatusSteps } from '../common/ui';
 import Many2oneField from '../common/Many2oneField';
 import useUnsavedWarning from '../../navigation/useUnsavedWarning';
 import { openInvoices, openTransfers } from '../../navigation/recordLinks';
@@ -46,7 +47,7 @@ import {
 export const RECEIPT_STATUS_LABELS = {
   no: 'Nothing to receive', pending: 'Not received', partial: 'Partially received', full: 'Fully received',
 };
-const RECEIPT_STATUS_COLORS = { pending: '#B45309', partial: '#1D4ED8', full: '#15803D' };
+const STATUS_TONE = { pending: 'warning', partial: 'info', full: 'success' };
 const BILLING_STATUS_LABELS = { to_bill: 'To bill', partial: 'Partially billed', billed: 'Fully billed' };
 export const STATE_LABELS = { draft: 'Request for Quotation', purchase: 'Purchase Order', cancel: 'Cancelled' };
 const STEPS = ['draft', 'purchase'];
@@ -81,20 +82,12 @@ const linesFrom = (data) => (Array.isArray(data?.order_lines) ? data.order_lines
 
 // the line's product suggestions: purchasable products (an unset flag counts as purchasable, as before)
 const PURCHASABLE = [['is_purchasable', 'in', [true, null]]];
-const cellInput = { disableUnderline: true, sx: { fontSize: '0.8rem' } };
-const numberInput = { disableUnderline: true, sx: { fontSize: '0.8rem', input: { textAlign: 'right' } } };
+const cellInput = { disableUnderline: true, sx: { fontSize: 'var(--font-base)' } };
+const numberInput = { disableUnderline: true, sx: { fontSize: 'var(--font-base)', input: { textAlign: 'right' } } };
 
 function StateBar({ state }) {
   const steps = state === 'cancel' ? [...STEPS, 'cancel'] : STEPS;
-  return (
-    <Box sx={{ display: 'flex', gap: 0.5 }}>
-      {steps.map((step) => (
-        <Chip key={step} size="small" label={STATE_LABELS[step]}
-          sx={{ height: 22, fontSize: '0.625rem', fontWeight: 700,
-            bgcolor: step === state ? '#262755' : '#F1F5F9', color: step === state ? '#FFFFFF' : '#64748B' }} />
-      ))}
-    </Box>
-  );
+  return <StatusSteps steps={steps.map((step) => ({ value: step, label: STATE_LABELS[step] }))} current={state} />;
 }
 
 export default function PurchaseOrderFormView({ initialData = null, records = [], onNavigateRecord, onNew, onSave, onStateChange, onBack }) {
@@ -297,33 +290,33 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
   const [billing, setBilling] = useState(false);
   const billIds = initialData?.bill_ids || [];
   const orderFilter = { purchase_order_id: initialData?.id, label: initialData?.name };
-  const actionSx = { height: 28, fontSize: '0.6875rem', textTransform: 'none' };
+  const actionSx = { height: 36, fontSize: 'var(--font-sm)', textTransform: 'none' };
   // Workflow buttons act on the saved order: hidden while there are unsaved changes.
   const actions = isEditMode && !isDirty ? (
     <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}>
       {state === 'draft' && (
-        <Button size="small" variant="contained" disabled={busy} startIcon={<CheckCircleOutline sx={{ fontSize: 15 }} />}
-          onClick={() => changeState('purchase', 'Order confirmed.')} sx={{ ...actionSx, bgcolor: '#262755' }}>
+        <Button size="small" variant="contained" disabled={busy} startIcon={<CheckCircleOutline sx={{ fontSize: 18 }} />}
+          onClick={() => changeState('purchase', 'Order confirmed.')} sx={{ ...actionSx, bgcolor: 'var(--color-primary)' }}>
           Confirm Order
         </Button>
       )}
       {accounting && toBill.length > 0 && can('account_move', 'create') && (
-        <Button size="small" variant="contained" disabled={busy} startIcon={<ReceiptLongOutlined sx={{ fontSize: 15 }} />}
-          onClick={() => setBilling(true)} sx={{ ...actionSx, bgcolor: '#262755' }}>
+        <Button size="small" variant="contained" disabled={busy} startIcon={<ReceiptLongOutlined sx={{ fontSize: 18 }} />}
+          onClick={() => setBilling(true)} sx={{ ...actionSx, bgcolor: 'var(--color-primary)' }}>
           Create Bill
         </Button>
       )}
       {state !== 'cancel' && (
-        <Button size="small" variant="outlined" disabled={busy} startIcon={<CancelOutlined sx={{ fontSize: 15 }} />}
+        <Button size="small" variant="outlined" disabled={busy} startIcon={<CancelOutlined sx={{ fontSize: 18 }} />}
           onClick={() => window.confirm('Cancel this order?') && changeState('cancel', 'Order cancelled.')}
-          sx={{ ...actionSx, color: '#475569', borderColor: '#CBD5E1' }}>
+          sx={{ ...actionSx, color: 'var(--text-body)', borderColor: 'var(--border-strong)' }}>
           Cancel
         </Button>
       )}
       {state === 'cancel' && (
-        <Button size="small" variant="outlined" disabled={busy} startIcon={<RestartAlt sx={{ fontSize: 15 }} />}
+        <Button size="small" variant="outlined" disabled={busy} startIcon={<RestartAlt sx={{ fontSize: 18 }} />}
           onClick={() => changeState('draft', 'Order set back to Request for Quotation.')}
-          sx={{ ...actionSx, color: '#262755', borderColor: '#CBD5E1' }}>
+          sx={{ ...actionSx, color: 'var(--color-primary)', borderColor: 'var(--border-strong)' }}>
           Set to Draft
         </Button>
       )}
@@ -360,29 +353,25 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
       chatter={isEditMode ? { model: 'purchase_order', recordId: initialData.id, refreshKey: initialData } : null}
     >
       {isEditMode && (state === 'purchase' || receiptIds.length > 0) && (
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
           {initialData.receipt_status && initialData.receipt_status !== 'no' && (
-            <Chip size="small" label={RECEIPT_STATUS_LABELS[initialData.receipt_status] || initialData.receipt_status}
-              sx={{ height: 22, fontSize: '0.65rem', fontWeight: 700, bgcolor: '#F8FAFC',
-                color: RECEIPT_STATUS_COLORS[initialData.receipt_status] || '#475569', border: '1px solid #E2E8F0' }} />
+            <StatusBadge label={RECEIPT_STATUS_LABELS[initialData.receipt_status] || initialData.receipt_status} color={STATUS_TONE[initialData.receipt_status] || 'default'} />
           )}
           {accounting && BILLING_STATUS_LABELS[initialData.billing_status] && (
-            <Chip size="small" label={BILLING_STATUS_LABELS[initialData.billing_status]}
-              sx={{ height: 22, fontSize: '0.65rem', fontWeight: 700, bgcolor: '#F8FAFC', border: '1px solid #E2E8F0',
-                color: initialData.billing_status === 'billed' ? '#15803D' : '#B45309' }} />
+            <StatusBadge label={BILLING_STATUS_LABELS[initialData.billing_status]} color={initialData.billing_status === 'billed' ? 'success' : 'warning'} />
           )}
           {can('stock_picking', 'read') && (
-            <SmartButton icon={<LocalShippingOutlined sx={{ fontSize: 18 }} />} count={receiptIds.length}
+            <SmartButton icon={<LocalShippingOutlined sx={{ fontSize: 20 }} />} count={receiptIds.length}
               label={['Receipt', 'Receipts']} onClick={openReceipts} />
           )}
           {accounting && can('account_move', 'read') && (
-            <SmartButton icon={<ReceiptLongOutlined sx={{ fontSize: 18 }} />} count={billIds.length} label={['Bill', 'Bills']}
+            <SmartButton icon={<ReceiptLongOutlined sx={{ fontSize: 20 }} />} count={billIds.length} label={['Bill', 'Bills']}
               onClick={() => (!isDirty || window.confirm('Leave the order without saving your changes?'))
                 && openInvoices('purchase', orderFilter, billIds.length === 1 ? billIds[0] : null)} />
           )}
         </Box>
       )}
-      <Grid container spacing={2} sx={{ mb: 2 }}>
+      <Grid container spacing={2.5} sx={{ mb: 2 }}>
         <Grid item xs={12} md={6}>
           <Many2oneField label="Vendor" required value={header.partner_id} disabled={locked}
             model="partner"
@@ -427,60 +416,59 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
         onCreated={(bill) => openInvoices('purchase', orderFilter, bill.id)} />
 
       <Divider sx={{ mb: 1 }} />
-      <Tabs value={tab} onChange={(_, value) => setTab(value)} sx={{ minHeight: 32, mb: 1.5,
-        '& .MuiTab-root': { textTransform: 'none', fontWeight: 600, fontSize: '0.72rem', minHeight: 32, py: 0.5 },
-        '& .Mui-selected': { color: '#262755 !important' }, '& .MuiTabs-indicator': { backgroundColor: '#262755' } }}>
+      <Tabs value={tab} onChange={(_, value) => setTab(value)} sx={{ minHeight: 44, mb: 2,
+        '& .MuiTab-root': { textTransform: 'none', fontWeight: 600, fontSize: 'var(--font-sm)', minHeight: 44, py: 0.5 },  }}>
         <Tab label={`Products (${lines.length})`} />
         <Tab label="Terms & Notes" />
       </Tabs>
 
       {tab === 0 && (
         <Box>
-          <TableContainer sx={{ border: '1px solid #E2E8F0', borderRadius: 1.5, mb: 1.5 }}>
+          <TableContainer sx={{ border: '1px solid var(--border-color)', borderRadius: 1.5, mb: 2 }}>
             <Table size="small">
-              <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+              <TableHead sx={{ bgcolor: 'var(--bg-app)' }}>
                 <TableRow>
-                  {[['Product', 220], ['Description', 220], ['Quantity', 90], ...(showReceived ? [['Received', 90]] : []),
-                    ['Unit Price', 110], ['Disc. %', 80],
-                    ...(accounting ? [['Taxes', 160], ['Tax Excl.', 100], ['Tax', 90], ['Tax Incl.', 100]] : [['Subtotal', 110]]), ['', 40]]
+                  {[['Product', 180], ['Description', 160], ['Quantity', 90], ...(showReceived ? [['Received', 90]] : []),
+                    ['Unit Price', 90], ['Disc. %', 75],
+                    ...(accounting ? [['Taxes', 140], ['Tax Excl.', 90], ['Tax', 80], ['Tax Incl.', 90]] : [['Subtotal', 110]]), ['', 40]]
                     .map(([label, width], i, all) => (
                       <TableCell key={label || i} align={i >= 2 && i <= all.length - 2 && label !== 'Taxes' ? 'right' : 'left'}
-                        sx={{ fontWeight: 600, color: '#475569', fontSize: '0.7rem', minWidth: width }}>{label}</TableCell>
+                        sx={{ fontWeight: 600, color: 'var(--text-body)', fontSize: 'var(--font-sm)', minWidth: width }}>{label}</TableCell>
                     ))}
                 </TableRow>
               </TableHead>
               <TableBody>
                 {lines.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7 + (showReceived ? 1 : 0) + (accounting ? 3 : 0)} align="center" sx={{ py: 3, color: '#64748B', fontSize: '0.75rem' }}>
+                    <TableCell colSpan={7 + (showReceived ? 1 : 0) + (accounting ? 3 : 0)} align="center" sx={{ py: 3, color: 'var(--text-secondary)', fontSize: 'var(--font-base)' }}>
                       No products yet. Click "Add a product" below.
                     </TableCell>
                   </TableRow>
                 ) : lines.map((line, index) => (
                   <TableRow key={line.key} hover>
-                    <TableCell sx={{ py: 0.75 }}>
+                    <TableCell sx={{ py: 1.25 }}>
                       <Many2oneField inline placeholder="Search a product" value={line.product_id} model="product"
-                        domain={PURCHASABLE} disabled={locked} onChange={(id) => changeProduct(index, id)} fontSize="0.8rem"
+                        domain={PURCHASABLE} disabled={locked} onChange={(id) => changeProduct(index, id)} fontSize="var(--font-base)"
                         InputProps={{ disableUnderline: true }} />
                     </TableCell>
-                    <TableCell sx={{ py: 0.75 }}>
+                    <TableCell sx={{ py: 1.25 }}>
                       <TextField fullWidth size="small" variant="standard" value={line.description} disabled={locked}
                         onChange={(e) => changeLine(index, 'description', e.target.value)} InputProps={cellInput} />
                     </TableCell>
                     {['quantity', ...(showReceived ? ['qty_received'] : []), 'price_unit', 'discount'].map((field) => (field === 'qty_received' ? (
-                      <TableCell key={field} align="right" sx={{ py: 0.75, fontSize: '0.8rem',
-                        color: Number(line.qty_received) >= Number(line.quantity) && Number(line.quantity) > 0 ? '#15803D' : '#475569' }}>
+                      <TableCell key={field} align="right" sx={{ py: 1.25, fontSize: 'var(--font-base)',
+                        color: Number(line.qty_received) >= Number(line.quantity) && Number(line.quantity) > 0 ? 'var(--success-text)' : 'var(--text-body)' }}>
                         {Number(line.qty_received || 0)}
                       </TableCell>
                     ) : (
-                      <TableCell key={field} align="right" sx={{ py: 0.75 }}>
+                      <TableCell key={field} align="right" sx={{ py: 1.25 }}>
                         <TextField type="number" size="small" variant="standard" value={line[field]} disabled={locked}
                           inputProps={{ min: 0, max: field === 'discount' ? 100 : undefined, step: 'any' }}
                           onChange={(e) => changeLine(index, field, e.target.value)} InputProps={numberInput} />
                       </TableCell>
                     )))}
                     {accounting && (
-                      <TableCell sx={{ py: 0.75 }}>
+                      <TableCell sx={{ py: 1.25 }}>
                         <TaxCell use="purchase" companyId={header.company_id} line={line} disabled={locked}
                           onChange={(ids) => {
                             changeLine(index, 'tax_ids', ids);
@@ -489,13 +477,13 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
                       </TableCell>
                     )}
                     {(accounting ? ['subtotal', 'price_tax', 'price_total'] : ['subtotal']).map((amount) => (
-                      <TableCell key={amount} align="right" sx={{ py: 0.75, fontWeight: amount === 'price_tax' ? 400 : 600, fontSize: '0.8rem' }}>
+                      <TableCell key={amount} align="right" sx={{ py: 1.25, fontWeight: amount === 'price_tax' ? 400 : 600, fontSize: 'var(--font-base)' }}>
                         {money(documentTaxes.line(line.key)?.[amount])}
                       </TableCell>
                     ))}
-                    <TableCell align="center" sx={{ py: 0.75 }}>
+                    <TableCell align="center" sx={{ py: 1.25 }}>
                       {!locked && (
-                        <IconButton size="small" onClick={() => removeLine(index)} sx={{ color: '#EF4444' }}>
+                        <IconButton size="small" onClick={() => removeLine(index)} sx={{ color: 'var(--danger-text)' }}>
                           <DeleteIcon fontSize="small" />
                         </IconButton>
                       )}
@@ -507,8 +495,8 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
           </TableContainer>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2, flexWrap: 'wrap' }}>
             {!locked ? (
-              <Button size="small" startIcon={<AddIcon sx={{ fontSize: '0.85rem' }} />} onClick={addLine}
-                sx={{ color: '#262755', fontWeight: 600, fontSize: '0.6875rem', textTransform: 'none' }}>
+              <Button size="small" startIcon={<AddIcon sx={{ fontSize: 'var(--font-base)' }} />} onClick={addLine}
+                sx={{ color: 'var(--color-primary)', fontWeight: 600, fontSize: 'var(--font-sm)', textTransform: 'none' }}>
                 Add a product
               </Button>
             ) : <span />}
@@ -521,7 +509,7 @@ export default function PurchaseOrderFormView({ initialData = null, records = []
         <TextField fullWidth multiline minRows={4} value={header.notes} disabled={locked}
           onChange={(e) => changeHeader('notes', e.target.value)}
           placeholder="Delivery address, payment terms, anything the vendor needs to know..."
-          InputProps={{ sx: { fontSize: '0.75rem' } }} />
+          InputProps={{ sx: { fontSize: 'var(--font-base)' } }} />
       )}
     </FormView>
   );

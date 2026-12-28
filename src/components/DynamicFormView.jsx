@@ -1,12 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { registryModelOf } from './common/useFacetSearch';
-import {
-  Box,
-  Grid,
-  Typography,
-  CircularProgress,
-} from '@mui/material';
+import { Grid } from '@mui/material';
 import FormField from './common/FormField';
+import { LoadingState } from './common/ui';
 import FormView from './common/FormView';
 import { toChatterModel } from '../services/chatterService';
 import useUnsavedWarning from '../navigation/useUnsavedWarning';
@@ -15,6 +11,13 @@ import { useCompany } from '../context/CompanyContext';
 
 /** A value as text, to see whether it changed (lists of records by their content). */
 const comparable = (value) => (typeof value === 'object' ? JSON.stringify(value) : String(value).trim());
+
+// "Countries" -> "Country": the record title of a form whose config gives only the list title.
+const singularTitle = (title = '') => {
+  if (/ies$/i.test(title)) return title.replace(/ies$/i, 'y');
+  if (/(ss|us|x|ch|sh)es$/i.test(title)) return title.slice(0, -2);
+  return /[^su]s$/i.test(title) ? title.slice(0, -1) : title;
+};
 
 /**
  * DynamicFormView
@@ -177,8 +180,8 @@ export default function DynamicFormView({
 
   // Compute record display name without any 'Edit' prefix
   const recordName = isEditMode
-    ? formData.name || formData.display_name || formData.title || formData.code || `${recordTitle || title?.slice(0, -1) || 'Record'} #${formData[primaryKey]}`
-    : `New ${recordTitle || title?.slice(0, -1) || 'Record'}`;
+    ? formData.name || formData.display_name || formData.title || formData.code || `${recordTitle || singularTitle(title) || 'Record'} #${formData[primaryKey]}`
+    : `New ${recordTitle || singularTitle(title) || 'Record'}`;
 
   return (
     <FormView
@@ -204,14 +207,9 @@ export default function DynamicFormView({
       } : null}
     >
       {loadingMetadata ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-          <CircularProgress size={24} sx={{ color: '#262755' }} />
-          <Typography variant="body2" color="text.secondary" sx={{ ml: 1.5, fontSize: '0.6875rem' }}>
-            Loading model form metadata...
-          </Typography>
-        </Box>
+        <LoadingState label="Loading model form metadata..." />
       ) : (
-        <Grid container spacing={2}>
+        <Grid container spacing={2.5}>
           {formFields.map((field) => {
             if (field.invisible?.(formData)) return null;
             const span = getGridSpan(field.cols || field.colSpan || 2);

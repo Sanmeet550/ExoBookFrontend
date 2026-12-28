@@ -9,6 +9,7 @@ import { helpdeskService } from '../../services/resources/helpdeskService';
 import { relationCacheService } from '../../services/relationCacheService';
 import { useAuth } from '../../context/AuthContext';
 import { useCompany } from '../../context/CompanyContext';
+import { tabPath } from '../../navigation/appRoutes';
 import { navigate } from '../../navigation/router';
 
 /**
@@ -54,13 +55,13 @@ export default function HelpdeskModule({ activeTab = 'dashboard', onTabChange, o
   if (loading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-        <CircularProgress size={24} sx={{ color: '#262755' }} />
+        <CircularProgress size={24} sx={{ color: 'var(--color-primary)' }} />
       </Box>
     );
   }
 
   const sessionBar = me ? (
-    <Typography sx={{ fontSize: '0.6875rem', color: '#64748B', textAlign: 'right', mb: 1 }}>
+    <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', textAlign: 'right', mb: 1 }}>
       Helpdesk role: <strong>{ROLE_OPTIONS.find((option) => option.value === me.role)?.label}</strong>
     </Typography>
   ) : null;
@@ -69,7 +70,7 @@ export default function HelpdeskModule({ activeTab = 'dashboard', onTabChange, o
     return (
       <Box>
         {sessionBar}
-        <Alert severity="warning" sx={{ fontSize: '0.75rem' }}>
+        <Alert severity="warning" sx={{ fontSize: 'var(--font-base)' }}>
           {accessError || 'Select a company to open Helpdesk.'}
         </Alert>
       </Box>

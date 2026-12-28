@@ -8,8 +8,8 @@ const TYPING_PAUSE_MS = 250;
 
 // Odoo-like tag colours: each record keeps the same colour (picked from its id).
 const BADGE_COLORS = [
-  { bg: '#E0E7FF', fg: '#3730A3' }, { bg: '#DCFCE7', fg: '#166534' }, { bg: '#FEF3C7', fg: '#92400E' },
-  { bg: '#FCE7F3', fg: '#9D174D' }, { bg: '#E0F2FE', fg: '#075985' }, { bg: '#EDE9FE', fg: '#5B21B6' },
+  { bg: 'var(--color-primary-soft)', fg: '#3730A3' }, { bg: 'var(--success-soft)', fg: 'var(--success-text)' }, { bg: 'var(--warning-soft)', fg: 'var(--warning-text)' },
+  { bg: '#FCE7F3', fg: '#9D174D' }, { bg: 'var(--info-soft)', fg: 'var(--info-text)' }, { bg: '#EDE9FE', fg: '#5B21B6' },
   { bg: '#FFEDD5', fg: '#9A3412' }, { bg: '#CCFBF1', fg: '#115E59' },
 ];
 const badgeColor = (value) => BADGE_COLORS[Math.abs(Number(value) || String(value).length) % BADGE_COLORS.length];
@@ -44,7 +44,7 @@ export default function Many2manyField({
   loading = false,
   noOptionsText = 'No matches',
   limit = 100,
-  fontSize = '0.75rem',
+  fontSize = 'var(--font-base)',
   model,
   domain,
   inline = false,
@@ -144,13 +144,13 @@ export default function Many2manyField({
               label={item.label}
               size="small"
               sx={{
-                height: 20,
-                fontSize: '0.6875rem',
+                height: 24,
+                fontSize: 'var(--font-sm)',
                 fontWeight: 600,
                 bgcolor: color.bg,
                 color: color.fg,
-                borderRadius: '10px',
-                '& .MuiChip-deleteIcon': { fontSize: 14, color: color.fg, opacity: 0.6, '&:hover': { opacity: 1, color: color.fg } },
+                borderRadius: 'var(--radius-lg)',
+                '& .MuiChip-deleteIcon': { fontSize: 16, color: color.fg, opacity: 0.6, '&:hover': { opacity: 1, color: color.fg } },
               }}
             />
           );
@@ -165,7 +165,7 @@ export default function Many2manyField({
           required={required && selected.length === 0}
           error={error}
           helperText={helperText}
-          InputLabelProps={{ ...params.InputLabelProps, sx: { fontSize } }}
+          InputLabelProps={{ ...params.InputLabelProps, sx: { fontSize: 'var(--font-sm)' } }}
           InputProps={{
             ...params.InputProps,
             ...(inline ? { disableUnderline: true } : {}),

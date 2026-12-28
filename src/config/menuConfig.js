@@ -11,6 +11,9 @@ import {
  * - path:      URL segments of a menu entry or submenu, e.g. ['contacts'] -> /contacts
  * - tabPaths:  for modules with top-nav tabs, the URL segment of each tab id, after `path`
  *              (e.g. CRM tab "lead" -> /crm/leads); defaultTab opens when the URL names none.
+ * - topNav:    the submenus show in the top bar instead of the sidebar: ungrouped ones as tabs, each `group`
+ *              as a dropdown (`topNavGroup` groups a screen in the top bar only). Clicking the sidebar entry opens
+ *              the first one.
  * A record id follows the screen's URL: /crm/leads/28, /contacts/12, /helpdesk/tickets/42.
  *
  * Access rights (MainLayout hides what the user may not open):
@@ -49,17 +52,18 @@ export const menuConfig = [
     label: 'Inventory',
     icon: 'WarehouseOutlined',
     hasSubmenu: true,
+    topNav: true,
     submenus: [
       // Transfers by Operation Type (receipts / deliveries / internal), then all of them (components/inventory/Transfers).
-      { id: 'stockReceipts', label: 'Receipts', moduleKey: 'stockReceipts', path: ['inventory', 'receipts'], accessModel: 'stock_picking' },
-      { id: 'stockDeliveries', label: 'Deliveries', moduleKey: 'stockDeliveries', path: ['inventory', 'deliveries'], accessModel: 'stock_picking' },
-      { id: 'stockInternal', label: 'Internal Transfers', moduleKey: 'stockInternal', path: ['inventory', 'internal'], accessModel: 'stock_picking' },
-      { id: 'stockTransfers', label: 'All Transfers', moduleKey: 'stockTransfers', path: ['inventory', 'transfers'], accessModel: 'stock_picking' },
-      { id: 'stockOnHand', label: 'Stock on Hand', moduleKey: 'stockOnHand', path: ['inventory', 'stock'], accessModel: 'stock_quant' },
-      { id: 'stockMoves', label: 'Moves History', moduleKey: 'stockMoves', path: ['inventory', 'moves'], accessModel: 'stock_move' },
-      { id: 'stockAdjustments', label: 'Inventory Adjustments', moduleKey: 'stockAdjustments', path: ['inventory', 'adjustments'], accessModel: 'stock_inventory_adjustment' },
-      { id: 'stockScrap', label: 'Scrap', moduleKey: 'stockScrap', path: ['inventory', 'scrap'], accessModel: 'stock_scrap' },
-      { id: 'stockLandedCosts', label: 'Landed Costs', moduleKey: 'stockLandedCosts', path: ['inventory', 'landed-costs'],
+      { id: 'stockReceipts', label: 'Receipts', moduleKey: 'stockReceipts', topNavGroup: 'Transfers', path: ['inventory', 'receipts'], accessModel: 'stock_picking' },
+      { id: 'stockDeliveries', label: 'Deliveries', moduleKey: 'stockDeliveries', topNavGroup: 'Transfers', path: ['inventory', 'deliveries'], accessModel: 'stock_picking' },
+      { id: 'stockInternal', label: 'Internal Transfers', moduleKey: 'stockInternal', topNavGroup: 'Transfers', path: ['inventory', 'internal'], accessModel: 'stock_picking' },
+      { id: 'stockTransfers', label: 'All Transfers', moduleKey: 'stockTransfers', topNavGroup: 'Transfers', path: ['inventory', 'transfers'], accessModel: 'stock_picking' },
+      { id: 'stockOnHand', label: 'Stock on Hand', moduleKey: 'stockOnHand', topNavGroup: 'Stock', path: ['inventory', 'stock'], accessModel: 'stock_quant' },
+      { id: 'stockMoves', label: 'Moves History', moduleKey: 'stockMoves', topNavGroup: 'Stock', path: ['inventory', 'moves'], accessModel: 'stock_move' },
+      { id: 'stockAdjustments', label: 'Inventory Adjustments', moduleKey: 'stockAdjustments', topNavGroup: 'Stock', path: ['inventory', 'adjustments'], accessModel: 'stock_inventory_adjustment' },
+      { id: 'stockScrap', label: 'Scrap', moduleKey: 'stockScrap', topNavGroup: 'Stock', path: ['inventory', 'scrap'], accessModel: 'stock_scrap' },
+      { id: 'stockLandedCosts', label: 'Landed Costs', moduleKey: 'stockLandedCosts', topNavGroup: 'Stock', path: ['inventory', 'landed-costs'],
         accessModel: 'stock_landed_cost' },
       { id: 'stockValuation', label: 'Stock Valuation', moduleKey: 'stockValuation', group: 'Valuation',
         path: ['inventory', 'valuation'], accessModel: 'stock_valuation_layer' },
@@ -87,6 +91,7 @@ export const menuConfig = [
     label: 'Manufacturing',
     icon: 'PrecisionManufacturingOutlined',
     hasSubmenu: true,
+    topNav: true,
     submenus: [
       { id: 'mrpProduction', label: 'Manufacturing Orders', moduleKey: 'mrpProduction', group: 'Operations',
         path: ['manufacturing', 'orders'], accessModel: 'mrp_production' },
@@ -124,6 +129,7 @@ export const menuConfig = [
     label: 'Quality',
     icon: 'FactCheckOutlined',
     hasSubmenu: true,
+    topNav: true,
     submenus: [
       { id: 'qualityCheck', label: 'Quality Checks', moduleKey: 'qualityCheck', group: 'Operations',
         path: ['quality', 'checks'], accessModel: 'quality_check' },
@@ -137,6 +143,7 @@ export const menuConfig = [
     label: 'Accounting',
     icon: 'AccountBalanceOutlined',
     hasSubmenu: true,
+    topNav: true,
     submenus: [
       // The same table (account_move) by type: customer invoices, vendor bills (each with its credit notes), entries.
       { id: 'accountInvoices', label: 'Invoices', moduleKey: 'accountInvoices', path: ['accounting', 'invoices'], accessModel: 'account_move' },

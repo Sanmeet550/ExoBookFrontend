@@ -75,27 +75,27 @@ function Localization({ onChanged }) {
 
   const canInstall = can('account_tax', 'create');
   return (
-    <Paper variant="outlined" sx={{ p: 2, mb: 2, borderColor: '#E2E8F0', borderRadius: 1.5 }}>
+    <Paper variant="outlined" sx={{ p: 2, mb: 2, borderColor: 'var(--border-color)', borderRadius: 1.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <PublicOutlined sx={{ fontSize: 18, color: '#262755' }} />
-        <Typography sx={{ fontSize: '0.9rem', fontWeight: 700, color: '#0F172A' }}>Fiscal Localization</Typography>
+        <PublicOutlined sx={{ fontSize: 20, color: 'var(--color-primary)' }} />
+        <Typography sx={{ fontSize: 'var(--font-lg)', fontWeight: 700, color: 'var(--text-primary)' }}>Fiscal Localization</Typography>
         {packs === null && <CircularProgress size={14} />}
       </Box>
-      <Typography sx={{ fontSize: '0.7rem', color: '#64748B', mb: 1 }}>
+      <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', mb: 1 }}>
         Creates the taxes, tax groups, accounts and fiscal positions of a country for the active company. Taxes you changed are never
         overwritten. It is a starting configuration: have the rates and treatments checked by your tax advisor.
       </Typography>
-      {error && !chosen && <Alert severity="error" sx={{ mb: 1, fontSize: '0.72rem' }} onClose={() => setError(null)}>{error}</Alert>}
+      {error && !chosen && <Alert severity="error" sx={{ mb: 1, fontSize: 'var(--font-sm)' }} onClose={() => setError(null)}>{error}</Alert>}
       {(packs || []).map((pack) => (
-        <Box key={pack.code} sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 1.25, borderBottom: '1px solid #F1F5F9' }}>
+        <Box key={pack.code} sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 1.25, borderBottom: '1px solid var(--bg-subtle)' }}>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center' }}>
-              <Typography sx={{ fontSize: '0.8rem', fontWeight: 600, color: '#0F172A' }}>{pack.name}</Typography>
-              {pack.active && <Chip size="small" label="Active" color="success" sx={{ height: 18, fontSize: '0.6rem' }} />}
-              {!pack.active && pack.installed && <Chip size="small" label="Installed" sx={{ height: 18, fontSize: '0.6rem' }} />}
-              {pack.recommended && !pack.installed && <Chip size="small" label="Company's country" color="info" sx={{ height: 18, fontSize: '0.6rem' }} />}
+              <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, color: 'var(--text-primary)' }}>{pack.name}</Typography>
+              {pack.active && <Chip size="small" label="Active" color="success" sx={{ height: 22, fontSize: 'var(--font-xs)' }} />}
+              {!pack.active && pack.installed && <Chip size="small" label="Installed" sx={{ height: 22, fontSize: 'var(--font-xs)' }} />}
+              {pack.recommended && !pack.installed && <Chip size="small" label="Company's country" color="info" sx={{ height: 22, fontSize: 'var(--font-xs)' }} />}
             </Box>
-            <Typography sx={{ fontSize: '0.68rem', color: '#64748B' }}>{pack.taxes} taxes. {pack.note}</Typography>
+            <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>{pack.taxes} taxes. {pack.note}</Typography>
           </Box>
           {canInstall && (
             <Button size="small" variant={pack.installed ? 'text' : 'outlined'} sx={actionSx}
@@ -106,13 +106,13 @@ function Localization({ onChanged }) {
         </Box>
       ))}
       <Dialog open={Boolean(chosen)} onClose={busy ? undefined : () => setChosen(null)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>{chosen?.installed ? 'Load again' : 'Activate'}: {chosen?.name}</DialogTitle>
+        <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 600 }}>{chosen?.installed ? 'Load again' : 'Activate'}: {chosen?.name}</DialogTitle>
         <DialogContent>
-          {error && <Alert severity="error" sx={{ mb: 1, fontSize: '0.75rem' }}>{error}</Alert>}
-          <Typography sx={{ fontSize: '0.75rem', color: '#475569' }}>
+          {error && <Alert severity="error" sx={{ mb: 1, fontSize: 'var(--font-base)' }}>{error}</Alert>}
+          <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-body)' }}>
             Missing taxes, groups, accounts and fiscal positions are added. What exists already stays as it is, with your changes.
           </Typography>
-          <FormControlLabel sx={{ mt: 1, '& .MuiFormControlLabel-label': { fontSize: '0.75rem' } }}
+          <FormControlLabel sx={{ mt: 1, '& .MuiFormControlLabel-label': { fontSize: 'var(--font-base)' } }}
             control={<Checkbox size="small" checked={toProducts} onChange={(e) => setToProducts(e.target.checked)} />}
             label="Give the default taxes to the existing products that have none" />
         </DialogContent>

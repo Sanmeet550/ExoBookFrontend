@@ -40,9 +40,9 @@ export function QuotedToggle({ open, onClick, label = 'Show trimmed content' }) 
   return (
     <Tooltip title={open ? 'Hide the quoted conversation' : label}>
       <Button size="small" onClick={onClick} aria-label={open ? 'Hide quoted conversation' : label}
-        sx={{ minWidth: 0, height: 18, px: 0.75, borderRadius: 2, bgcolor: '#E2E8F0', color: '#475569',
-          '&:hover': { bgcolor: '#CBD5E1' } }}>
-        <MoreHorizOutlined sx={{ fontSize: 16 }} />
+        sx={{ minWidth: 0, height: 22, px: 0.75, borderRadius: 2, bgcolor: 'var(--border-color)', color: 'var(--text-body)',
+          '&:hover': { bgcolor: 'var(--border-strong)' } }}>
+        <MoreHorizOutlined sx={{ fontSize: 18 }} />
       </Button>
     </Tooltip>
   );
@@ -55,22 +55,22 @@ export function QuotedToggle({ open, onClick, label = 'Show trimmed content' }) 
 export function QuotedHistory({ quoteHtml, forward, mode, count = 1, onRemove, disabled }) {
   const [open, setOpen] = useState(false);
   return (
-    <Box sx={{ border: '1px dashed #CBD5E1', borderRadius: 1, bgcolor: '#F8FAFC', px: 1, py: 0.75 }}>
+    <Box sx={{ border: '1px dashed var(--border-strong)', borderRadius: 1, bgcolor: 'var(--bg-app)', px: 1, py: 0.75 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <QuotedToggle open={open} onClick={() => setOpen((v) => !v)} />
-        <Typography sx={{ fontSize: '0.6875rem', color: '#475569', fontWeight: 600 }}>
+        <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-body)', fontWeight: 600 }}>
           {mode === 'forward_all' ? `Forwarded conversation: all ${count} emails (included)`
             : forward ? 'Forwarded email (included)'
               : `Complete conversation (${count} email${count === 1 ? '' : 's'}), quoted below your message`}
         </Typography>
         {!forward && onRemove && (
           <Button size="small" onClick={onRemove} disabled={disabled}
-            sx={{ ml: 'auto', height: 22, fontSize: '0.625rem', textTransform: 'none', color: '#B91C1C' }}>
+            sx={{ ml: 'auto', height: 26, fontSize: 'var(--font-xs)', textTransform: 'none', color: 'var(--danger-text)' }}>
             Remove quoted text
           </Button>
         )}
       </Box>
-      {open && <Box sx={{ mt: 0.75, borderLeft: '2px solid #CBD5E1', pl: 1 }}><EmailFrame html={quoteHtml} muted /></Box>}
+      {open && <Box sx={{ mt: 0.75, borderLeft: '2px solid var(--border-strong)', pl: 1 }}><EmailFrame html={quoteHtml} muted /></Box>}
     </Box>
   );
 }
@@ -86,22 +86,22 @@ export function ConversationPicker({ conversations, value, onChange, include, on
   if (!conversations.length) return null;
   const chosen = conversations.find((t) => t.id === value);
   return (
-    <Box sx={{ border: '1px solid #C7D2FE', bgcolor: '#EEF2FF', borderRadius: 1, px: 1, py: 0.75 }}>
+    <Box sx={{ border: '1px solid var(--info-border)', bgcolor: 'var(--color-primary-soft)', borderRadius: 1, px: 1, py: 0.75 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-        <ForumOutlined sx={{ fontSize: 16, color: '#4338CA' }} />
-        <Typography sx={{ fontSize: '0.6875rem', color: '#312E81', fontWeight: 600 }}>
+        <ForumOutlined sx={{ fontSize: 18, color: '#4338CA' }} />
+        <Typography sx={{ fontSize: 'var(--font-sm)', color: '#312E81', fontWeight: 600 }}>
           {conversations.length === 1 ? 'Earlier conversation with these recipients' : `${conversations.length} earlier conversations with these recipients`}
         </Typography>
         <TextField select size="small" value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}
-          sx={{ minWidth: 260, flex: 1, bgcolor: '#FFFFFF' }} InputProps={{ sx: { fontSize: '0.6875rem' } }}
+          sx={{ minWidth: 260, flex: 1, bgcolor: 'var(--bg-card)' }} InputProps={{ sx: { fontSize: 'var(--font-base)' } }}
           SelectProps={{ MenuProps: { PaperProps: { sx: { maxWidth: 560 } } } }}>
-          <MenuItem value="new" sx={{ fontSize: '0.75rem' }}>
+          <MenuItem value="new" sx={{ fontSize: 'var(--font-base)' }}>
             {recordMode ? 'Start a new conversation' : 'New conversation (without the earlier emails)'}
           </MenuItem>
           {conversations.map((t) => (
-            <MenuItem key={t.id} value={t.id} sx={{ fontSize: '0.75rem', display: 'block', whiteSpace: 'normal' }}>
+            <MenuItem key={t.id} value={t.id} sx={{ fontSize: 'var(--font-base)', display: 'block', whiteSpace: 'normal' }}>
               <Box sx={{ fontWeight: 600 }}>{conversationLabel(t)}{t.on_this_record ? ' · this record' : ''}</Box>
-              {t.snippet && <Box sx={{ fontSize: '0.625rem', color: '#64748B' }}>{t.last_direction === 'incoming' ? 'They wrote' : 'You wrote'}: {t.snippet}</Box>}
+              {t.snippet && <Box sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-secondary)' }}>{t.last_direction === 'incoming' ? 'They wrote' : 'You wrote'}: {t.snippet}</Box>}
             </MenuItem>
           ))}
         </TextField>
@@ -110,11 +110,11 @@ export function ConversationPicker({ conversations, value, onChange, include, on
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5, flexWrap: 'wrap' }}>
           <FormControlLabel
             control={<Checkbox size="small" checked={include} onChange={(e) => onIncludeChange(e.target.checked)} disabled={disabled} sx={{ p: 0.25 }} />}
-            label={<Typography sx={{ fontSize: '0.6875rem' }}>Include previous conversation</Typography>} sx={{ m: 0 }} />
-          <Typography sx={{ fontSize: '0.625rem', color: '#475569' }}>
+            label={<Typography sx={{ fontSize: 'var(--font-sm)' }}>Include previous conversation</Typography>} sx={{ m: 0 }} />
+          <Typography sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-body)' }}>
             The email is sent as a reply in this conversation{include ? ', with the earlier emails quoted below your text.' : ' (without quoting it).'}
           </Typography>
-          {chosen.matched?.map((a) => <Chip key={a} size="small" label={a} sx={{ height: 18, fontSize: '0.5625rem' }} />)}
+          {chosen.matched?.map((a) => <Chip key={a} size="small" label={a} sx={{ height: 22, fontSize: 'var(--font-2xs)' }} />)}
         </Box>
       )}
     </Box>

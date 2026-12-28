@@ -4,7 +4,7 @@ import {
   TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import { PostAddOutlined, RefreshOutlined } from '@mui/icons-material';
-import { DynamicListView } from '../common';
+import { DynamicListView, FilterBar, PageHeader } from '../common';
 import Many2oneField from '../common/Many2oneField';
 import { searchService } from '../../services/searchService';
 import { useAuth } from '../../context/AuthContext';
@@ -21,7 +21,7 @@ import { ACCOUNT_TYPES, LINE_TYPES, labelOf, today, useAccountLookups } from './
  *   Trial Balance   per account: balance before the period, debit and credit in it, balance at its end;
  *                   with the stock check (stock value from the valuation layers = the stock valuation accounts)
  */
-const fieldSx = { InputProps: { sx: { fontSize: '0.75rem' } }, InputLabelProps: { shrink: true, sx: { fontSize: '0.75rem' } } };
+const fieldSx = { InputProps: { sx: { fontSize: 'var(--font-base)' } }, InputLabelProps: { shrink: true, sx: { fontSize: 'var(--font-sm)' } } };
 const isZero = (value) => !/[1-9]/.test(String(value ?? '0'));
 
 // ---------------------------------------------------------------- journal items
@@ -99,26 +99,28 @@ export function JournalItems() {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
-        <Autocomplete size="small" sx={{ width: 260 }} options={lookups.options.accounts} value={option(lookups.options.accounts, filters.account_id)}
-          isOptionEqualToValue={(a, b) => a.value === b.value} onChange={(_, v) => set('account_id', v?.value || null)}
-          renderInput={(params) => <TextField {...params} label="Account" InputLabelProps={{ shrink: true, sx: { fontSize: '0.75rem' } }} />} />
-        <Box sx={{ width: 220 }}>
-          <Many2oneField label="Product" model="product" value={filters.product_id} fontSize="0.75rem"
-            onChange={(id) => set('product_id', id || null)} />
-        </Box>
-        <TextField label="From" type="date" size="small" sx={{ width: 150 }} value={filters.date_from} onChange={(e) => set('date_from', e.target.value)} {...fieldSx} />
-        <TextField label="To" type="date" size="small" sx={{ width: 150 }} value={filters.date_to} onChange={(e) => set('date_to', e.target.value)} {...fieldSx} />
-        <FormControlLabel sx={{ '& .MuiFormControlLabel-label': { fontSize: '0.75rem' } }}
-          control={<Checkbox size="small" checked={filters.include_draft} onChange={(e) => set('include_draft', e.target.checked)} />}
-          label="Include drafts" />
-        <Typography sx={{ fontSize: '0.75rem', color: '#475569', ml: 'auto' }}>
-          Debit <strong>{fmtQty(totalDebit)}</strong> · Credit <strong>{fmtQty(totalCredit)}</strong>
-          {filters.account_id ? <> · Balance <strong>{fmtQty(sumQty([totalDebit, `-${totalCredit}`]))}</strong></> : null}
-        </Typography>
-      </Box>
       <DynamicListView
         config={itemsConfig}
+        filterBar={(
+          <FilterBar>
+            <Autocomplete size="small" sx={{ width: 260 }} options={lookups.options.accounts} value={option(lookups.options.accounts, filters.account_id)}
+              isOptionEqualToValue={(a, b) => a.value === b.value} onChange={(_, v) => set('account_id', v?.value || null)}
+              renderInput={(params) => <TextField {...params} label="Account" InputLabelProps={{ shrink: true, sx: { fontSize: 'var(--font-sm)' } }} />} />
+            <Box sx={{ width: 220 }}>
+              <Many2oneField label="Product" model="product" value={filters.product_id} fontSize="var(--font-base)"
+                onChange={(id) => set('product_id', id || null)} />
+            </Box>
+            <TextField label="From" type="date" size="small" sx={{ width: 150 }} value={filters.date_from} onChange={(e) => set('date_from', e.target.value)} {...fieldSx} />
+            <TextField label="To" type="date" size="small" sx={{ width: 150 }} value={filters.date_to} onChange={(e) => set('date_to', e.target.value)} {...fieldSx} />
+            <FormControlLabel sx={{ '& .MuiFormControlLabel-label': { fontSize: 'var(--font-base)' } }}
+              control={<Checkbox size="small" checked={filters.include_draft} onChange={(e) => set('include_draft', e.target.checked)} />}
+              label="Include drafts" />
+            <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-body)', ml: 'auto' }}>
+              Debit <strong>{fmtQty(totalDebit)}</strong> · Credit <strong>{fmtQty(totalCredit)}</strong>
+              {filters.account_id ? <> · Balance <strong>{fmtQty(sumQty([totalDebit, `-${totalCredit}`]))}</strong></> : null}
+            </Typography>
+          </FilterBar>
+        )}
         data={data}
         loading={loading || !lookups.ready}
         error={error}
@@ -161,14 +163,14 @@ function StockCheck({ at, reload, onPosted }) {
     }
   };
 
-  if (error) return <Alert severity="error" sx={{ mb: 1.5, fontSize: '0.75rem' }}>{error}</Alert>;
+  if (error) return <Alert severity="error" sx={{ mb: 2, fontSize: 'var(--font-base)' }}>{error}</Alert>;
   if (!check) return null;
   const agrees = isZero(check.difference);
   return (
-    <Alert severity={agrees ? 'success' : 'warning'} sx={{ mb: 1.5, fontSize: '0.75rem', alignItems: 'center' }}
+    <Alert severity={agrees ? 'success' : 'warning'} sx={{ mb: 2, fontSize: 'var(--font-base)', alignItems: 'center' }}
       action={!isZero(check.layers_without_entry) && can('account_move', 'approve') ? (
         <Button size="small" variant="outlined" color="inherit" sx={actionSx} onClick={postMissing} disabled={busy}
-          startIcon={busy ? <CircularProgress size={12} /> : <PostAddOutlined sx={{ fontSize: 15 }} />}>
+          startIcon={busy ? <CircularProgress size={12} /> : <PostAddOutlined sx={{ fontSize: 18 }} />}>
           Post Missing Stock Entries
         </Button>
       ) : null}>
@@ -215,24 +217,28 @@ export function TrialBalance() {
   const amount = (value) => (isZero(value) ? '' : fmtQty(value));
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
-        <Typography sx={{ fontSize: '1rem', fontWeight: 600, color: '#0F172A', mr: 1 }}>Trial Balance</Typography>
+      <PageHeader
+        title="Trial Balance"
+        actions={(
+          <Button variant="outlined" onClick={() => setReload((n) => n + 1)}
+            startIcon={<RefreshOutlined sx={{ fontSize: 18 }} />}>
+            Refresh
+          </Button>
+        )}
+      />
+      <FilterBar>
         <TextField label="From (opening before)" type="date" size="small" sx={{ width: 170 }} value={dateFrom}
           onChange={(e) => setDateFrom(e.target.value)} {...fieldSx} />
         <TextField label="To" type="date" size="small" sx={{ width: 150 }} value={dateTo} onChange={(e) => setDateTo(e.target.value)} {...fieldSx} />
-        <FormControlLabel sx={{ '& .MuiFormControlLabel-label': { fontSize: '0.75rem' } }}
+        <FormControlLabel sx={{ '& .MuiFormControlLabel-label': { fontSize: 'var(--font-base)' } }}
           control={<Checkbox size="small" checked={includeDraft} onChange={(e) => setIncludeDraft(e.target.checked)} />}
           label="Include drafts" />
-        <Button size="small" sx={{ ...actionSx, ml: 'auto' }} onClick={() => setReload((n) => n + 1)}
-          startIcon={<RefreshOutlined sx={{ fontSize: 15 }} />}>
-          Refresh
-        </Button>
-      </Box>
+      </FilterBar>
       <StockCheck at={dateTo} reload={reload} onPosted={() => setReload((n) => n + 1)} />
-      {error && <Alert severity="error" sx={{ mb: 1.5, fontSize: '0.75rem' }}>{error}</Alert>}
-      <TableContainer component={Paper} variant="outlined" sx={{ borderColor: '#E2E8F0', borderRadius: 1.5 }}>
+      {error && <Alert severity="error" sx={{ mb: 2, fontSize: 'var(--font-base)' }}>{error}</Alert>}
+      <TableContainer component={Paper} variant="outlined" sx={{ borderColor: 'var(--border-color)', borderRadius: 'var(--radius-lg)' }}>
         <Table size="small">
-          <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+          <TableHead sx={{ bgcolor: 'var(--bg-app)' }}>
             <TableRow>
               <TableCell sx={{ ...headCellSx, width: 100 }}>Code</TableCell>
               <TableCell sx={headCellSx}>Account</TableCell>
@@ -249,7 +255,7 @@ export function TrialBalance() {
             )}
             {!loading && rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={7} align="center" sx={{ ...cellSx, py: 3, color: '#94A3B8' }}>No posted journal items in the period.</TableCell>
+                <TableCell colSpan={7} align="center" sx={{ ...cellSx, py: 3, color: 'var(--text-muted)' }}>No posted journal items in the period.</TableCell>
               </TableRow>
             )}
             {!loading && rows.map((r) => (
@@ -264,7 +270,7 @@ export function TrialBalance() {
               </TableRow>
             ))}
             {!loading && rows.length > 0 && (
-              <TableRow sx={{ bgcolor: '#F8FAFC' }}>
+              <TableRow sx={{ bgcolor: 'var(--bg-app)' }}>
                 <TableCell sx={{ ...cellSx, fontWeight: 700 }} colSpan={3}>Total</TableCell>
                 <TableCell sx={{ ...cellSx, fontWeight: 700 }} align="right">{fmtQty(total('opening_balance'))}</TableCell>
                 <TableCell sx={{ ...cellSx, fontWeight: 700 }} align="right">{fmtQty(total('debit'))}</TableCell>
@@ -275,7 +281,7 @@ export function TrialBalance() {
           </TableBody>
         </Table>
       </TableContainer>
-      <Typography sx={{ fontSize: '0.6875rem', color: '#64748B', mt: 1 }}>
+      <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', mt: 1 }}>
         Balances are debit minus credit. Debit and credit totals are equal and the balances add up to zero: every entry is balanced.
       </Typography>
     </Box>

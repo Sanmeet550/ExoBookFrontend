@@ -165,12 +165,12 @@ function TaxMapping({ value, onChange, error, helperText, disabled }) {
   const set = (index, key, id) => onChange('tax_map_ids', rows.map((row, i) => (i === index ? { ...row, [key]: idOf(id) } : row)));
   return (
     <Box>
-      <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#262755', mb: 0.5 }}>Tax Mapping</Typography>
-      <Typography sx={{ fontSize: '0.68rem', color: error ? '#B91C1C' : '#64748B', mb: 1 }}>
+      <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 700, color: 'var(--color-primary)', mb: 0.5 }}>Tax Mapping</Typography>
+      <Typography sx={{ fontSize: 'var(--font-sm)', color: error ? 'var(--danger-text)' : 'var(--text-secondary)', mb: 1 }}>
         {helperText || 'Several rows with the same product tax apply several taxes. Taxes that are not listed stay as they are.'}
       </Typography>
-      <Table size="small" sx={{ border: '1px solid #E2E8F0' }}>
-        <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+      <Table size="small" sx={{ border: '1px solid var(--border-color)' }}>
+        <TableHead sx={{ bgcolor: 'var(--bg-app)' }}>
           <TableRow>
             <TableCell sx={headCellSx}>Tax on Product</TableCell>
             <TableCell sx={headCellSx}>Tax to Apply</TableCell>
@@ -190,14 +190,14 @@ function TaxMapping({ value, onChange, error, helperText, disabled }) {
               </TableCell>
               <TableCell sx={cellSx}>
                 <IconButton size="small" disabled={disabled} onClick={() => onChange('tax_map_ids', rows.filter((_, i) => i !== index))}>
-                  <DeleteOutline sx={{ fontSize: 16 }} />
+                  <DeleteOutline sx={{ fontSize: 18 }} />
                 </IconButton>
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
-      <Button size="small" sx={{ ...actionSx, mt: 0.5 }} disabled={disabled} startIcon={<AddOutlined sx={{ fontSize: 15 }} />}
+      <Button size="small" sx={{ ...actionSx, mt: 0.5 }} disabled={disabled} startIcon={<AddOutlined sx={{ fontSize: 18 }} />}
         onClick={() => onChange('tax_map_ids', [...rows, { tax_src_id: null, tax_dest_id: null }])}>
         Add a mapping
       </Button>

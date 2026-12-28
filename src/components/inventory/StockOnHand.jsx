@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, Box, Button, CircularProgress } from '@mui/material';
+import { Alert, Box, Button } from '@mui/material';
 import { FactCheckOutlined } from '@mui/icons-material';
-import { DynamicListView } from '../common';
+import { DynamicListView, LoadingState } from '../common';
 import { useCompany } from '../../context/CompanyContext';
 import { useAuth } from '../../context/AuthContext';
 import { quantService } from '../../services/resources/stockService';
@@ -83,29 +83,27 @@ export default function StockOnHand() {
 
   return (
     <Box>
-      {isAdmin && (
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
-          <Button size="small" variant="outlined" sx={actionSx} onClick={checkIntegrity}
-            startIcon={<FactCheckOutlined sx={{ fontSize: 15 }} />}>
-            Check Integrity
-          </Button>
-        </Box>
-      )}
-      {integrity && (
-        <Alert severity={integrity.severity} sx={{ mb: 1, fontSize: '0.75rem' }} onClose={() => setIntegrity(null)}>
-          {integrity.text}
-        </Alert>
-      )}
       {transit.ready ? (
         <DynamicListView
           config={config}
+          headerActions={isAdmin && (
+            <Button size="small" variant="outlined" sx={actionSx} onClick={checkIntegrity}
+              startIcon={<FactCheckOutlined sx={{ fontSize: 18 }} />}>
+              Check Integrity
+            </Button>
+          )}
+          filterBar={integrity && (
+            <Alert severity={integrity.severity} sx={{ mb: 2, fontSize: 'var(--font-base)' }} onClose={() => setIntegrity(null)}>
+              {integrity.text}
+            </Alert>
+          )}
           data={NO_ROWS}
           server={server}
           onRefresh={() => setReloadKey((key) => key + 1)}
           breadcrumbs={[{ label: 'Inventory' }, { label: 'Stock on Hand' }]}
         />
       ) : (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={24} /></Box>
+        <LoadingState />
       )}
     </Box>
   );

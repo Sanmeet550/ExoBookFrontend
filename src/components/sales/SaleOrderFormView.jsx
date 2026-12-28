@@ -15,7 +15,6 @@ import {
   TableHead,
   TableRow,
   IconButton,
-  Chip,
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -29,6 +28,7 @@ import {
 } from '@mui/icons-material';
 import FormView from '../common/FormView';
 import SmartButton from '../common/SmartButton';
+import { StatusBadge, StatusSteps } from '../common/ui';
 import Many2oneField from '../common/Many2oneField';
 import useUnsavedWarning from '../../navigation/useUnsavedWarning';
 import { openInvoices, openTransfers } from '../../navigation/recordLinks';
@@ -65,7 +65,7 @@ export const DELIVERY_STATUS_LABELS = {
   no: 'Nothing to deliver', pending: 'Not delivered', partial: 'Partially delivered', full: 'Fully delivered',
 };
 const INVOICE_STATUS_LABELS = { to_invoice: 'To invoice', invoiced: 'Fully invoiced' };
-const DELIVERY_STATUS_COLORS = { pending: '#B45309', partial: '#1D4ED8', full: '#15803D' };
+const STATUS_TONE = { pending: 'warning', partial: 'info', full: 'success' };
 export const SALE_STATE_LABELS = {
   draft: 'Quotation', sent: 'Quotation Sent', sale: 'Sales Order', done: 'Locked', cancel: 'Cancelled',
 };
@@ -73,15 +73,7 @@ const SALE_STEPS = ['draft', 'sent', 'sale'];
 
 function SaleStateBar({ state }) {
   const steps = state === 'cancel' ? [...SALE_STEPS, 'cancel'] : state === 'done' ? [...SALE_STEPS, 'done'] : SALE_STEPS;
-  return (
-    <Box sx={{ display: 'flex', gap: 0.5 }}>
-      {steps.map((step) => (
-        <Chip key={step} size="small" label={SALE_STATE_LABELS[step]}
-          sx={{ height: 22, fontSize: '0.625rem', fontWeight: 700,
-            bgcolor: step === state ? '#262755' : '#F1F5F9', color: step === state ? '#FFFFFF' : '#64748B' }} />
-      ))}
-    </Box>
-  );
+  return <StatusSteps steps={steps.map((step) => ({ value: step, label: SALE_STATE_LABELS[step] }))} current={state} />;
 }
 
 const linesFrom = (data) => (Array.isArray(data?.order_lines) ? data.order_lines : []).map((line) => {
@@ -393,39 +385,39 @@ export default function SaleOrderFormView({
   const [invoicing, setInvoicing] = useState(false);
   const invoiceIds = initialData?.invoice_ids || [];
   const orderFilter = { sales_order_id: initialData?.id, label: initialData?.name };
-  const actionSx = { height: 28, fontSize: '0.6875rem', textTransform: 'none' };
+  const actionSx = { height: 36, fontSize: 'var(--font-sm)', textTransform: 'none' };
   // Workflow buttons act on the saved order: hidden while there are unsaved changes.
   const actions = isEditMode && !isDirty && onStateChange ? (
     <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}>
       {(state === 'draft' || state === 'sent') && (
-        <Button size="small" variant="contained" disabled={busy} startIcon={<CheckCircleOutline sx={{ fontSize: 15 }} />}
-          onClick={() => changeState('sale', 'Order confirmed.')} sx={{ ...actionSx, bgcolor: '#262755' }}>
+        <Button size="small" variant="contained" disabled={busy} startIcon={<CheckCircleOutline sx={{ fontSize: 18 }} />}
+          onClick={() => changeState('sale', 'Order confirmed.')} sx={{ ...actionSx, bgcolor: 'var(--color-primary)' }}>
           Confirm
         </Button>
       )}
       {accounting && toInvoice.length > 0 && can('account_move', 'create') && (
-        <Button size="small" variant="contained" disabled={busy} startIcon={<ReceiptLongOutlined sx={{ fontSize: 15 }} />}
-          onClick={() => setInvoicing(true)} sx={{ ...actionSx, bgcolor: '#262755' }}>
+        <Button size="small" variant="contained" disabled={busy} startIcon={<ReceiptLongOutlined sx={{ fontSize: 18 }} />}
+          onClick={() => setInvoicing(true)} sx={{ ...actionSx, bgcolor: 'var(--color-primary)' }}>
           Create Invoice
         </Button>
       )}
       {state === 'sale' && (
-        <Button size="small" variant="outlined" disabled={busy} startIcon={<LockOutlined sx={{ fontSize: 15 }} />}
-          onClick={() => changeState('done', 'Order locked.')} sx={{ ...actionSx, color: '#262755', borderColor: '#CBD5E1' }}>
+        <Button size="small" variant="outlined" disabled={busy} startIcon={<LockOutlined sx={{ fontSize: 18 }} />}
+          onClick={() => changeState('done', 'Order locked.')} sx={{ ...actionSx, color: 'var(--color-primary)', borderColor: 'var(--border-strong)' }}>
           Lock
         </Button>
       )}
       {['draft', 'sent', 'sale'].includes(state) && (
-        <Button size="small" variant="outlined" disabled={busy} startIcon={<CancelOutlined sx={{ fontSize: 15 }} />}
+        <Button size="small" variant="outlined" disabled={busy} startIcon={<CancelOutlined sx={{ fontSize: 18 }} />}
           onClick={() => window.confirm('Cancel this order?') && changeState('cancel', 'Order cancelled.')}
-          sx={{ ...actionSx, color: '#475569', borderColor: '#CBD5E1' }}>
+          sx={{ ...actionSx, color: 'var(--text-body)', borderColor: 'var(--border-strong)' }}>
           Cancel
         </Button>
       )}
       {state === 'cancel' && (
-        <Button size="small" variant="outlined" disabled={busy} startIcon={<RestartAlt sx={{ fontSize: 15 }} />}
+        <Button size="small" variant="outlined" disabled={busy} startIcon={<RestartAlt sx={{ fontSize: 18 }} />}
           onClick={() => changeState('draft', 'Order set back to Quotation.')}
-          sx={{ ...actionSx, color: '#262755', borderColor: '#CBD5E1' }}>
+          sx={{ ...actionSx, color: 'var(--color-primary)', borderColor: 'var(--border-strong)' }}>
           Set to Quotation
         </Button>
       )}
@@ -461,23 +453,19 @@ export default function SaleOrderFormView({
       chatter={{ model: 'sales_order', recordId: isEditMode ? initialData.id : null, refreshKey: initialData }}
     >
         {isEditMode && (['sale', 'done'].includes(state) || deliveryIds.length > 0) && (
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
             {initialData.delivery_status && initialData.delivery_status !== 'no' && (
-              <Chip size="small" label={DELIVERY_STATUS_LABELS[initialData.delivery_status] || initialData.delivery_status}
-                sx={{ height: 22, fontSize: '0.65rem', fontWeight: 700, bgcolor: '#F8FAFC',
-                  color: DELIVERY_STATUS_COLORS[initialData.delivery_status] || '#475569', border: '1px solid #E2E8F0' }} />
+              <StatusBadge label={DELIVERY_STATUS_LABELS[initialData.delivery_status] || initialData.delivery_status} color={STATUS_TONE[initialData.delivery_status] || 'default'} />
             )}
             {accounting && INVOICE_STATUS_LABELS[initialData.invoice_status] && (
-              <Chip size="small" label={INVOICE_STATUS_LABELS[initialData.invoice_status]}
-                sx={{ height: 22, fontSize: '0.65rem', fontWeight: 700, bgcolor: '#F8FAFC', border: '1px solid #E2E8F0',
-                  color: initialData.invoice_status === 'invoiced' ? '#15803D' : '#B45309' }} />
+              <StatusBadge label={INVOICE_STATUS_LABELS[initialData.invoice_status]} color={initialData.invoice_status === 'invoiced' ? 'success' : 'warning'} />
             )}
             {can('stock_picking', 'read') && (
-              <SmartButton icon={<LocalShippingOutlined sx={{ fontSize: 18 }} />} count={deliveryIds.length}
+              <SmartButton icon={<LocalShippingOutlined sx={{ fontSize: 20 }} />} count={deliveryIds.length}
                 label={['Delivery', 'Deliveries']} onClick={openDeliveries} />
             )}
             {accounting && can('account_move', 'read') && (
-              <SmartButton icon={<ReceiptLongOutlined sx={{ fontSize: 18 }} />} count={invoiceIds.length} label={['Invoice', 'Invoices']}
+              <SmartButton icon={<ReceiptLongOutlined sx={{ fontSize: 20 }} />} count={invoiceIds.length} label={['Invoice', 'Invoices']}
                 onClick={() => (!isDirty || window.confirm('Leave the order without saving your changes?'))
                   && openInvoices('sale', orderFilter, invoiceIds.length === 1 ? invoiceIds[0] : null)} />
             )}
@@ -547,28 +535,10 @@ export default function SaleOrderFormView({
         <Divider sx={{ mb: 2 }} />
 
         {/* Notebook Tabs Section */}
-        <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 1.5 }}>
+        <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
           <Tabs
             value={currentTab}
             onChange={(_, val) => setCurrentTab(val)}
-            sx={{
-              minHeight: 32,
-              '& .MuiTab-root': {
-                textTransform: 'none',
-                fontWeight: 600,
-                fontSize: '0.72rem',
-                minHeight: 32,
-                py: 0.5,
-                px: 1.5,
-                '&.Mui-selected': {
-                  color: '#262755',
-                },
-              },
-              '& .MuiTabs-indicator': {
-                backgroundColor: '#262755',
-                height: 2,
-              },
-            }}
           >
             <Tab label="Order Lines" />
             <Tab label="Other Info" />
@@ -579,19 +549,19 @@ export default function SaleOrderFormView({
         {/* Tab 1: Order Lines */}
         {currentTab === 0 && (
           <Box>
-            <TableContainer sx={{ border: '1px solid #E2E8F0', borderRadius: 1.5, mb: 2 }}>
+            <TableContainer sx={{ border: '1px solid var(--border-color)', borderRadius: 1.5, mb: 2 }}>
               <Table size="small">
-                <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+                <TableHead sx={{ bgcolor: 'var(--bg-app)' }}>
                   <TableRow>
-                    <TableCell sx={{ fontWeight: 600, color: '#475569', minWidth: 200 }}>Product</TableCell>
-                    <TableCell sx={{ fontWeight: 600, color: '#475569', minWidth: 200 }}>Description</TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', width: 100 }}>Quantity</TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', width: 120 }}>Unit Price</TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', width: 80 }}>Disc. %</TableCell>
-                    {accounting && <TableCell sx={{ fontWeight: 600, color: '#475569', minWidth: 160 }}>Taxes</TableCell>}
-                    <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', minWidth: 100 }}>{accounting ? 'Tax Excl.' : 'Subtotal'}</TableCell>
-                    {accounting && <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', minWidth: 90 }}>Tax</TableCell>}
-                    {accounting && <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', minWidth: 100 }}>Tax Incl.</TableCell>}
+                    <TableCell sx={{ fontWeight: 600, color: 'var(--text-body)', minWidth: 180 }}>Product</TableCell>
+                    <TableCell sx={{ fontWeight: 600, color: 'var(--text-body)', minWidth: 160 }}>Description</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 600, color: 'var(--text-body)', width: 100 }}>Quantity</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 600, color: 'var(--text-body)', width: 120 }}>Unit Price</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 600, color: 'var(--text-body)', width: 80 }}>Disc. %</TableCell>
+                    {accounting && <TableCell sx={{ fontWeight: 600, color: 'var(--text-body)', minWidth: 140 }}>Taxes</TableCell>}
+                    <TableCell align="right" sx={{ fontWeight: 600, color: 'var(--text-body)', minWidth: 90 }}>{accounting ? 'Tax Excl.' : 'Subtotal'}</TableCell>
+                    {accounting && <TableCell align="right" sx={{ fontWeight: 600, color: 'var(--text-body)', minWidth: 80 }}>Tax</TableCell>}
+                    {accounting && <TableCell align="right" sx={{ fontWeight: 600, color: 'var(--text-body)', minWidth: 90 }}>Tax Incl.</TableCell>}
                     <TableCell align="center" sx={{ width: 50 }}></TableCell>
                   </TableRow>
                 </TableHead>
@@ -612,32 +582,32 @@ export default function SaleOrderFormView({
                       return (
                         <TableRow key={line.id || idx} hover>
                           {/* Product Select */}
-                          <TableCell sx={{ py: 1 }}>
+                          <TableCell sx={{ py: 1.25 }}>
                             <Many2oneField
                               inline
                               placeholder="Search a product"
                               value={line.product_id}
                               model="product"
                               onChange={(id) => handleProductChange(idx, id)}
-                              fontSize="0.85rem"
+                              fontSize="var(--font-base)"
                               InputProps={{ disableUnderline: true }}
                             />
                           </TableCell>
 
                           {/* Description */}
-                          <TableCell sx={{ py: 1 }}>
+                          <TableCell sx={{ py: 1.25 }}>
                             <TextField
                               fullWidth
                               size="small"
                               variant="standard"
                               value={line.description}
                               onChange={(e) => handleLineChange(idx, 'description', e.target.value)}
-                              InputProps={{ disableUnderline: true, sx: { fontSize: '0.85rem' } }}
+                              InputProps={{ disableUnderline: true, sx: { fontSize: 'var(--font-base)' } }}
                             />
                           </TableCell>
 
                           {/* Quantity */}
-                          <TableCell align="right" sx={{ py: 1 }}>
+                          <TableCell align="right" sx={{ py: 1.25 }}>
                             <TextField
                               type="number"
                               size="small"
@@ -646,13 +616,13 @@ export default function SaleOrderFormView({
                               onChange={(e) => handleLineChange(idx, 'quantity', e.target.value)}
                               InputProps={{
                                 disableUnderline: true,
-                                sx: { fontSize: '0.85rem', input: { textAlign: 'right' } },
+                                sx: { fontSize: 'var(--font-base)', input: { textAlign: 'right' } },
                               }}
                             />
                           </TableCell>
 
                           {/* Unit Price */}
-                          <TableCell align="right" sx={{ py: 1 }}>
+                          <TableCell align="right" sx={{ py: 1.25 }}>
                             <TextField
                               type="number"
                               size="small"
@@ -661,13 +631,13 @@ export default function SaleOrderFormView({
                               onChange={(e) => handleLineChange(idx, 'price_unit', e.target.value)}
                               InputProps={{
                                 disableUnderline: true,
-                                sx: { fontSize: '0.85rem', input: { textAlign: 'right' } },
+                                sx: { fontSize: 'var(--font-base)', input: { textAlign: 'right' } },
                               }}
                             />
                           </TableCell>
 
                           {/* Discount */}
-                          <TableCell align="right" sx={{ py: 1 }}>
+                          <TableCell align="right" sx={{ py: 1.25 }}>
                             <TextField
                               type="number"
                               size="small"
@@ -677,14 +647,14 @@ export default function SaleOrderFormView({
                               onChange={(e) => handleLineChange(idx, 'discount', e.target.value)}
                               InputProps={{
                                 disableUnderline: true,
-                                sx: { fontSize: '0.85rem', input: { textAlign: 'right' } },
+                                sx: { fontSize: 'var(--font-base)', input: { textAlign: 'right' } },
                               }}
                             />
                           </TableCell>
 
                           {/* Taxes and amounts */}
                           {accounting && (
-                            <TableCell sx={{ py: 1 }}>
+                            <TableCell sx={{ py: 1.25 }}>
                               <TaxCell use="sale" companyId={orderHeader.company_id} line={line}
                                 onChange={(ids) => {
                                   handleLineChange(idx, 'tax_ids', ids);
@@ -692,13 +662,13 @@ export default function SaleOrderFormView({
                                 }} />
                             </TableCell>
                           )}
-                          <TableCell align="right" sx={{ py: 1, fontWeight: 600 }}>{money(amounts?.subtotal)}</TableCell>
-                          {accounting && <TableCell align="right" sx={{ py: 1 }}>{money(amounts?.price_tax)}</TableCell>}
-                          {accounting && <TableCell align="right" sx={{ py: 1, fontWeight: 600 }}>{money(amounts?.price_total)}</TableCell>}
+                          <TableCell align="right" sx={{ py: 1.25, fontWeight: 600 }}>{money(amounts?.subtotal)}</TableCell>
+                          {accounting && <TableCell align="right" sx={{ py: 1.25 }}>{money(amounts?.price_tax)}</TableCell>}
+                          {accounting && <TableCell align="right" sx={{ py: 1.25, fontWeight: 600 }}>{money(amounts?.price_total)}</TableCell>}
 
                           {/* Delete Action */}
-                          <TableCell align="center" sx={{ py: 1 }}>
-                            <IconButton size="small" onClick={() => handleDeleteLine(idx)} sx={{ color: '#EF4444' }}>
+                          <TableCell align="center" sx={{ py: 1.25 }}>
+                            <IconButton size="small" onClick={() => handleDeleteLine(idx)} sx={{ color: 'var(--danger-text)' }}>
                               <DeleteIcon fontSize="small" />
                             </IconButton>
                           </TableCell>
@@ -723,9 +693,9 @@ export default function SaleOrderFormView({
               <Button
                 size="small"
                 variant="text"
-                startIcon={<AddIcon sx={{ fontSize: '0.85rem' }} />}
+                startIcon={<AddIcon sx={{ fontSize: 'var(--font-base)' }} />}
                 onClick={handleAddLine}
-                sx={{ color: '#262755', fontWeight: 600, fontSize: '0.6875rem' }}
+                sx={{ color: 'var(--color-primary)', fontWeight: 600, fontSize: 'var(--font-sm)' }}
               >
                 Add a product
               </Button>
@@ -738,9 +708,9 @@ export default function SaleOrderFormView({
         {/* Tab 2: Other Info */}
         {currentTab === 1 && (
           <Box sx={{ py: 1 }}>
-            <Grid container spacing={2}>
+            <Grid container spacing={2.5}>
               <Grid item xs={12} md={6}>
-                <Typography sx={{ fontWeight: 700, mb: 1, color: '#0F172A', fontSize: '0.75rem' }}>
+                <Typography sx={{ fontWeight: 700, mb: 1, color: 'var(--text-primary)', fontSize: 'var(--font-base)' }}>
                   Dates & Invoicing
                 </Typography>
                 <TextField
@@ -750,8 +720,8 @@ export default function SaleOrderFormView({
                   label="Validity Date"
                   value={orderHeader.validity_date}
                   onChange={(e) => handleHeaderChange('validity_date', e.target.value)}
-                  InputLabelProps={{ shrink: true, sx: { fontSize: '0.6875rem' } }}
-                  InputProps={{ sx: { fontSize: '0.6875rem' } }}
+                  InputLabelProps={{ shrink: true, sx: { fontSize: 'var(--font-sm)' } }}
+                  InputProps={{ sx: { fontSize: 'var(--font-base)' } }}
                 />
               </Grid>
             </Grid>
@@ -761,7 +731,7 @@ export default function SaleOrderFormView({
         {/* Tab 3: Customer Notes */}
         {currentTab === 2 && (
           <Box sx={{ py: 1 }}>
-            <Typography sx={{ fontWeight: 700, mb: 1, color: '#0F172A', fontSize: '0.75rem' }}>
+            <Typography sx={{ fontWeight: 700, mb: 1, color: 'var(--text-primary)', fontSize: 'var(--font-base)' }}>
               Terms, Conditions & Internal Notes
             </Typography>
             <TextField
@@ -771,7 +741,7 @@ export default function SaleOrderFormView({
               value={orderHeader.termsAndConditions}
               onChange={(e) => handleHeaderChange('termsAndConditions', e.target.value)}
               placeholder="Terms and conditions that will appear on the quotation/invoice..."
-              InputProps={{ sx: { fontSize: '0.6875rem' } }}
+              InputProps={{ sx: { fontSize: 'var(--font-base)' } }}
             />
           </Box>
         )}

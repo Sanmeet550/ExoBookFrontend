@@ -2,17 +2,14 @@ import { useEffect, useState, useMemo } from 'react';
 import {
   Box,
   Button,
-  Typography,
-  CircularProgress,
+  Card,
   Alert,
   MenuItem,
   Select,
-  FormControl,
   TablePagination,
 } from '@mui/material';
-import {
-} from '@mui/icons-material';
-import AppBreadcrumbs from '../AppBreadcrumbs';
+import { Add as AddIcon } from '@mui/icons-material';
+import { EmptyState, LoadingState, PageHeader } from '../common/ui';
 import SearchFacets from '../common/SearchFacets';
 import useFacetSearch from '../common/useFacetSearch';
 import useServerList, { ALL_RECORDS, useServerKanban } from '../common/useServerList';
@@ -104,14 +101,14 @@ export default function DynamicKanbanView({
 
     if (distinctVals.length === 0) {
       return [
-        { value: ALL_RECORDS, label: 'All Records', color: '#262755' },
+        { value: ALL_RECORDS, label: 'All Records', color: 'var(--color-primary)' },
       ];
     }
 
     return distinctVals.map((val) => ({
       value: val,
       label: String(val).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-      color: '#262755',
+      color: 'var(--color-primary)',
     }));
   }, [isGrouped, activeGroup, data, activeGroupField]);
 
@@ -217,109 +214,55 @@ export default function DynamicKanbanView({
 
   return (
     <Box sx={{ width: '100%', minWidth: 0 }}>
-      {/* Top Bar: New + Title & Breadcrumbs on Left, Central Search, Controls on Right */}
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          mb: 1.5,
-          gap: 2,
-          flexWrap: { xs: 'wrap', md: 'nowrap' },
-        }}
-      >
-        {/* Left: New button + Page Title + Breadcrumbs (same position and style as the List View) */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 160, flexShrink: 0 }}>
-          {onCreateClick && (
-            <Button
-              variant="outlined"
-              size="small"
-              onClick={() => onCreateClick()}
-              disabled={loading}
-              sx={{
-                minWidth: 50,
-                height: 28,
-                px: 1.4,
-                py: 0,
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                color: '#262755',
-                borderColor: '#CBD5E1',
-                bgcolor: '#FFFFFF',
-                textTransform: 'none',
-                borderRadius: '4px',
-                boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-                flexShrink: 0,
-                '&:hover': { bgcolor: '#F8FAFC', borderColor: '#94A3B8' },
-              }}
-            >
-              {createButtonText === 'New Record' ? 'New' : createButtonText}
-            </Button>
-          )}
-          <Box sx={{ minWidth: 0 }}>
-            <Typography variant="h5" sx={{ fontWeight: 700, color: '#0F172A', fontSize: '0.95rem', lineHeight: 1.2, whiteSpace: 'nowrap' }}>
-              {title}
-            </Typography>
-            <AppBreadcrumbs items={breadcrumbs} />
-          </Box>
-        </Box>
+      <PageHeader
+        title={title}
+        subtitle={config?.subtitle}
+        breadcrumbs={breadcrumbs}
+        actions={(
+          <>
+            {/* View Switch Buttons (List / Kanban) */}
+            {viewSwitchControl}
+            {onCreateClick && (
+              <Button variant="contained" startIcon={<AddIcon />} onClick={() => onCreateClick()} disabled={loading}>
+                {createButtonText === 'New Record' ? 'New' : createButtonText}
+              </Button>
+            )}
+          </>
+        )}
+      />
 
-        {/* Center: Search Input Bar */}
-        <Box
-          sx={{
-            flex: '1 1 auto',
-            display: 'flex',
-            justifyContent: 'center',
-            maxWidth: { xs: '100%', md: 400 },
-            mx: { md: 'auto' },
-            width: { xs: '100%', md: 'auto' },
-          }}
-        >
+      {/* Search, and the grouping when the screen has several */}
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
+        <Box sx={{ flex: '1 1 280px', maxWidth: 560 }}>
           <SearchFacets {...searchProps} allowGroupBy={false} placeholder="Search..." />
         </Box>
-
-        {/* Right: Actions, Group By Selector, and View Switcher */}
-        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexShrink: 0 }}>
-          {/* Group By selector if multiple grouping options configured */}
-          {groupingOptions.length > 1 && (
-            <FormControl size="small" sx={{ minWidth: 120 }}>
-              <Select
-                value={activeGroupField}
-                onChange={(e) => setActiveGroupField(e.target.value)}
-                sx={{
-                  height: 28,
-                  fontSize: '0.6875rem',
-                  bgcolor: '#FFFFFF',
-                  borderColor: '#E2E8F0',
-                  color: '#475569',
-                }}
-              >
-                {groupingOptions.map((opt) => (
-                  <MenuItem key={opt.field} value={opt.field} sx={{ fontSize: '0.72rem' }}>
-                    Group: {opt.label}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          )}
-
-          {/* View Switch Buttons (List / Kanban) */}
-          {viewSwitchControl}
-        </Box>
+        {groupingOptions.length > 1 && (
+          <Select
+            size="small"
+            value={activeGroupField}
+            inputProps={{ 'aria-label': 'Group by' }}
+            onChange={(e) => setActiveGroupField(e.target.value)}
+            sx={{ minWidth: 160 }}
+          >
+            {groupingOptions.map((opt) => (
+              <MenuItem key={opt.field} value={opt.field}>
+                Group: {opt.label}
+              </MenuItem>
+            ))}
+          </Select>
+        )}
       </Box>
 
       {/* API / Move Error Notification */}
       {(error || actionError) && (
-        <Alert severity="error" sx={{ mb: 1.5, py: 0.25, fontSize: '0.6875rem' }}>
+        <Alert severity="error" sx={{ mb: 2 }}>
           {error || actionError}
         </Alert>
       )}
 
       {/* Main Content Area */}
       {loading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 8 }}>
-          <CircularProgress size={32} sx={{ color: '#262755' }} />
-        </Box>
+        <LoadingState />
       ) : isGrouped ? (
         /* 1. GROUPED MODE: Horizontal Stage Columns with Drag & Drop */
         <Box
@@ -330,11 +273,11 @@ export default function DynamicKanbanView({
             pb: 2,
             pt: 0.5,
             width: '100%',
-            minHeight: 'calc(100vh - 200px)',
+            minHeight: 'calc(100vh - 260px)',
             alignItems: 'flex-start',
             '&::-webkit-scrollbar': { height: 8 },
-            '&::-webkit-scrollbar-thumb': { bgcolor: '#CBD5E1', borderRadius: 4 },
-            '&::-webkit-scrollbar-track': { bgcolor: '#F1F5F9' },
+            '&::-webkit-scrollbar-thumb': { bgcolor: 'var(--border-strong)', borderRadius: 4 },
+            '&::-webkit-scrollbar-track': { bgcolor: 'var(--bg-subtle)' },
           }}
         >
           {columns.map((col) => (
@@ -369,7 +312,7 @@ export default function DynamicKanbanView({
                   md: 'repeat(3, 1fr)',
                   lg: 'repeat(4, 1fr)',
                 },
-                gap: 1.5,
+                gap: 2,
                 pb: 2,
                 pt: 0.5,
               }}
@@ -386,19 +329,7 @@ export default function DynamicKanbanView({
               ))}
             </Box>
           ) : (
-            <Box
-              sx={{
-                py: 8,
-                textAlign: 'center',
-                bgcolor: '#FFFFFF',
-                borderRadius: '8px',
-                border: '1px dashed #CBD5E1',
-              }}
-            >
-              <Typography variant="body2" sx={{ color: '#94A3B8', fontSize: '0.85rem' }}>
-                No records found.
-              </Typography>
-            </Box>
+            <Card><EmptyState /></Card>
           )}
 
           {/* Grid Pagination */}
@@ -407,9 +338,9 @@ export default function DynamicKanbanView({
               sx={{
                 display: 'flex',
                 justifyContent: 'flex-end',
-                bgcolor: '#FFFFFF',
-                borderRadius: '6px',
-                border: '1px solid #E2E8F0',
+                bgcolor: 'var(--bg-card)',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--border-color)',
                 mt: 1,
               }}
             >
@@ -425,10 +356,10 @@ export default function DynamicKanbanView({
                 }}
                 rowsPerPageOptions={[12, 24, 48]}
                 sx={{
-                  '& .MuiTablePagination-toolbar': { minHeight: 36, height: 36, fontSize: '0.6875rem' },
+                  '& .MuiTablePagination-toolbar': { minHeight: 44, height: 36, fontSize: 'var(--font-sm)' },
                   '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': {
-                    fontSize: '0.6875rem',
-                    color: '#475569',
+                    fontSize: 'var(--font-sm)',
+                    color: 'var(--text-body)',
                   },
                 }}
               />

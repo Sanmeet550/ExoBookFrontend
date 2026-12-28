@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Box, Chip } from '@mui/material';
 import apiClient from '../../services/apiClient';
 import { useCompany } from '../../context/CompanyContext';
+import StatusSteps from '../common/ui/StatusSteps';
 
 /**
  * Shared pieces of the Inventory screens (components/inventory): status labels, quantity formatting, the
@@ -34,9 +34,9 @@ export const RESERVATION_METHODS = [
   { value: 'by_date', label: 'Before scheduled date' },
 ];
 
-export const actionSx = { height: 28, fontSize: '0.6875rem', textTransform: 'none' };
-export const headCellSx = { fontWeight: 600, color: '#475569', fontSize: '0.6875rem', py: 0.75 };
-export const cellSx = { fontSize: '0.75rem', py: 0.75 };
+export const actionSx = { height: 36, fontSize: 'var(--font-sm)', textTransform: 'none' };
+export const headCellSx = { fontWeight: 600, color: 'var(--text-body)', fontSize: 'var(--font-sm)', py: 1.25 };
+export const cellSx = { fontSize: 'var(--font-base)', py: 1.25 };
 
 /** "12.500000" -> "12.5"; empty and invalid values -> ''. Never rounds: quantities are exact decimals. */
 export const fmtQty = (value) => {
@@ -77,15 +77,7 @@ export const isPositive = (value) => /[1-9]/.test(String(value ?? '')) && !Strin
 
 export function StateBar({ steps, labels, state }) {
   const shown = steps.includes(state) ? steps : [...steps, state];
-  return (
-    <Box sx={{ display: 'flex', gap: 0.5 }}>
-      {shown.map((step) => (
-        <Chip key={step} size="small" label={labels[step] || step}
-          sx={{ height: 22, fontSize: '0.625rem', fontWeight: 700,
-            bgcolor: step === state ? '#262755' : '#F1F5F9', color: step === state ? '#FFFFFF' : '#64748B' }} />
-      ))}
-    </Box>
-  );
+  return <StatusSteps steps={shown.map((step) => ({ value: step, label: labels[step] || step }))} current={state} />;
 }
 
 // ---------------------------------------------------------------- dropdowns (type-ahead, Many2oneField `model`)

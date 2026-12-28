@@ -1,9 +1,19 @@
 import { useState } from 'react';
-import { Alert, Box, Button, Card, CircularProgress, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, TextField, Typography } from '@mui/material';
 import { CorporateFare } from '@mui/icons-material';
 import { useAuth } from '../../context/AuthContext';
 
-const inputProps = { sx: { fontSize: '0.8rem' } };
+/** The product's mark and name; inverse on the navy panel. */
+function Brand({ inverse = false }) {
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+      <Box sx={{ width: 40, height: 40, borderRadius: 'var(--radius-md)', bgcolor: 'var(--color-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <CorporateFare sx={{ color: 'var(--color-primary)', fontSize: 24 }} />
+      </Box>
+      <Typography sx={{ fontSize: 'var(--font-2xl)', fontWeight: 700, color: inverse ? 'var(--text-inverse)' : 'var(--color-primary)' }}>ExoBook</Typography>
+    </Box>
+  );
+}
 
 /**
  * LoginPage
@@ -31,41 +41,33 @@ export default function LoginPage() {
   };
 
   return (
-    <Box
-      sx={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        bgcolor: '#262755',
-        backgroundImage: 'radial-gradient(circle at 20% 20%, rgba(253, 213, 61, 0.12), transparent 45%)',
-        p: 2,
-      }}
-    >
-      <Card
-        component="form"
-        onSubmit={handleSubmit}
-        noValidate
-        sx={{ width: '100%', maxWidth: 360, p: 4, bgcolor: '#FFFFFF', borderRadius: '10px', boxShadow: '0 20px 40px rgba(0,0,0,0.25)' }}
+    <Box sx={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(360px, 5fr) 7fr' }, bgcolor: 'var(--bg-card)' }}>
+      {/* Brand panel (from tablet landscape up) */}
+      <Box
+        sx={{
+          display: { xs: 'none', md: 'flex' },
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          p: 6,
+          bgcolor: 'var(--color-primary)',
+          borderRight: '6px solid var(--color-secondary)',
+        }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, mb: 3 }}>
-          <Box sx={{ width: 36, height: 36, borderRadius: '8px', bgcolor: '#262755', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <CorporateFare sx={{ color: '#fdd53d', fontSize: 20 }} />
-          </Box>
-          <Box>
-            <Typography sx={{ fontWeight: 800, letterSpacing: '0.06em', color: '#262755', fontSize: '0.95rem', lineHeight: 1.1 }}>
-              EXOBOOK
-            </Typography>
-            <Typography sx={{ color: '#64748B', fontSize: '0.6rem', letterSpacing: '0.08em', fontWeight: 600 }}>
-              ENTERPRISE ERP
-            </Typography>
-          </Box>
-        </Box>
+        <Brand inverse />
+        <Typography sx={{ maxWidth: 420, fontSize: 36, fontWeight: 700, lineHeight: 1.2, letterSpacing: '-0.02em', color: 'var(--text-inverse)' }}>
+          Sales, stock, production and accounts in one book.
+        </Typography>
+        <Typography sx={{ fontSize: 'var(--font-base)', color: 'rgba(255, 255, 255, 0.72)' }}>Enterprise ERP</Typography>
+      </Box>
 
-        <Typography sx={{ fontWeight: 700, fontSize: '1.05rem', color: '#0F172A' }}>Sign in</Typography>
-        <Typography sx={{ fontSize: '0.75rem', color: '#64748B', mb: 2.5 }}>Use your ExoBook login and password.</Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3 }}>
+      <Box component="form" onSubmit={handleSubmit} noValidate sx={{ width: '100%', maxWidth: 380 }}>
+        <Box sx={{ display: { xs: 'block', md: 'none' }, mb: 5 }}><Brand /></Box>
 
-        {error && <Alert severity="error" sx={{ mb: 2, py: 0.25, fontSize: '0.75rem' }}>{error}</Alert>}
+        <Typography component="h1" variant="h4">Sign in</Typography>
+        <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-secondary)', mt: 0.5, mb: 3.5 }}>Use your ExoBook login and password.</Typography>
+
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
         <TextField
           fullWidth
@@ -78,8 +80,6 @@ export default function LoginPage() {
           required
           disabled={submitting}
           sx={{ mb: 2 }}
-          InputProps={inputProps}
-          InputLabelProps={inputProps}
         />
         <TextField
           fullWidth
@@ -92,8 +92,6 @@ export default function LoginPage() {
           required
           disabled={submitting}
           sx={{ mb: 3 }}
-          InputProps={inputProps}
-          InputLabelProps={inputProps}
         />
         <Button
           fullWidth
@@ -101,11 +99,12 @@ export default function LoginPage() {
           variant="contained"
           disabled={submitting || !loginName.trim() || !password}
           startIcon={submitting ? <CircularProgress size={14} color="inherit" /> : null}
-          sx={{ height: 38, fontSize: '0.8rem', fontWeight: 700, textTransform: 'none', backgroundColor: '#262755', '&:hover': { backgroundColor: '#1B1C3D' } }}
+          sx={{ height: 44 }}
         >
           {submitting ? 'Signing in...' : 'Sign in'}
         </Button>
-      </Card>
+      </Box>
+      </Box>
     </Box>
   );
 }

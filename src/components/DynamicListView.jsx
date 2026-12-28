@@ -14,7 +14,6 @@ import {
   Chip,
   Typography,
   Tooltip,
-  CircularProgress,
   Alert,
   Checkbox,
   Select,
@@ -28,6 +27,7 @@ import {
   DialogActions,
 } from '@mui/material';
 import {
+  Add as AddIcon,
   DeleteOutline as DeleteIcon,
   FileDownloadOutlined as ExportIcon,
   DragIndicator as DragIndicatorIcon,
@@ -40,10 +40,10 @@ import {
   KeyboardArrowDown as GroupOpenIcon,
   KeyboardArrowRight as GroupClosedIcon,
 } from '@mui/icons-material';
-import AppBreadcrumbs from './AppBreadcrumbs';
 import SearchFacets from './common/SearchFacets';
 import useFacetSearch from './common/useFacetSearch';
 import useServerList from './common/useServerList';
+import { EmptyState, LoadingState, PageHeader, StatusBadge, statusTone } from './common/ui';
 
 const NO_ROWS = []; // server mode: the search bar works from the model's fields, not from rows in the browser
 import { metadataService } from '../services/metadataService';
@@ -51,12 +51,17 @@ import { formatAny } from '../utils/dateTime';
 import { useAuth } from '../context/AuthContext';
 import { registryModelOf } from './common/useFacetSearch';
 
+// Numbers and money line up on the right; a column's own `align` wins.
+const alignOf = (col) => col.align || (['currency', 'number'].includes(col.type) ? 'right' : 'left');
+// Columns that hold a document status, shown as a badge when the value is a known status.
+const STATUS_FIELD = /^(state|status)(_label|_name)?$/;
+
 /**
  * DynamicListView
  *
- * Enterprise compact reusable data grid across all ERP modules:
- * 1. New button positioned at the top-left corner (consistent with Form View).
- * 2. Modern, compact pagination controls at the top-right corner.
+ * Reusable data grid across all ERP modules:
+ * 1. Page header: title, subtitle, view switcher, Export and New (primary).
+ * 2. Toolbar on top of the table: search with filters / group by, and pagination.
  * 3. Bulk Record Actions toolbar (Delete, Archive, Duplicate) with confirmations and notifications.
  * 4. Dynamic Column Configuration popover (Tune icon in header) with field checkboxes,
  *    drag-and-drop column reordering, Reset to Default, and per-user/model localStorage persistence.
@@ -83,6 +88,8 @@ export default function DynamicListView({
   onReorderRows,
   breadcrumbs = [],
   viewSwitchControl = null,
+  headerActions = null, // more buttons in the page header, before Export
+  filterBar = null,     // the screen's own filters and notices, between the header and the table
 }) {
   // Sticky header: the rows scroll inside the table, which fills the window down to its bottom edge
   // (re-measured after every render and on resize, as alerts, facets and the bulk bar move it).
@@ -92,7 +99,7 @@ export default function DynamicListView({
     const box = tableBoxRef.current;
     if (!box) return;
     const top = box.getBoundingClientRect().top + window.scrollY;
-    const height = Math.max(240, Math.floor(window.innerHeight - top - 16));
+    const height = Math.max(240, Math.floor(window.innerHeight - top - 24));
     setTableMaxHeight((current) => (current === height ? current : height));
   }, []);
   useLayoutEffect(measureTable);
@@ -697,23 +704,14 @@ export default function DynamicListView({
     }
 
     if (col.type === 'chip') {
-      const color = col.chipColors?.[value] || 'default';
-      return (
-        <Chip
-          label={value || 'N/A'}
-          size="small"
-          color={color}
-          variant="filled"
-          sx={{ fontWeight: 600, fontSize: '0.625rem', height: 18 }}
-        />
-      );
+      return <StatusBadge label={value || 'N/A'} color={col.chipColors?.[value] || 'default'} />;
     }
 
     if (col.type === 'currency') {
       const num = Number(value) || 0;
       const currSymbol = row.currency_symbol || row.currency_name || '$';
       return (
-        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.6875rem' }}>
+        <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
           {currSymbol} {num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </Typography>
       );
@@ -724,19 +722,21 @@ export default function DynamicListView({
         <Chip
           label={value ? 'Yes' : 'No'}
           size="small"
-          sx={{
-            fontWeight: 600,
-            fontSize: '0.625rem',
-            height: 18,
-            bgcolor: value ? 'rgba(16, 185, 129, 0.1)' : 'rgba(148, 163, 184, 0.15)',
-            color: value ? '#059669' : '#64748B',
-          }}
+          color={value ? 'success' : 'default'}
         />
       );
     }
 
+    if (STATUS_FIELD.test(col.field) && statusTone(value)) return <StatusBadge label={value} />;
+
+    const empty = value === undefined || value === null || value === '';
     return (
-      <Typography variant="body2" color="text.primary" sx={{ fontSize: '0.6875rem' }}>
+      <Typography
+        variant="body2"
+        noWrap
+        title={empty ? undefined : String(formatAny(value))}
+        sx={{ maxWidth: 360, color: empty ? 'var(--text-muted)' : 'var(--text-primary)', fontWeight: col.field === 'name' ? 600 : 400 }}
+      >
         {value !== undefined && value !== null ? String(formatAny(value)) : '—'}
       </Typography>
     );
@@ -762,22 +762,20 @@ export default function DynamicListView({
         sx={{
           cursor: 'pointer',
           opacity: isDraggingThis ? 0.35 : 1,
-          bgcolor: isDragOverThis ? 'rgba(37, 99, 235, 0.08)' : 'inherit',
-          borderTop: isDragOverThis ? '2px solid #2563EB' : 'none',
-          transition: 'background-color 0.15s ease',
-          '&.Mui-selected': {
-            backgroundColor: 'rgba(38, 39, 85, 0.05)',
-          },
-          '&.Mui-selected:hover': {
-            backgroundColor: 'rgba(38, 39, 85, 0.08)',
-          },
+          bgcolor: isDragOverThis ? 'var(--info-soft)' : 'inherit',
+          borderTop: isDragOverThis ? '2px solid var(--info)' : 'none',
+          '& > td': { height: 54 },
+          '& .row-action': { opacity: 0.55, transition: 'opacity 0.15s ease' },
+          '&:hover .row-action, & .row-action:focus-visible': { opacity: 1 },
+          '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: 'var(--color-primary-soft)' },
+          '&.Mui-selected > td:first-of-type': { boxShadow: 'inset 3px 0 0 var(--color-secondary)' },
         }}
       >
         {/* Selection Checkbox */}
         <TableCell
           padding="checkbox"
           onClick={(e) => handleSelectRow(e, rowId)}
-          sx={{ pl: 1, pr: 0, width: 34, minWidth: 34 }}
+          sx={{ pl: 1.5, pr: 0, width: 48, minWidth: 48 }}
         >
           <Checkbox checked={isSelected} />
         </TableCell>
@@ -800,10 +798,10 @@ export default function DynamicListView({
           >
             <DragIndicatorIcon
               sx={{
-                fontSize: '1.05rem',
-                color: '#94A3B8',
+                fontSize: 'var(--font-xl)',
+                color: 'var(--text-muted)',
                 verticalAlign: 'middle',
-                '&:hover': { color: '#334155' },
+                '&:hover': { color: 'var(--text-body)' },
               }}
             />
           </TableCell>
@@ -811,7 +809,7 @@ export default function DynamicListView({
 
         {/* Dynamic Columns Data */}
         {activeColumns.map((col) => (
-          <TableCell key={col.field}>
+          <TableCell key={col.field} align={alignOf(col)}>
             {renderCellContent(row, col)}
           </TableCell>
         ))}
@@ -820,20 +818,17 @@ export default function DynamicListView({
         <TableCell
           align="right"
           onClick={(e) => e.stopPropagation()}
-          sx={{ width: 44, minWidth: 44, p: 0, pr: 1, textAlign: 'right' }}
+          sx={{ width: 56, minWidth: 56, p: 0, pr: 1.5, textAlign: 'right' }}
         >
           {canDelete && <Tooltip title="Delete record">
             <IconButton
               size="small"
               onClick={() => onDeleteClick?.(rowId)}
-              sx={{
-                color: '#94A3B8',
-                p: 0.25,
-                opacity: 0.6,
-                '&:hover': { color: '#EF4444', opacity: 1, bgcolor: 'rgba(239, 68, 68, 0.08)' },
-              }}
+              className="row-action"
+              aria-label="Delete record"
+              sx={{ color: 'var(--text-secondary)', '&:hover': { color: 'var(--danger-text)', bgcolor: 'var(--danger-soft)' } }}
             >
-              <DeleteIcon sx={{ fontSize: '0.875rem' }} />
+              <DeleteIcon sx={{ fontSize: 19 }} />
             </IconButton>
           </Tooltip>}
         </TableCell>
@@ -849,15 +844,15 @@ export default function DynamicListView({
       <TableRow
         key={`group-${group.id}`}
         onClick={() => toggleGroup(group.id, group)}
-        sx={{ cursor: 'pointer', bgcolor: group.level === 0 ? '#F8FAFC' : '#FBFCFE', '&:hover': { bgcolor: '#EEF2F7' } }}
+        sx={{ cursor: 'pointer', bgcolor: 'var(--bg-app)', '&:hover': { bgcolor: 'var(--bg-subtle)' } }}
       >
-        <TableCell colSpan={activeColumns.length + (config.draggableRows ? 3 : 2)} sx={{ py: 0.6, pl: 1 + group.level * 2.5 }}>
+        <TableCell colSpan={activeColumns.length + (config.draggableRows ? 3 : 2)} sx={{ py: 1.25, pl: 1.5 + group.level * 2.5 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             {open
-              ? <GroupOpenIcon sx={{ fontSize: 18, color: '#475569' }} />
-              : <GroupClosedIcon sx={{ fontSize: 18, color: '#475569' }} />}
-            <Typography sx={{ fontSize: '0.72rem', fontWeight: group.level === 0 ? 700 : 600, color: '#0F172A' }}>{group.label}</Typography>
-            <Typography sx={{ fontSize: '0.68rem', color: '#64748B' }}>({group.count ?? group.rows?.length ?? 0})</Typography>
+              ? <GroupOpenIcon sx={{ fontSize: 20, color: 'var(--text-body)' }} />
+              : <GroupClosedIcon sx={{ fontSize: 20, color: 'var(--text-body)' }} />}
+            <Typography sx={{ fontSize: 'var(--font-sm)', fontWeight: group.level === 0 ? 700 : 600, color: 'var(--text-primary)' }}>{group.label}</Typography>
+            <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>({group.count ?? group.rows?.length ?? 0})</Typography>
           </Box>
         </TableCell>
       </TableRow>,
@@ -869,7 +864,7 @@ export default function DynamicListView({
             : [
               <TableRow key={`group-loading-${group.id}`}>
                 <TableCell colSpan={activeColumns.length + (config.draggableRows ? 3 : 2)}
-                  sx={{ py: 0.6, pl: 3 + group.level * 2.5, fontSize: '0.68rem', color: '#64748B' }}>
+                  sx={{ py: 1.25, pl: 3 + group.level * 2.5, fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>
                   Loading…
                 </TableCell>
               </TableRow>,
@@ -878,390 +873,167 @@ export default function DynamicListView({
     ];
   });
 
+  const columnCount = activeColumns.length + (config.draggableRows ? 3 : 2);
   return (
     <Box sx={{ width: '100%', minWidth: 0 }}>
-      {/* =========================================================
-          Top Bar:
-          - Left: [New] Button + Page Title + Breadcrumbs
-          - Center: Search Bar
-          - Right: Modern Compact Pagination + ViewSwitcher + Export
-         ========================================================= */}
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          mb: 1.5,
-          gap: 1.5,
-          flexWrap: { xs: 'wrap', md: 'nowrap' },
-        }}
-      >
-        {/* Left Side: New Button (Consistent with Form View) + Title + Breadcrumbs */}
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1.25,
-            minWidth: 0,
-            flexShrink: 0,
-          }}
-        >
-          {onCreateClick && canCreate && (
-            <Button
-              variant="outlined"
-              size="small"
-              onClick={onCreateClick}
-              disabled={loading || bulkLoading}
-              sx={{
-                minWidth: 50,
-                height: 28,
-                px: 1.4,
-                py: 0,
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                color: '#262755',
-                borderColor: '#CBD5E1',
-                bgcolor: '#FFFFFF',
-                textTransform: 'none',
-                borderRadius: '4px',
-                boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-                flexShrink: 0,
-                '&:hover': {
-                  bgcolor: '#F8FAFC',
-                  borderColor: '#94A3B8',
-                },
-              }}
-            >
-              {config?.createLabel || 'New'}
-              {/* {createButtonText === 'New Record' ? 'New' : createButtonText} */}
+      <PageHeader
+        title={title}
+        subtitle={config.subtitle}
+        breadcrumbs={breadcrumbs}
+        titleAdornment={config.showSettingsIcon && (
+          <SettingsIcon sx={{ fontSize: 20, color: 'var(--text-secondary)', cursor: 'pointer' }} />
+        )}
+        actions={(
+          <>
+            {/* Optional View Switcher control */}
+            {viewSwitchControl}
+            {headerActions}
+            <Button variant="outlined" startIcon={<ExportIcon />}>
+              Export
             </Button>
-          )}
+            {onCreateClick && canCreate && (
+              <Button variant="contained" startIcon={<AddIcon />} onClick={onCreateClick} disabled={loading || bulkLoading}>
+                {config?.createLabel || 'New'}
+              </Button>
+            )}
+          </>
+        )}
+      />
 
-          <Box sx={{ minWidth: 0 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-              <Typography
-                variant="h5"
-                sx={{
-                  fontWeight: 700,
-                  color: '#0F172A',
-                  fontSize: '0.95rem',
-                  lineHeight: 1.2,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {title}
-              </Typography>
-              {config.showSettingsIcon && (
-                <SettingsIcon sx={{ fontSize: 15, color: '#475569', cursor: 'pointer' }} />
-              )}
-            </Box>
-            <AppBreadcrumbs items={breadcrumbs} />
-          </Box>
-        </Box>
+      {filterBar}
 
-        {/* Center: Search Input Bar */}
-        <Box
-          sx={{
-            flex: '1 1 auto',
-            display: 'flex',
-            justifyContent: 'center',
-            maxWidth: { xs: '100%', md: 380 },
-            mx: { md: 'auto' },
-            width: { xs: '100%', md: 'auto' },
-          }}
-        >
-          <SearchFacets {...searchProps} placeholder="Search..." />
-        </Box>
+      {/* Notifications / Alerts */}
+      {notification && (
+        <Alert severity={notification.type} onClose={() => setNotification(null)} sx={{ mb: 2 }}>
+          {notification.message}
+        </Alert>
+      )}
 
-        {/* Right Side: Modern Compact Pagination Bar, ViewSwitcher, and Export */}
-        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexShrink: 0 }}>
-          {/* Modern Compact Pagination Controls (replaces former New button spot) */}
+      {/* API Error Notification */}
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+
+      <Card sx={{ width: '100%', minWidth: 0, overflow: 'hidden' }}>
+        {/* Toolbar: search with its filters, then the pages; replaced by the bulk actions while rows are selected */}
+        {selectedIds.length > 0 && (
           <Box
             sx={{
               display: 'flex',
               alignItems: 'center',
-              gap: 1,
-              bgcolor: '#FFFFFF',
-              border: '1px solid #E2E8F0',
-              borderRadius: '6px',
-              px: 1,
-              height: 28,
-              boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 1.5,
+              px: 2,
+              py: 1.25,
+              bgcolor: 'var(--color-primary-soft)',
+              borderBottom: '1px solid var(--border-color)',
             }}
           >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, color: 'var(--color-primary)' }}>
+                {selectedIds.length} {selectedIds.length === 1 ? 'record' : 'records'} selected
+              </Typography>
+              <Button onClick={() => setSelectedIds([])}>Clear selection</Button>
+            </Box>
+
+            <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+              {canCreate && (
+                <Button variant="outlined" startIcon={<ContentCopyIcon />} onClick={() => handleTriggerBulkAction('duplicate')} disabled={bulkLoading}>
+                  Duplicate
+                </Button>
+              )}
+              {canWrite && (
+                <Button variant="outlined" startIcon={<ArchiveIcon />} onClick={() => handleTriggerBulkAction('archive')} disabled={bulkLoading}>
+                  Archive
+                </Button>
+              )}
+              {canDelete && (
+                <Button variant="outlined" color="error" startIcon={<DeleteIcon />} onClick={() => handleTriggerBulkAction('delete')} disabled={bulkLoading}>
+                  Delete
+                </Button>
+              )}
+            </Box>
+          </Box>
+        )}
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 1.5,
+            px: 2,
+            py: 1.5,
+            borderBottom: '1px solid var(--border-color)',
+          }}
+        >
+          <Box sx={{ flex: '1 1 280px', maxWidth: 560 }}>
+            <SearchFacets {...searchProps} placeholder="Search..." />
+          </Box>
+
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexShrink: 0, color: 'var(--text-body)' }}>
             {/* Records per page selector */}
             <Select
-              size="small"
               variant="standard"
               disableUnderline
               value={rowsPerPage}
+              inputProps={{ 'aria-label': 'Records per page' }}
               onChange={(e) => {
                 setRowsPerPage(Number(e.target.value));
                 setPage(0);
               }}
-              sx={{
-                fontSize: '0.6875rem',
-                fontWeight: 600,
-                color: '#475569',
-                cursor: 'pointer',
-                '& .MuiSelect-select': { py: 0.2, pr: '18px !important' },
-              }}
+              sx={{ fontSize: 'var(--font-sm)', fontWeight: 500, color: 'inherit' }}
             >
-              <MenuItem value={10} sx={{ fontSize: '0.6875rem' }}>10 / page</MenuItem>
-              <MenuItem value={25} sx={{ fontSize: '0.6875rem' }}>25 / page</MenuItem>
-              <MenuItem value={50} sx={{ fontSize: '0.6875rem' }}>50 / page</MenuItem>
-              <MenuItem value={100} sx={{ fontSize: '0.6875rem' }}>100 / page</MenuItem>
+              <MenuItem value={10}>10 / page</MenuItem>
+              <MenuItem value={25}>25 / page</MenuItem>
+              <MenuItem value={50}>50 / page</MenuItem>
+              <MenuItem value={100}>100 / page</MenuItem>
             </Select>
 
-            <Divider
-              orientation="vertical"
-              flexItem
-              sx={{ height: 16, my: 'auto', borderColor: '#E2E8F0' }}
-            />
-
             {/* Range & Total Records Indicator */}
-            <Tooltip
-              title={`Page ${currentPageClamped + 1} of ${totalPages} (${totalCount} records)`}
-              arrow
-            >
-              <Typography
-                variant="caption"
-                sx={{
-                  fontSize: '0.6875rem',
-                  fontWeight: 600,
-                  color: '#334155',
-                  whiteSpace: 'nowrap',
-                  userSelect: 'none',
-                }}
-              >
+            <Tooltip title={`Page ${currentPageClamped + 1} of ${totalPages} (${totalCount} records)`} arrow>
+              <Typography sx={{ fontSize: 'var(--font-sm)', fontWeight: 500, whiteSpace: 'nowrap', userSelect: 'none', fontVariantNumeric: 'tabular-nums' }}>
                 {totalCount === 0
                   ? '0-0 / 0'
                   : `${startRecord}-${endRecord} / ${totalCount}`}
               </Typography>
             </Tooltip>
 
-            <Divider
-              orientation="vertical"
-              flexItem
-              sx={{ height: 16, my: 'auto', borderColor: '#E2E8F0' }}
-            />
-
             {/* Prev & Next Navigation Buttons */}
-            <Box sx={{ display: 'flex', alignItems: 'center' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
               <Tooltip title={currentPageClamped === 0 ? 'First page' : 'Previous page'}>
                 <span>
                   <IconButton
-                    size="small"
+                    aria-label="Previous page"
                     disabled={currentPageClamped === 0 || loading || bulkLoading}
                     onClick={() => setPage((prev) => Math.max(0, prev - 1))}
-                    sx={{
-                      p: 0.25,
-                      color: '#475569',
-                      '&:disabled': { color: '#CBD5E1' },
-                      '&:hover': { bgcolor: '#F1F5F9' },
-                    }}
+                    sx={{ color: 'inherit' }}
                   >
-                    <ChevronLeftIcon sx={{ fontSize: 16 }} />
+                    <ChevronLeftIcon sx={{ fontSize: 20 }} />
                   </IconButton>
                 </span>
               </Tooltip>
-
-              <Tooltip
-                title={
-                  currentPageClamped >= totalPages - 1 ? 'Last page' : 'Next page'
-                }
-              >
+              <Tooltip title={currentPageClamped >= totalPages - 1 ? 'Last page' : 'Next page'}>
                 <span>
                   <IconButton
-                    size="small"
-                    disabled={
-                      currentPageClamped >= totalPages - 1 ||
-                      loading ||
-                      bulkLoading
-                    }
-                    onClick={() =>
-                      setPage((prev) => Math.min(totalPages - 1, prev + 1))
-                    }
-                    sx={{
-                      p: 0.25,
-                      color: '#475569',
-                      '&:disabled': { color: '#CBD5E1' },
-                      '&:hover': { bgcolor: '#F1F5F9' },
-                    }}
+                    aria-label="Next page"
+                    disabled={currentPageClamped >= totalPages - 1 || loading || bulkLoading}
+                    onClick={() => setPage((prev) => Math.min(totalPages - 1, prev + 1))}
+                    sx={{ color: 'inherit' }}
                   >
-                    <ChevronRightIcon sx={{ fontSize: 16 }} />
+                    <ChevronRightIcon sx={{ fontSize: 20 }} />
                   </IconButton>
                 </span>
               </Tooltip>
             </Box>
           </Box>
-
-          {/* Optional View Switcher control */}
-          {viewSwitchControl}
-
-          {/* Export Button */}
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<ExportIcon sx={{ fontSize: '0.85rem' }} />}
-            sx={{
-              borderColor: '#E2E8F0',
-              color: '#475569',
-              height: 28,
-              fontSize: '0.6875rem',
-              px: 1.2,
-              '&:hover': { borderColor: '#CBD5E1', bgcolor: '#F8FAFC' },
-            }}
-          >
-            Export
-          </Button>
         </Box>
-      </Box>
 
-      {/* =========================================================
-          Bulk Record Actions Toolbar (Appears when >= 1 row selected)
-         ========================================================= */}
-      {selectedIds.length > 0 && (
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            bgcolor: '#F0F9FF',
-            border: '1px solid #BAE6FD',
-            borderRadius: '6px',
-            px: 2,
-            py: 0.75,
-            mb: 1.5,
-            boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-            flexWrap: 'wrap',
-            gap: 1,
-            animation: 'fadeIn 0.2s ease',
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#0369A1' }}>
-              {selectedIds.length} {selectedIds.length === 1 ? 'record' : 'records'} selected
-            </Typography>
-            <Button
-              size="small"
-              onClick={() => setSelectedIds([])}
-              sx={{
-                fontSize: '0.6875rem',
-                textTransform: 'none',
-                color: '#0284C7',
-                p: 0,
-                minWidth: 'auto',
-                fontWeight: 600,
-                '&:hover': { bgcolor: 'transparent', textDecoration: 'underline' },
-              }}
-            >
-              Clear selection
-            </Button>
-          </Box>
-
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            {/* Duplicate Button */}
-            {canCreate && <Button
-              size="small"
-              variant="outlined"
-              startIcon={<ContentCopyIcon sx={{ fontSize: 13 }} />}
-              onClick={() => handleTriggerBulkAction('duplicate')}
-              disabled={bulkLoading}
-              sx={{
-                height: 28,
-                fontSize: '0.6875rem',
-                fontWeight: 600,
-                textTransform: 'none',
-                borderColor: '#CBD5E1',
-                bgcolor: '#FFFFFF',
-                color: '#334155',
-                '&:hover': { bgcolor: '#F8FAFC', borderColor: '#94A3B8' },
-              }}
-            >
-              Duplicate
-            </Button>}
-
-            {/* Archive Button */}
-            {canWrite && <Button
-              size="small"
-              variant="outlined"
-              startIcon={<ArchiveIcon sx={{ fontSize: 13 }} />}
-              onClick={() => handleTriggerBulkAction('archive')}
-              disabled={bulkLoading}
-              sx={{
-                height: 28,
-                fontSize: '0.6875rem',
-                fontWeight: 600,
-                textTransform: 'none',
-                borderColor: '#CBD5E1',
-                bgcolor: '#FFFFFF',
-                color: '#334155',
-                '&:hover': { bgcolor: '#F8FAFC', borderColor: '#94A3B8' },
-              }}
-            >
-              Archive
-            </Button>}
-
-            {/* Delete Button */}
-            {canDelete && <Button
-              size="small"
-              variant="contained"
-              color="error"
-              startIcon={<DeleteIcon sx={{ fontSize: 13 }} />}
-              onClick={() => handleTriggerBulkAction('delete')}
-              disabled={bulkLoading}
-              sx={{
-                height: 28,
-                fontSize: '0.6875rem',
-                fontWeight: 600,
-                textTransform: 'none',
-                bgcolor: '#DC2626',
-                '&:hover': { bgcolor: '#B91C1C' },
-              }}
-            >
-              Delete
-            </Button>}
-          </Box>
-        </Box>
-      )}
-
-      {/* Notifications / Alerts */}
-      {notification && (
-        <Alert
-          severity={notification.type}
-          onClose={() => setNotification(null)}
-          sx={{ mb: 1.5, py: 0.25, fontSize: '0.6875rem' }}
-        >
-          {notification.message}
-        </Alert>
-      )}
-
-      {/* API Error Notification */}
-      {error && (
-        <Alert severity="error" sx={{ mb: 1.5, py: 0.25, fontSize: '0.6875rem' }}>
-          {error}
-        </Alert>
-      )}
-
-      {/* =========================================================
-          Main Card with Dynamic Table
-         ========================================================= */}
-      <Card
-        sx={{
-          bgcolor: 'white',
-          width: '100%',
-          minWidth: 0,
-          overflow: 'hidden',
-          border: '1px solid #E2E8F0',
-        }}
-      >
         <TableContainer ref={tableBoxRef} sx={{ width: '100%', overflow: 'auto', maxHeight: tableMaxHeight || undefined }}>
           <Table size="small" stickyHeader sx={{ width: '100%' }}>
-            <TableHead sx={{ '& .MuiTableCell-head': { bgcolor: '#F8FAFC', zIndex: 2 } }}>
-              <TableRow sx={{ bgcolor: '#F8FAFC' }}>
+            <TableHead sx={{ '& .MuiTableCell-head': { zIndex: 2, height: 46, py: 0 } }}>
+              <TableRow>
                 {/* Multi-record Selection Master Checkbox */}
-                <TableCell padding="checkbox" sx={{ width: 34, minWidth: 34, pl: 1, pr: 0 }}>
+                <TableCell padding="checkbox" sx={{ width: 48, minWidth: 48, pl: 1.5, pr: 0 }}>
                   <Checkbox
                     indeterminate={isSomeSelected}
                     checked={isAllSelected}
@@ -1277,18 +1049,7 @@ export default function DynamicListView({
 
                 {/* Active Dynamic Columns */}
                 {activeColumns.map((col) => (
-                  <TableCell
-                    key={col.field}
-                    sx={{
-                      width: col.width,
-                      minWidth: col.width,
-                      whiteSpace: 'nowrap',
-                      fontWeight: 600,
-                      fontSize: '0.75rem',
-                      color: '#475569',
-                      py: 0.85,
-                    }}
-                  >
+                  <TableCell key={col.field} align={alignOf(col)} sx={{ width: col.width, minWidth: col.width, whiteSpace: 'nowrap' }}>
                     {col.sortable !== false ? (
                       <TableSortLabel
                         active={orderBy === col.field}
@@ -1303,37 +1064,11 @@ export default function DynamicListView({
                   </TableCell>
                 ))}
 
-                {/* Configure Columns (Tune / Sliders Icon Button matching Image 2) */}
-                <TableCell
-                  align="right"
-                  sx={{
-                    width: 44,
-                    minWidth: 44,
-                    p: 0,
-                    pr: 1,
-                    textAlign: 'right',
-                  }}
-                >
+                {/* Configure Columns */}
+                <TableCell align="right" sx={{ width: 56, minWidth: 56, p: 0, pr: 1.5, textAlign: 'right' }}>
                   <Tooltip title="Configure Columns" arrow>
-                    <IconButton
-                      size="small"
-                      onClick={(e) => setColumnAnchorEl(e.currentTarget)}
-                      sx={{
-                        width: 24,
-                        height: 24,
-                        p: 0.25,
-                        borderRadius: '3px',
-                        border: '1px solid #1E293B',
-                        color: '#1E293B',
-                        bgcolor: '#FFFFFF',
-                        boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                        '&:hover': {
-                          bgcolor: '#F1F5F9',
-                          borderColor: '#0F172A',
-                        },
-                      }}
-                    >
-                      <TuneIcon sx={{ fontSize: 15 }} />
+                    <IconButton aria-label="Configure Columns" onClick={(e) => setColumnAnchorEl(e.currentTarget)} sx={{ color: 'var(--color-primary)' }}>
+                      <TuneIcon sx={{ fontSize: 19 }} />
                     </IconButton>
                   </Tooltip>
                 </TableCell>
@@ -1343,39 +1078,14 @@ export default function DynamicListView({
             <TableBody>
               {loading || bulkLoading ? (
                 <TableRow>
-                  <TableCell
-                    colSpan={
-                      activeColumns.length + (config.draggableRows ? 3 : 2)
-                    }
-                    align="center"
-                    sx={{ py: 4 }}
-                  >
-                    <CircularProgress size={24} sx={{ color: '#262755' }} />
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ mt: 0.5, fontSize: '0.6875rem' }}
-                    >
-                      {bulkLoading ? 'Processing records...' : 'Loading data...'}
-                    </Typography>
+                  <TableCell colSpan={columnCount} align="center">
+                    <LoadingState label={bulkLoading ? 'Processing records...' : 'Loading data...'} />
                   </TableCell>
                 </TableRow>
               ) : (groups ? groups.length === 0 : paginatedData.length === 0) ? (
                 <TableRow>
-                  <TableCell
-                    colSpan={
-                      activeColumns.length + (config.draggableRows ? 3 : 2)
-                    }
-                    align="center"
-                    sx={{ py: 4 }}
-                  >
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ fontSize: '0.6875rem' }}
-                    >
-                      No records found.
-                    </Typography>
+                  <TableCell colSpan={columnCount} align="center">
+                    <EmptyState hint={facets.length ? 'Try removing a filter or searching for something else.' : null} />
                   </TableCell>
                 </TableRow>
               ) : (
@@ -1389,7 +1099,7 @@ export default function DynamicListView({
       </Card>
 
       {/* =========================================================
-          Popover: Configure Columns / Fields (Odoo-Style Dropdown matching Image 2)
+          Popover: Configure Columns / Fields (checkbox list)
          ========================================================= */}
       <Popover
         open={Boolean(columnAnchorEl)}
@@ -1399,11 +1109,9 @@ export default function DynamicListView({
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         PaperProps={{
           sx: {
-            width: 240,
+            width: 280,
             maxHeight: 440,
-            borderRadius: '4px',
-            boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
-            border: '1px solid #CBD5E1',
+            mt: 0.5,
             py: 0.75,
             px: 0,
             display: 'flex',
@@ -1411,15 +1119,15 @@ export default function DynamicListView({
           },
         }}
       >
-        {/* Scrollable Columns List matching Image 2 */}
+        {/* Scrollable Columns List */}
         <Box
           sx={{
             flex: 1,
             overflowY: 'auto',
             maxHeight: 380,
             '&::-webkit-scrollbar': { width: 6 },
-            '&::-webkit-scrollbar-thumb': { bgcolor: '#CBD5E1', borderRadius: 3 },
-            '&::-webkit-scrollbar-thumb:hover': { bgcolor: '#94A3B8' },
+            '&::-webkit-scrollbar-thumb': { bgcolor: 'var(--border-strong)', borderRadius: 3 },
+            '&::-webkit-scrollbar-thumb:hover': { bgcolor: 'var(--text-muted)' },
           }}
         >
           {columnPrefs.map((col) => {
@@ -1432,11 +1140,11 @@ export default function DynamicListView({
                 sx={{
                   display: 'flex',
                   alignItems: 'center',
-                  px: 1.5,
-                  py: 0.6,
+                  px: 2,
+                  py: 0.9,
                   cursor: 'pointer',
                   userSelect: 'none',
-                  '&:hover': { bgcolor: '#F1F5F9' },
+                  '&:hover': { bgcolor: 'var(--bg-subtle)' },
                   transition: 'background-color 0.1s ease',
                 }}
               >
@@ -1446,20 +1154,20 @@ export default function DynamicListView({
                   sx={{
                     p: 0,
                     mr: 1.5,
-                    color: '#CBD5E1',
+                    color: 'var(--border-strong)',
                     '&.Mui-checked': {
-                      color: '#008784', // Odoo's exact teal green
+                      color: 'var(--color-primary)',
                     },
                     '& .MuiSvgIcon-root': {
-                      fontSize: 18,
+                      fontSize: 20,
                       borderRadius: '2px',
                     },
                   }}
                 />
                 <Typography
                   sx={{
-                    fontSize: '0.8125rem',
-                    color: isVisible ? '#0F172A' : '#475569',
+                    fontSize: 'var(--font-base)',
+                    color: isVisible ? 'var(--text-primary)' : 'var(--text-body)',
                     fontWeight: isVisible ? 500 : 400,
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -1475,17 +1183,17 @@ export default function DynamicListView({
         </Box>
 
         {/* Subtle Reset link at bottom */}
-        <Divider sx={{ my: 0.5, borderColor: '#F1F5F9' }} />
-        <Box sx={{ px: 1.5, py: 0.25, display: 'flex', justifyContent: 'flex-end' }}>
+        <Divider sx={{ my: 0.5, borderColor: 'var(--bg-subtle)' }} />
+        <Box sx={{ px: 2, py: 0.75, display: 'flex', justifyContent: 'flex-end' }}>
           <Typography
             variant="caption"
             onClick={handleResetColumns}
             sx={{
-              fontSize: '0.6875rem',
-              color: '#94A3B8',
+              fontSize: 'var(--font-sm)',
+              color: 'var(--color-primary)',
               cursor: 'pointer',
               fontWeight: 500,
-              '&:hover': { color: '#008784', textDecoration: 'underline' },
+              '&:hover': { color: 'var(--color-primary)', textDecoration: 'underline' },
             }}
           >
             Reset to default
@@ -1502,15 +1210,15 @@ export default function DynamicListView({
         maxWidth="xs"
         fullWidth
       >
-        <DialogTitle sx={{ fontSize: '0.875rem', fontWeight: 700, pb: 1 }}>
+        <DialogTitle>
           {confirmDialog.type === 'delete'
             ? 'Confirm Bulk Deletion'
             : confirmDialog.type === 'archive'
               ? 'Confirm Bulk Archive'
               : 'Confirm Bulk Duplicate'}
         </DialogTitle>
-        <DialogContent sx={{ pb: 1.5 }}>
-          <DialogContentText sx={{ fontSize: '0.75rem', color: '#475569' }}>
+        <DialogContent>
+          <DialogContentText>
             {confirmDialog.type === 'delete'
               ? `Are you sure you want to permanently delete the ${confirmDialog.count} selected record(s)? This action cannot be undone.`
               : confirmDialog.type === 'archive'
@@ -1518,27 +1226,16 @@ export default function DynamicListView({
                 : `Create duplicate copies of the ${confirmDialog.count} selected record(s)?`}
           </DialogContentText>
         </DialogContent>
-        <DialogActions sx={{ px: 2, pb: 1.5 }}>
+        <DialogActions>
           <Button
-            size="small"
             onClick={() => setConfirmDialog({ open: false, type: null, count: 0 })}
-            sx={{ fontSize: '0.75rem', color: '#64748B', textTransform: 'none' }}
           >
             Cancel
           </Button>
           <Button
-            size="small"
             variant="contained"
             color={confirmDialog.type === 'delete' ? 'error' : 'primary'}
             onClick={handleConfirmBulkAction}
-            sx={{
-              fontSize: '0.75rem',
-              textTransform: 'none',
-              bgcolor:
-                confirmDialog.type === 'delete'
-                  ? '#DC2626'
-                  : '#262755',
-            }}
           >
             {confirmDialog.type === 'delete'
               ? 'Delete Records'

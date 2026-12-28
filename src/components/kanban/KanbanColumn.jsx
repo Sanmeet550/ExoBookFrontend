@@ -88,13 +88,13 @@ export default function KanbanColumn({
         width: 300,
         minWidth: 280,
         maxWidth: 340,
-        bgcolor: isDragOver ? 'rgba(38, 39, 85, 0.04)' : '#F8FAFC',
-        borderRadius: '10px',
+        bgcolor: isDragOver ? 'var(--color-primary-soft)' : 'var(--bg-subtle)',
+        borderRadius: 'var(--radius-lg)',
         border: '1px solid',
-        borderColor: isDragOver ? '#262755' : '#E2E8F0',
+        borderColor: isDragOver ? 'var(--color-primary)' : 'var(--border-color)',
         display: 'flex',
         flexDirection: 'column',
-        maxHeight: 'calc(100vh - 190px)',
+        maxHeight: 'calc(100vh - 260px)',
         transition: 'border-color 0.15s ease, background-color 0.15s ease',
         flexShrink: 0,
       }}
@@ -102,14 +102,11 @@ export default function KanbanColumn({
       {/* Column Header */}
       <Box
         sx={{
-          p: 1.5,
+          p: 2,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          borderBottom: '1px solid #E2E8F0',
-          bgcolor: '#FFFFFF',
-          borderTopLeftRadius: '9px',
-          borderTopRightRadius: '9px',
+          pb: 1,
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
@@ -119,7 +116,7 @@ export default function KanbanColumn({
               width: 10,
               height: 10,
               borderRadius: '50%',
-              bgcolor: column.color || '#262755',
+              bgcolor: column.color || 'var(--color-primary)',
               flexShrink: 0,
             }}
           />
@@ -127,9 +124,9 @@ export default function KanbanColumn({
           <Typography
             variant="subtitle2"
             sx={{
-              fontWeight: 700,
-              fontSize: '0.78rem',
-              color: '#0F172A',
+              fontWeight: 600,
+              fontSize: 'var(--font-base)',
+              color: 'var(--text-primary)',
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -142,11 +139,11 @@ export default function KanbanColumn({
             label={totalCount ?? records.length}
             size="small"
             sx={{
-              height: 18,
-              fontSize: '0.625rem',
-              fontWeight: 700,
-              bgcolor: '#F1F5F9',
-              color: '#475569',
+              height: 22,
+              fontSize: 'var(--font-xs)',
+              fontWeight: 600,
+              bgcolor: 'var(--bg-card)',
+              color: 'var(--text-body)',
               px: 0.2,
             }}
           />
@@ -157,9 +154,9 @@ export default function KanbanColumn({
           {formattedTotal !== null && (
             <Typography
               sx={{
-                fontSize: '0.6875rem',
-                fontWeight: 700,
-                color: '#64748B',
+                fontSize: 'var(--font-sm)',
+                fontWeight: 600,
+                color: 'var(--text-secondary)',
                 mr: 0.5,
               }}
             >
@@ -172,14 +169,15 @@ export default function KanbanColumn({
               <IconButton
                 size="small"
                 onClick={() => onAddClick(column.value)}
+                aria-label={`Add to ${column.label}`}
                 sx={{
-                  width: 22,
-                  height: 22,
-                  color: '#64748B',
-                  '&:hover': { bgcolor: '#F1F5F9', color: '#262755' },
+                  width: 28,
+                  height: 28,
+                  color: 'var(--text-secondary)',
+                  '&:hover': { bgcolor: 'var(--bg-card)', color: 'var(--color-primary)' },
                 }}
               >
-                <AddIcon sx={{ fontSize: '0.95rem' }} />
+                <AddIcon sx={{ fontSize: 18 }} />
               </IconButton>
             </Tooltip>
           )}
@@ -189,14 +187,16 @@ export default function KanbanColumn({
       {/* Cards Scrollable Container */}
       <Box
         sx={{
-          p: 1.25,
+          p: 1.5,
+          pt: 0.5,
+          gap: 1.25,
           flexGrow: 1,
           overflowY: 'auto',
           overflowX: 'hidden',
           display: 'flex',
           flexDirection: 'column',
           '&::-webkit-scrollbar': { width: 5 },
-          '&::-webkit-scrollbar-thumb': { bgcolor: '#CBD5E1', borderRadius: 4 },
+          '&::-webkit-scrollbar-thumb': { bgcolor: 'var(--border-strong)', borderRadius: 4 },
         }}
       >
         {records.length > 0 ? (
@@ -218,13 +218,12 @@ export default function KanbanColumn({
               py: 4,
               px: 2,
               textAlign: 'center',
-              border: '1px dashed #CBD5E1',
-              borderRadius: '6px',
+              border: '1px dashed var(--border-strong)',
+              borderRadius: 'var(--radius-md)',
               bgcolor: 'rgba(255, 255, 255, 0.6)',
-              mt: 1,
             }}
           >
-            <Typography variant="body2" sx={{ fontSize: '0.6875rem', color: '#94A3B8' }}>
+            <Typography variant="body2" sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-muted)' }}>
               No records in this stage
             </Typography>
           </Box>
@@ -235,8 +234,8 @@ export default function KanbanColumn({
               component="button"
               type="button"
               onClick={() => onLoadMore(column.value)}
-              sx={{ border: 0, bgcolor: 'transparent', cursor: 'pointer', fontSize: '0.68rem', fontWeight: 600,
-                color: '#262755', '&:hover': { textDecoration: 'underline' } }}
+              sx={{ border: 0, bgcolor: 'transparent', cursor: 'pointer', fontSize: 'var(--font-sm)', fontWeight: 600,
+                color: 'var(--color-primary)', '&:hover': { textDecoration: 'underline' } }}
             >
               Load more ({totalCount - records.length} more)
             </Typography>

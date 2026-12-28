@@ -19,7 +19,7 @@ export default function ReadOnlyRelation({ model, value, label, helperText }) {
   }, [model, value, empty]);
   return (
     <TextField fullWidth size="small" label={label} value={empty ? '—' : name} helperText={helperText}
-      InputProps={{ readOnly: true, sx: { fontSize: '0.6875rem', bgcolor: '#F8FAFC' } }}
-      InputLabelProps={{ shrink: true, sx: { fontSize: '0.6875rem' } }} />
+      InputProps={{ readOnly: true, sx: { fontSize: 'var(--font-sm)', bgcolor: 'var(--bg-app)' } }}
+      InputLabelProps={{ shrink: true, sx: { fontSize: 'var(--font-sm)' } }} />
   );
 }

@@ -9,18 +9,19 @@ import {
   Avatar,
   IconButton,
   Tooltip,
-  CircularProgress,
   Alert,
   TextField,
   Button,
   Snackbar,
 } from '@mui/material';
 import {
+  Add as AddIcon,
   DeleteOutline as DeleteIcon,
   Groups as GroupsIcon,
   PersonOutline as PersonIcon,
+  Search as SearchIcon,
 } from '@mui/icons-material';
-import { DynamicListView, ViewSwitcher, FormView, Many2oneField } from '../../common';
+import { DynamicListView, EmptyState, FormView, LoadingState, Many2oneField, PageHeader, ViewSwitcher } from '../../common';
 import { salesTeamService } from '../../../services/resources/salesTeamService';
 import apiClient from '../../../services/apiClient';
 import { searchService } from '../../../services/searchService';
@@ -151,8 +152,8 @@ function SalesTeamFormView({
             error={Boolean(fieldErrors.name)}
             helperText={fieldErrors.name}
             disabled={loading}
-            inputProps={{ style: { fontSize: '0.8125rem', fontWeight: 600 } }}
-            InputLabelProps={{ style: { fontSize: '0.75rem' } }}
+            inputProps={{ style: { fontSize: 'var(--font-base)', fontWeight: 600 } }}
+            InputLabelProps={{ style: { fontSize: 'var(--font-sm)' } }}
           />
 
           {/* Team Member (many-to-one → Users): type-ahead on the users table */}
@@ -183,7 +184,7 @@ function SalesTeamKanbanCard({ record, onClick, onDelete }) {
   };
 
   const avatarColor = (name) => {
-    const palette = ['#262755', '#714B67', '#0D9488', '#3B82F6', '#8B5CF6', '#EC4899', '#F97316'];
+    const palette = ['#262755', '#4B4D8F', '#0E7490', '#2F6DB8', '#6D5BD0', '#A8487A', '#B4691B'];
     if (!name) return palette[0];
     const idx = name.charCodeAt(0) % palette.length;
     return palette[idx];
@@ -193,17 +194,16 @@ function SalesTeamKanbanCard({ record, onClick, onDelete }) {
     <Card
       onClick={onClick}
       sx={{
-        p: 1.5,
-        mb: 1,
+        p: 2,
         cursor: 'pointer',
-        border: '1px solid #E2E8F0',
-        boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
-        borderRadius: '6px',
-        bgcolor: '#FFFFFF',
+        border: '1px solid var(--border-color)',
+        boxShadow: 'var(--shadow-sm)',
+        borderRadius: 'var(--radius-md)',
+        bgcolor: 'var(--bg-card)',
         transition: 'box-shadow 0.15s ease, border-color 0.15s ease',
         '&:hover': {
-          boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-          borderColor: '#CBD5E1',
+          boxShadow: 'var(--shadow-md)',
+          borderColor: 'var(--border-strong)',
         },
       }}
     >
@@ -214,7 +214,7 @@ function SalesTeamKanbanCard({ record, onClick, onDelete }) {
             sx={{
               width: 28,
               height: 28,
-              borderRadius: '6px',
+              borderRadius: 'var(--radius-md)',
               bgcolor: avatarColor(record.name),
               display: 'flex',
               alignItems: 'center',
@@ -222,13 +222,13 @@ function SalesTeamKanbanCard({ record, onClick, onDelete }) {
               flexShrink: 0,
             }}
           >
-            <GroupsIcon sx={{ fontSize: 15, color: '#FFFFFF' }} />
+            <GroupsIcon sx={{ fontSize: 18, color: 'var(--text-inverse)' }} />
           </Box>
           <Typography
             sx={{
-              fontSize: '0.8125rem',
+              fontSize: 'var(--font-base)',
               fontWeight: 700,
-              color: '#0F172A',
+              color: 'var(--text-primary)',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
@@ -243,11 +243,11 @@ function SalesTeamKanbanCard({ record, onClick, onDelete }) {
             onClick={(e) => { e.stopPropagation(); onDelete && onDelete(record.id); }}
             sx={{
               p: 0.3,
-              color: '#94A3B8',
-              '&:hover': { color: '#DC2626', bgcolor: 'rgba(220,38,38,0.08)' },
+              color: 'var(--text-muted)',
+              '&:hover': { color: 'var(--danger-text)', bgcolor: 'rgba(220,38,38,0.08)' },
             }}
           >
-            <DeleteIcon sx={{ fontSize: 14 }} />
+            <DeleteIcon sx={{ fontSize: 16 }} />
           </IconButton>
         </Tooltip>
       </Box>
@@ -259,22 +259,22 @@ function SalesTeamKanbanCard({ record, onClick, onDelete }) {
             sx={{
               width: 20,
               height: 20,
-              fontSize: '0.55rem',
+              fontSize: 'var(--font-2xs)',
               fontWeight: 700,
               bgcolor: avatarColor(record.member_name),
-              color: '#FFFFFF',
+              color: 'var(--text-inverse)',
             }}
           >
             {initials(record.member_name)}
           </Avatar>
-          <Typography sx={{ fontSize: '0.6875rem', color: '#475569', fontWeight: 500 }}>
+          <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-body)', fontWeight: 500 }}>
             {record.member_name}
           </Typography>
         </Box>
       ) : (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5 }}>
-          <PersonIcon sx={{ fontSize: 13, color: '#CBD5E1' }} />
-          <Typography sx={{ fontSize: '0.6875rem', color: '#94A3B8', fontStyle: 'italic' }}>
+          <PersonIcon sx={{ fontSize: 16, color: 'var(--border-strong)' }} />
+          <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-muted)', fontStyle: 'italic' }}>
             No member assigned
           </Typography>
         </Box>
@@ -338,109 +338,41 @@ function SalesTeamKanbanView({ server, onRowsChange, loading: busy, error: error
 
   return (
     <Box sx={{ width: '100%' }}>
-      {/* Header bar */}
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 1,
-          mb: 1.5,
-        }}
-      >
-        {/* Left: New button first, same position and style as the standard List View */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-          <Button
-            variant="outlined"
-            size="small"
-            onClick={() => onCreateClick && onCreateClick()}
-            sx={{
-              minWidth: 50,
-              height: 28,
-              px: 1.4,
-              py: 0,
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              color: '#262755',
-              borderColor: '#CBD5E1',
-              bgcolor: '#FFFFFF',
-              textTransform: 'none',
-              borderRadius: '4px',
-              boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-              '&:hover': { bgcolor: '#F8FAFC', borderColor: '#94A3B8' },
-            }}
-          >
-            New
-          </Button>
-          <Box>
-          {breadcrumbs?.length > 0 && (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.25 }}>
-              {breadcrumbs.map((b, i) => (
-                <React.Fragment key={i}>
-                  {i > 0 && <Typography sx={{ fontSize: '0.7rem', color: '#94A3B8' }}>/</Typography>}
-                  <Typography
-                    onClick={b.onClick}
-                    sx={{
-                      fontSize: '0.7rem',
-                      fontWeight: b.onClick ? 600 : 500,
-                      color: b.onClick ? '#0D9488' : '#475569',
-                      cursor: b.onClick ? 'pointer' : 'default',
-                      '&:hover': b.onClick ? { textDecoration: 'underline' } : {},
-                    }}
-                  >
-                    {b.label}
-                  </Typography>
-                </React.Fragment>
-              ))}
-            </Box>
-          )}
-          <Typography sx={{ fontSize: '0.9rem', fontWeight: 700, color: '#0F172A' }}>
-            Sales Teams
-          </Typography>
-          </Box>
-        </Box>
+      <PageHeader
+        title="Sales Teams"
+        breadcrumbs={breadcrumbs}
+        actions={(
+          <>
+            {viewSwitchControl}
+            <Button variant="contained" startIcon={<AddIcon />} onClick={() => onCreateClick && onCreateClick()}>
+              New
+            </Button>
+          </>
+        )}
+      />
+      <TextField
+        size="small"
+        placeholder="Search teams..."
+        value={search}
+        onChange={(e) => { setSearch(e.target.value); setPage(0); }}
+        sx={{ width: '100%', maxWidth: 560, mb: 2 }}
+        InputProps={{ startAdornment: <SearchIcon sx={{ fontSize: 18, mr: 1, color: 'var(--text-muted)' }} /> }}
+      />
 
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <TextField
-            size="small"
-            placeholder="Search teams..."
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-            sx={{ width: 220, '& .MuiInputBase-input': { fontSize: '0.75rem' } }}
-            InputProps={{
-              startAdornment: (
-                <Box component="span" sx={{ color: '#94A3B8', mr: 0.5, display: 'flex' }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-                  </svg>
-                </Box>
-              ),
-            }}
-          />
-          {viewSwitchControl}
-        </Box>
-      </Box>
-
-      {error && <Alert severity="error" sx={{ mb: 1.5, py: 0.25, fontSize: '0.6875rem' }}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
       {loading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', pt: 6 }}>
-          <CircularProgress size={28} sx={{ color: '#262755' }} />
-        </Box>
+        <LoadingState />
       ) : paged.length === 0 ? (
-        <Box sx={{ textAlign: 'center', py: 8 }}>
-          <GroupsIcon sx={{ fontSize: 40, color: '#CBD5E1', mb: 1 }} />
-          <Typography sx={{ color: '#94A3B8', fontSize: '0.875rem' }}>
-            {search ? 'No teams match your search.' : 'No sales teams yet. Create the first one!'}
-          </Typography>
-        </Box>
+        <Card>
+          <EmptyState icon={GroupsIcon} title={search ? 'No teams match your search.' : 'No sales teams yet. Create the first one!'} />
+        </Card>
       ) : (
         <Box
           sx={{
             display: 'grid',
             gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)', lg: 'repeat(4, 1fr)' },
-            gap: 1.5,
+            gap: 2,
           }}
         >
           {paged.map((record) => (
@@ -458,14 +390,14 @@ function SalesTeamKanbanView({ server, onRowsChange, loading: busy, error: error
       {total > rowsPerPage && (
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Typography sx={{ fontSize: '0.75rem', color: '#64748B' }}>
+            <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-secondary)' }}>
               {page * rowsPerPage + 1}–{Math.min((page + 1) * rowsPerPage, total)} of {total}
             </Typography>
             <Button
               size="small"
               disabled={page === 0}
               onClick={() => setPage((p) => p - 1)}
-              sx={{ minWidth: 32, fontSize: '0.75rem' }}
+              sx={{ minWidth: 32, fontSize: 'var(--font-base)' }}
             >
               ‹
             </Button>
@@ -473,7 +405,7 @@ function SalesTeamKanbanView({ server, onRowsChange, loading: busy, error: error
               size="small"
               disabled={(page + 1) * rowsPerPage >= total}
               onClick={() => setPage((p) => p + 1)}
-              sx={{ minWidth: 32, fontSize: '0.75rem' }}
+              sx={{ minWidth: 32, fontSize: 'var(--font-base)' }}
             >
               ›
             </Button>

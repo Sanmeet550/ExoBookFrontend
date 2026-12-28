@@ -36,7 +36,7 @@ function RecordStamp({ record }) {
     part('Last updated by', record.write_uid, record.updated_at),
   ].filter(Boolean).join('  ·  ');
   return (
-    <Typography sx={{ mt: 0.75, px: 0.5, fontSize: '0.65rem', color: '#64748B', textAlign: 'right' }}>
+    <Typography sx={{ mt: 1.25, px: 0.5, fontSize: 'var(--font-xs)', color: 'var(--text-secondary)', textAlign: 'right' }}>
       {text}
     </Typography>
   );
@@ -45,7 +45,8 @@ function RecordStamp({ record }) {
 /**
  * FormView: the standard form screen of every table.
  *
- *   [New] Parent / Record   [save][discard] (when changed)   1/80 < >     ← header (FormViewToolbar)
+ *   Parent › …                                                             ← header (FormViewToolbar)
+ *   Record   [Save] [Discard] (when changed)        1/80 < >   [New]
  *   error message (if any)
  *   ┌ form sheet ───────────────────────────────────────────────┐
  *   │ children (fields, notebooks, status bar …)                │
@@ -86,7 +87,7 @@ export default function FormView({
   onSave,
   onDiscard,
   error = null,
-  bodyPadding = 2,
+  bodyPadding = 3,
   statSlot = null,
   extraRightSlot = null,
   chatter = null,
@@ -128,13 +129,13 @@ export default function FormView({
       />
 
       {!canSave && (
-        <Alert severity="info" sx={{ mb: 1.5, py: 0.25, fontSize: '0.6875rem' }}>
+        <Alert severity="info" sx={{ mb: 2 }}>
           {record?.id ? 'You can view this record but not change it.' : 'You are not allowed to create records here.'}
         </Alert>
       )}
 
       {error && (
-        <Alert severity="error" sx={{ mb: 1.5, py: 0.25, fontSize: '0.6875rem' }}>
+        <Alert severity="error" sx={{ mb: 2 }}>
           {error}
         </Alert>
       )}
@@ -144,11 +145,7 @@ export default function FormView({
         onSubmit={handleSubmit}
         noValidate
         sx={{
-          bgcolor: 'white',
-          p: bodyPadding,
-          border: '1px solid #E2E8F0',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-          borderRadius: '4px',
+          p: bodyPadding && { xs: 2, md: bodyPadding },
           overflow: 'hidden',
           position: 'relative', // a CornerRibbon in the children
         }}

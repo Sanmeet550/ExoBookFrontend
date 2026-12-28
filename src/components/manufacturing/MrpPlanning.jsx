@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Box, Button, Checkbox, Chip, CircularProgress, IconButton, MenuItem, Stack, Table, TableBody, TableCell,
+  Alert, Box, Button, Card, Checkbox, Chip, CircularProgress, IconButton, MenuItem, Stack, Table, TableBody, TableCell,
   TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
-import { ConfirmDialog } from '../common';
+import { ConfirmDialog, EmptyState, FilterBar, LoadingState, PageHeader } from '../common';
 import Many2oneField from '../common/Many2oneField';
 import { ActionDialog } from '../inventory/Valuation';
 import { SettingsScreen } from '../inventory/InventorySettings';
@@ -22,10 +22,7 @@ import { ROUTES, applyLines, loadLevel, missingVendors, num } from './mrpShared'
  * Manufacturing > Configuration > Settings. Backend services/mrp/planning.py, mps.py, capacity.py
  * (MANUFACTURING.md "Planning"). Planning only suggests: documents are created on request, as drafts.
  */
-const pageSx = { p: 2 };
-const titleSx = { fontSize: '1.125rem', fontWeight: 700 };
-const introSx = { fontSize: '0.8125rem', color: 'text.secondary', mb: 1.5 };
-const smallSx = { fontSize: '0.75rem' };
+const smallSx = { fontSize: 'var(--font-base)' };
 const STOCKABLE = [['product_type', '=', 'stockable']];
 
 function useWarehouses() {
@@ -109,14 +106,18 @@ export function ReplenishmentPlanning() {
   const edit = (key, field, value) => setEdits((e) => ({ ...e, [key]: { ...e[key], [field]: value } }));
 
   return (
-    <Box sx={pageSx}>
-      <Typography sx={titleSx}>Replenishment Planning</Typography>
-      <Typography sx={introSx}>
-        What to make or buy, and when, so that stock covers the demand (confirmed sales, components of orders, the
-        forecast) and stays above the reordering rules. Nothing is ordered until you create the documents, and they
-        are created as drafts: manufacturing orders to confirm, requests for quotation.
-      </Typography>
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.5, flexWrap: 'wrap' }}>
+    <Box>
+      <PageHeader
+        title="Replenishment Planning"
+        subtitle={(
+          <>
+            What to make or buy, and when, so that stock covers the demand (confirmed sales, components of orders, the
+            forecast) and stays above the reordering rules. Nothing is ordered until you create the documents, and they
+            are created as drafts: manufacturing orders to confirm, requests for quotation.
+          </>
+        )}
+      />
+      <FilterBar>
         <WarehouseSelect warehouses={warehouses} value={warehouseId} onChange={setWarehouseId} />
         <Button size="small" variant="contained" onClick={compute} disabled={busy}
           startIcon={busy ? <CircularProgress size={12} /> : null}>Run Planning</Button>
@@ -127,17 +128,17 @@ export function ReplenishmentPlanning() {
             Computed {formatDateTime(run.finished_at || run.started_at, '')} up to {run.result?.horizon_end}
           </Typography>
         )}
-      </Stack>
+      </FilterBar>
       {noVendor.length > 0 && (
         <Alert severity="warning" sx={{ ...smallSx, mb: 1 }}>Choose the vendor of: {noVendor.join(', ')}.</Alert>
       )}
       {error && <Alert severity="error" sx={{ ...smallSx, mb: 1 }}>{error}</Alert>}
-      {loading ? <CircularProgress size={18} /> : !run ? (
-        <Typography sx={{ ...smallSx, color: 'text.secondary' }}>No planning yet: Run Planning.</Typography>
+      {loading ? <LoadingState /> : !run ? (
+        <Card><EmptyState title="No planning yet: Run Planning." /></Card>
       ) : !shown.length ? (
-        <Typography sx={{ ...smallSx, color: 'text.secondary' }}>Nothing to replenish: stock covers the demand.</Typography>
+        <Card><EmptyState title="Nothing to replenish: stock covers the demand." /></Card>
       ) : (
-        <Box sx={{ overflowX: 'auto' }}>
+        <Card sx={{ overflowX: 'auto' }}>
         <Table size="small" sx={{ '& td, & th': { whiteSpace: 'nowrap' } }}>
           <TableHead>
             <TableRow>
@@ -163,7 +164,7 @@ export function ReplenishmentPlanning() {
                   <TableCell sx={cellSx}>{s.product_name}</TableCell>
                   <TableCell sx={cellSx}>{s.warehouse_name}</TableCell>
                   <TableCell sx={cellSx}>
-                    <Chip size="small" label={ROUTES[s.action] || s.action} sx={{ fontSize: '0.6875rem' }}
+                    <Chip size="small" label={ROUTES[s.action] || s.action} sx={{ fontSize: 'var(--font-sm)' }}
                       color={s.action === 'none' ? 'default' : s.action === 'buy' ? 'info' : 'primary'} variant="outlined" />
                   </TableCell>
                   <TableCell sx={cellSx}>
@@ -174,7 +175,7 @@ export function ReplenishmentPlanning() {
                     ) : `${fmtQty(s.quantity)} `}{s.uom_name}
                   </TableCell>
                   <TableCell sx={cellSx}>
-                    {s.date_release}{s.late && <Chip size="small" color="error" label="Late" sx={{ ml: 0.5, fontSize: '0.625rem', height: 18 }} />}
+                    {s.date_release}{s.late && <Chip size="small" color="error" label="Late" sx={{ ml: 0.5, fontSize: 'var(--font-xs)', height: 22 }} />}
                   </TableCell>
                   <TableCell sx={cellSx}>{s.date_needed}</TableCell>
                   <TableCell sx={{ ...cellSx, minWidth: 180 }}>
@@ -191,7 +192,7 @@ export function ReplenishmentPlanning() {
             })}
           </TableBody>
         </Table>
-        </Box>
+        </Card>
       )}
       <ConfirmDialog open={asking} title="Create draft documents?" confirmLabel="Create Drafts" busy={busy}
         message={`${lines.length} suggestion(s) become draft manufacturing orders and requests for quotation (one per vendor). Nothing is confirmed: review and confirm them afterwards.`}
@@ -220,7 +221,7 @@ function ScheduleCellInput({ value, label, onSave, highlight }) {
     <TextField size="small" type="number" value={text} onChange={(e) => setText(e.target.value)} onBlur={commit}
       onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
       inputProps={{ min: 0, step: 'any', 'aria-label': label, style: { textAlign: 'right', padding: '3px 6px' } }}
-      sx={{ width: 90, '& input': { fontSize: '0.75rem', fontWeight: highlight ? 700 : 400 } }} />
+      sx={{ width: 90, '& input': { fontSize: 'var(--font-base)', fontWeight: highlight ? 700 : 400 } }} />
   );
 }
 
@@ -293,24 +294,28 @@ export function MasterProductionSchedule() {
   };
 
   return (
-    <Box sx={pageSx}>
-      <Typography sx={titleSx}>Master Production Schedule</Typography>
-      <Typography sx={introSx}>
-        Forecast the demand of your key products per period. Actual demand uses up the forecast; the suggestion keeps
-        the projected stock at the safety stock. Change To Replenish to plan your own quantity, then Order: a draft
-        manufacturing order or request for quotation is created.
-      </Typography>
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.5 }}>
+    <Box>
+      <PageHeader
+        title="Master Production Schedule"
+        subtitle={(
+          <>
+            Forecast the demand of your key products per period. Actual demand uses up the forecast; the suggestion keeps
+            the projected stock at the safety stock. Change To Replenish to plan your own quantity, then Order: a draft
+            manufacturing order or request for quotation is created.
+          </>
+        )}
+      />
+      <FilterBar>
         <WarehouseSelect warehouses={warehouses} value={warehouseId} onChange={setWarehouseId} />
         <Button size="small" variant="contained" onClick={() => setAdding({ warehouse_id: warehouseId || '' })}>Add Product</Button>
-      </Stack>
+      </FilterBar>
       {error && <Alert severity="error" sx={{ ...smallSx, mb: 1 }}>{error}</Alert>}
-      {!grid ? <CircularProgress size={18} /> : !grid.rows.length ? (
-        <Typography sx={{ ...smallSx, color: 'text.secondary' }}>No product in the schedule: Add Product.</Typography>
+      {!grid ? <LoadingState /> : !grid.rows.length ? (
+        <Card><EmptyState title="No product in the schedule: Add Product." /></Card>
       ) : grid.rows.map((row) => (
-        <Box key={row.id} sx={{ mb: 2, border: '1px solid', borderColor: 'divider', borderRadius: 1, overflowX: 'auto' }}>
+        <Box key={row.id} sx={{ mb: 2, bgcolor: 'var(--bg-card)', border: '1px solid', borderColor: 'divider', borderRadius: 'var(--radius-lg)', overflowX: 'auto' }}>
           <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 1.5, py: 0.75, bgcolor: 'action.hover' }}>
-            <Typography sx={{ fontSize: '0.8125rem', fontWeight: 700 }}>{row.product_name}</Typography>
+            <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 700 }}>{row.product_name}</Typography>
             <Typography sx={{ ...smallSx, color: 'text.secondary' }}>
               {row.warehouse_name} · {ROUTES[row.route]} · safety stock {fmtQty(row.forecast_target_qty)}
               {Number(row.min_to_replenish) > 0 && ` · min ${fmtQty(row.min_to_replenish)}`}
@@ -346,7 +351,7 @@ export function MasterProductionSchedule() {
                           {cell.replenish_updated && (
                             <Tooltip title="Back to the suggestion">
                               <IconButton size="small" onClick={() => save(row, cell.date, { reset_replenish: true })}
-                                aria-label={`Use the suggestion for ${cell.date}`}><RestartAltIcon sx={{ fontSize: 16 }} /></IconButton>
+                                aria-label={`Use the suggestion for ${cell.date}`}><RestartAltIcon sx={{ fontSize: 18 }} /></IconButton>
                             </Tooltip>
                           )}
                           <ScheduleCellInput value={cell.replenish} highlight={cell.replenish_updated}
@@ -363,7 +368,7 @@ export function MasterProductionSchedule() {
                 {row.cells.map((cell) => (
                   <TableCell key={cell.date} align="right" sx={cellSx}>
                     {Number(cell.replenish) > 0 && row.route !== 'none' && (
-                      <Button size="small" variant="outlined" sx={{ fontSize: '0.6875rem', py: 0, minWidth: 0 }}
+                      <Button size="small" variant="outlined" sx={{ fontSize: 'var(--font-sm)', py: 0, minWidth: 0 }}
                         onClick={() => setOrdering({ row, cell, vendor_id: '' })}>Order</Button>
                     )}
                   </TableCell>
@@ -425,23 +430,27 @@ export function CapacityPlanning() {
   }, [range]);
   const days = rows?.[0]?.days.map((d) => d.date) || [];
   return (
-    <Box sx={pageSx}>
-      <Typography sx={titleSx}>Capacity Planning</Typography>
-      <Typography sx={introSx}>
-        Load of each work center per day: planned minutes of its open work orders against the working time of its
-        calendar. Over 100 % the work center is overloaded: replan orders or move operations to an alternative.
-      </Typography>
-      <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
+    <Box>
+      <PageHeader
+        title="Capacity Planning"
+        subtitle={(
+          <>
+            Load of each work center per day: planned minutes of its open work orders against the working time of its
+            calendar. Over 100 % the work center is overloaded: replan orders or move operations to an alternative.
+          </>
+        )}
+      />
+      <FilterBar>
         {[['date_from', 'From'], ['date_to', 'To']].map(([field, label]) => (
           <TextField key={field} size="small" type="date" label={label} value={range[field]} InputLabelProps={{ shrink: true }}
             onChange={(e) => e.target.value && setRange((r) => ({ ...r, [field]: e.target.value }))} />
         ))}
-      </Stack>
+      </FilterBar>
       {error && <Alert severity="error" sx={{ ...smallSx, mb: 1 }}>{error}</Alert>}
-      {!rows ? <CircularProgress size={18} /> : !rows.length ? (
-        <Typography sx={{ ...smallSx, color: 'text.secondary' }}>No work centers.</Typography>
+      {!rows ? <LoadingState /> : !rows.length ? (
+        <Card><EmptyState title="No work centers." /></Card>
       ) : (
-        <Box sx={{ overflowX: 'auto' }}>
+        <Card sx={{ overflowX: 'auto' }}>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -473,7 +482,7 @@ export function CapacityPlanning() {
               ))}
             </TableBody>
           </Table>
-        </Box>
+        </Card>
       )}
     </Box>
   );

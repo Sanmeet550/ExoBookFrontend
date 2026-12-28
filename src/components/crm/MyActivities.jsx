@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Box, Button, Card, CircularProgress, Link, Typography } from '@mui/material';
-import AppBreadcrumbs from '../AppBreadcrumbs';
+import { Alert, Box, Button, Card, Link, Typography } from '@mui/material';
+import { EmptyState, LoadingState, PageHeader } from '../common/ui';
 import { ActivityDialog, ActivityRow } from '../common/ActivityPanel';
 import { activityService, STATE_COLORS } from '../../services/resources/activityService';
 import { crmService } from '../../services/resources/crmService';
@@ -67,41 +67,39 @@ export default function MyActivities() {
     const colors = STATE_COLORS[key];
     return (
       <Button key={label} size="small" variant={active ? 'contained' : 'outlined'} onClick={() => setFilter(key)}
-        sx={{ height: 28, fontSize: '0.75rem', textTransform: 'none', fontWeight: 600,
+        sx={{ height: 36, fontSize: 'var(--font-base)', textTransform: 'none', fontWeight: 600,
           ...(active
-            ? { bgcolor: colors?.color || '#262755', '&:hover': { bgcolor: colors?.color || '#262755' } }
-            : { color: colors?.color || '#475569', borderColor: colors?.border || '#CBD5E1', bgcolor: colors?.bg || '#FFFFFF' }) }}>
+            ? { bgcolor: colors?.color || 'var(--color-primary)', '&:hover': { bgcolor: colors?.color || 'var(--color-primary)' } }
+            : { color: colors?.color || 'var(--text-body)', borderColor: colors?.border || 'var(--border-strong)', bgcolor: colors?.bg || 'var(--bg-card)' }) }}>
         {label} <Box component="span" sx={{ ml: 0.75, fontWeight: 700 }}>{count}</Box>
       </Button>
     );
   };
 
   return (
-    <Box sx={{ p: 2 }}>
-      <AppBreadcrumbs items={[{ label: 'CRM' }, { label: 'My Activities' }]} />
-      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', my: 1.5 }}>
+    <Box>
+      <PageHeader title="My Activities" subtitle="Your planned activities on leads and opportunities, soonest first" />
+      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
         {chip(null, 'All', total)}
         {GROUPS.map((group) => chip(group.key, group.label, counts[group.key]))}
       </Box>
-      {error && <Alert severity="error" sx={{ mb: 1.5 }} onClose={() => setError(null)}>{error}</Alert>}
-      {!data && !error && <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress size={22} /></Box>}
+      {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
+      {!data && !error && <LoadingState />}
       {data && groups.length === 0 && (
-        <Card sx={{ p: 4, textAlign: 'center', border: '1px solid #E2E8F0', boxShadow: 'none' }}>
-          <Typography sx={{ fontSize: '0.875rem', color: '#64748B' }}>
-            {total === 0 ? 'No activities planned for you. Schedule one from a lead or opportunity.' : 'Nothing in this group.'}
-          </Typography>
+        <Card>
+          <EmptyState title={total === 0 ? 'No activities planned for you. Schedule one from a lead or opportunity.' : 'Nothing in this group.'} />
         </Card>
       )}
       {groups.map((group) => (
-        <Card key={group.key} sx={{ mb: 1.5, px: 2, py: 1, border: '1px solid #E2E8F0', boxShadow: 'none' }}>
-          <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: STATE_COLORS[group.key].color, textTransform: 'uppercase', letterSpacing: 0.3, py: 0.5 }}>
+        <Card key={group.key} sx={{ mb: 2, px: 2, py: 1, border: '1px solid var(--border-color)', boxShadow: 'none' }}>
+          <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 700, color: STATE_COLORS[group.key].color, textTransform: 'none', letterSpacing: 'normal', py: 0.5 }}>
             {group.label} ({group.items.length})
           </Typography>
           {group.items.map((activity) => (
             <ActivityRow key={activity.id} activity={activity}
               title={(
                 <Link component="button" underline="hover" onClick={() => openRecord(activity)}
-                  sx={{ fontSize: '0.8125rem', fontWeight: 700, color: '#262755', textAlign: 'left' }}>
+                  sx={{ fontSize: 'var(--font-base)', fontWeight: 700, color: 'var(--color-primary)', textAlign: 'left' }}>
                   {activity.res_name || `#${activity.record_id}`}
                 </Link>
               )}

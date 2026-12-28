@@ -8,7 +8,7 @@ export default function AuthGate({ children }) {
   if (checking) {
     return (
       <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <CircularProgress size={28} sx={{ color: '#262755' }} />
+        <CircularProgress size={28} sx={{ color: 'var(--color-primary)' }} />
       </Box>
     );
   }

@@ -145,9 +145,9 @@ export default function Users() {
             <Button
               size="small"
               variant="outlined"
-              startIcon={<LockResetOutlined sx={{ fontSize: 15 }} />}
+              startIcon={<LockResetOutlined sx={{ fontSize: 18 }} />}
               onClick={() => setPasswordDialogOpen(true)}
-              sx={{ height: 28, fontSize: '0.6875rem', textTransform: 'none', color: '#262755', borderColor: '#CBD5E1' }}
+              sx={{ height: 36, fontSize: 'var(--font-sm)', textTransform: 'none', color: 'var(--color-primary)', borderColor: 'var(--border-strong)' }}
             >
               Set Password
             </Button>

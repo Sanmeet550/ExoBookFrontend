@@ -20,41 +20,16 @@ export default function ViewSwitcher({ currentView = 'list', onViewChange }) {
       value={currentView}
       exclusive
       onChange={handleChange}
-      size="small"
-      sx={{
-        height: 28,
-        bgcolor: '#FFFFFF',
-        borderRadius: '6px',
-        border: '1px solid #E2E8F0',
-        p: '2px',
-        gap: '2px',
-        '& .MuiToggleButtonGroup-grouped': {
-          border: 'none',
-          borderRadius: '4px !important',
-          px: 0.9,
-          py: 0.3,
-          color: '#64748B',
-          '&.Mui-selected': {
-            bgcolor: '#262755',
-            color: '#FFFFFF',
-            '&:hover': {
-              bgcolor: '#1B1C3D',
-            },
-          },
-          '&:hover': {
-            bgcolor: '#F1F5F9',
-          },
-        },
-      }}
+      sx={{ '& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover': { bgcolor: 'var(--color-primary)', color: 'var(--text-inverse)' } }}
     >
       <Tooltip title="List View">
         <ToggleButton value="list" aria-label="list view">
-          <ListIcon sx={{ fontSize: '1rem' }} />
+          <ListIcon sx={{ fontSize: 18 }} />
         </ToggleButton>
       </Tooltip>
       <Tooltip title="Kanban View">
         <ToggleButton value="kanban" aria-label="kanban view">
-          <KanbanIcon sx={{ fontSize: '1rem' }} />
+          <KanbanIcon sx={{ fontSize: 18 }} />
         </ToggleButton>
       </Tooltip>
     </ToggleButtonGroup>

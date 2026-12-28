@@ -26,7 +26,7 @@ import RoleAccessMatrix from './RoleAccessMatrix';
 import ApplicationActivity from './ApplicationActivity';
 import { AppIcon, STATUS, statusOf } from './appShared';
 
-const fieldSx = { '& .MuiInputBase-input': { fontSize: '0.75rem', py: 0.75 } };
+const fieldSx = { '& .MuiInputBase-input': { fontSize: 'var(--font-base)', py: 0.75 } };
 
 /**
  * Settings > Applications (administrators): the application store, role access and activity.
@@ -106,13 +106,13 @@ export default function Applications() {
 
   return (
     <Card sx={{ bgcolor: 'white', p: 0, overflow: 'visible' }}>
-      <Box sx={{ px: 2, pt: 1.5, borderBottom: '1px solid #E2E8F0' }}>
-        <Typography variant="h6">Applications</Typography>
-        <Typography sx={{ fontSize: '0.6875rem', color: '#64748B' }}>
+      <Box sx={{ px: { xs: 2, md: 3 }, pt: 2.5, borderBottom: '1px solid var(--border-color)' }}>
+        <Typography component="h1" variant="h5">Applications</Typography>
+        <Typography sx={{ mt: 0.5, fontSize: 'var(--font-base)', color: 'var(--text-secondary)' }}>
           Install the applications your company uses and decide which roles may use them.
         </Typography>
-        <Tabs value={tab} onChange={(_e, value) => setTab(value)} sx={{ minHeight: 34, mt: 0.5,
-          '& .MuiTab-root': { minHeight: 34, fontSize: '0.75rem', textTransform: 'none', px: 1.5 } }}>
+        <Tabs value={tab} onChange={(_e, value) => setTab(value)} sx={{ minHeight: 44, mt: 1,
+          '& .MuiTab-root': { minHeight: 44, fontSize: 'var(--font-base)', textTransform: 'none', px: 1.5 } }}>
           <Tab value="store" label="Applications" />
           <Tab value="roles" label="Role Access" />
           <Tab value="activity" label="Activity" />
@@ -128,15 +128,15 @@ export default function Applications() {
             <TextField
               size="small" placeholder="Search applications" value={search} onChange={(e) => setSearch(e.target.value)}
               sx={{ ...fieldSx, width: 260 }}
-              InputProps={{ startAdornment: <InputAdornment position="start"><SearchOutlined sx={{ fontSize: 16 }} /></InputAdornment> }}
+              InputProps={{ startAdornment: <InputAdornment position="start"><SearchOutlined sx={{ fontSize: 18 }} /></InputAdornment> }}
             />
             <TextField select size="small" value={category} onChange={(e) => setCategory(e.target.value)}
               sx={{ ...fieldSx, width: 180 }} SelectProps={{ displayEmpty: true }}>
-              <MenuItem value="" sx={{ fontSize: '0.75rem' }}>All categories</MenuItem>
-              {categories.map((name) => <MenuItem key={name} value={name} sx={{ fontSize: '0.75rem' }}>{name}</MenuItem>)}
+              <MenuItem value="" sx={{ fontSize: 'var(--font-base)' }}>All categories</MenuItem>
+              {categories.map((name) => <MenuItem key={name} value={name} sx={{ fontSize: 'var(--font-base)' }}>{name}</MenuItem>)}
             </TextField>
             <ToggleButtonGroup size="small" exclusive value={status} onChange={(_e, value) => value && setStatus(value)}
-              sx={{ '& .MuiToggleButton-root': { fontSize: '0.6875rem', textTransform: 'none', py: 0.4, px: 1.2 } }}>
+              sx={{ '& .MuiToggleButton-root': { fontSize: 'var(--font-sm)', textTransform: 'none', py: 0.4, px: 1.2 } }}>
               <ToggleButton value="all">All ({counts.all})</ToggleButton>
               <ToggleButton value="installed">Installed ({counts.installed})</ToggleButton>
               <ToggleButton value="notInstalled">Not Installed ({counts.notInstalled})</ToggleButton>
@@ -147,7 +147,7 @@ export default function Applications() {
           {loading && <LinearProgress sx={{ mb: 2 }} />}
           {error && <Alert severity="error" sx={{ mb: 2 }} action={<Button size="small" onClick={load}>Retry</Button>}>{error}</Alert>}
           {!loading && !error && shown.length === 0 && (
-            <Typography sx={{ fontSize: '0.75rem', color: '#64748B', textAlign: 'center', py: 4 }}>
+            <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-secondary)', textAlign: 'center', py: 4 }}>
               No application matches these filters.
             </Typography>
           )}
@@ -173,32 +173,32 @@ function AppCard({ app, busy, nameOf, onAction }) {
   return (
     <Box
       sx={{
-        position: 'relative', border: '1px solid #E2E8F0', borderRadius: '8px', p: 1.5, bgcolor: '#FFFFFF',
+        position: 'relative', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', p: 2, bgcolor: 'var(--bg-card)',
         display: 'flex', flexDirection: 'column', gap: 1, minHeight: 170, overflow: 'hidden',
         opacity: app.installable || app.is_installed ? 1 : 0.75,
         transition: 'box-shadow 0.15s, border-color 0.15s',
-        '&:hover': { boxShadow: '0 4px 14px rgba(15, 23, 42, 0.08)', borderColor: '#CBD5E1' },
+        '&:hover': { boxShadow: 'var(--shadow-lg)', borderColor: 'var(--border-strong)' },
       }}
     >
       {busy && <LinearProgress sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3 }} />}
       <Box sx={{ display: 'flex', gap: 1.25, alignItems: 'flex-start' }}>
         <AppIcon app={app} />
         <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-          <Typography sx={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0F172A', lineHeight: 1.2 }}>
+          <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.2 }}>
             {app.display_name}
           </Typography>
-          <Typography sx={{ fontSize: '0.625rem', color: '#64748B' }}>
+          <Typography sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-secondary)' }}>
             {app.category} · v{app.is_installed && app.installed_version ? app.installed_version : app.version}
           </Typography>
         </Box>
         <Chip size="small" label={state.label} color={state.color} variant={app.is_installed ? 'filled' : 'outlined'}
-          sx={{ fontSize: '0.5625rem', height: 18 }} />
+          sx={{ fontSize: 'var(--font-2xs)', height: 22 }} />
       </Box>
 
-      <Typography sx={{ fontSize: '0.6875rem', color: '#475569', flexGrow: 1 }}>{app.summary}</Typography>
+      <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-body)', flexGrow: 1 }}>{app.summary}</Typography>
 
       {app.dependencies.length > 0 && (
-        <Typography sx={{ fontSize: '0.625rem', color: '#64748B' }}>
+        <Typography sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-secondary)' }}>
           Requires: {app.dependencies.map(nameOf).join(', ')}
         </Typography>
       )}
@@ -206,20 +206,20 @@ function AppCard({ app, busy, nameOf, onAction }) {
       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', alignItems: 'center' }}>
         {app.is_installed && app.installed_by_name && (
           <Tooltip title={`Installed ${new Date(app.installation_date).toLocaleString()}`}>
-            <Typography sx={{ fontSize: '0.5625rem', color: '#94A3B8', mr: 'auto' }} noWrap>
+            <Typography sx={{ fontSize: 'var(--font-2xs)', color: 'var(--text-muted)', mr: 'auto' }} noWrap>
               by {app.installed_by_name}
             </Typography>
           </Tooltip>
         )}
         {app.upgrade_available && (
           <Button size="small" variant="contained" color="warning" disabled={busy} onClick={() => onAction('upgrade')}
-            sx={{ fontSize: '0.6875rem', py: 0.25 }}>
+            sx={{ fontSize: 'var(--font-sm)', py: 0.75 }}>
             Upgrade
           </Button>
         )}
         {app.is_installed ? (
           <Button size="small" variant="outlined" color="error" disabled={busy} onClick={() => onAction('uninstall')}
-            sx={{ fontSize: '0.6875rem', py: 0.25 }}>
+            sx={{ fontSize: 'var(--font-sm)', py: 0.75 }}>
             Uninstall
           </Button>
         ) : (
@@ -227,7 +227,7 @@ function AppCard({ app, busy, nameOf, onAction }) {
             <span>
               <Button size="small" variant="contained" disabled={busy || !app.installable} onClick={() => onAction('install')}
                 startIcon={busy ? <CircularProgress size={12} color="inherit" /> : null}
-                sx={{ fontSize: '0.6875rem', py: 0.25 }}>
+                sx={{ fontSize: 'var(--font-sm)', py: 0.75 }}>
                 Install
               </Button>
             </span>

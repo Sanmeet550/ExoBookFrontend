@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight } from '@mui/icons-material';
 import apiClient from '../../services/apiClient';
 
 const PAGE = 20;
-const cellSx = { fontSize: '0.72rem', py: 0.6 };
+const cellSx = { fontSize: 'var(--font-sm)', py: 1 };
 
 /**
  * "Search More…" of a many2one field (Odoo's): every record of the model that matches, page by page, to pick
@@ -55,16 +55,16 @@ export default function SearchMoreDialog({ open, model, domain = [], title, init
   const pages = Math.max(1, Math.ceil(total / PAGE));
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.9rem', fontWeight: 700, pb: 1 }}>Search: {title}</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 700, pb: 1 }}>Search: {title}</DialogTitle>
       <DialogContent sx={{ pt: '4px !important' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
           <TextField
             autoFocus size="small" fullWidth placeholder="Search…" value={text}
             onChange={(e) => { setText(e.target.value); setPage(0); }}
-            inputProps={{ style: { fontSize: '0.75rem' } }}
+            inputProps={{ style: { fontSize: 'var(--font-base)' } }}
           />
           {loading && <CircularProgress size={16} />}
-          <Typography sx={{ fontSize: '0.7rem', color: '#64748B', whiteSpace: 'nowrap' }}>
+          <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
             {total === 0 ? '0' : `${page * PAGE + 1}-${Math.min(total, (page + 1) * PAGE)} / ${total}`}
           </Typography>
           <IconButton size="small" aria-label="Previous page" disabled={page === 0} onClick={() => setPage(page - 1)}>
@@ -74,11 +74,11 @@ export default function SearchMoreDialog({ open, model, domain = [], title, init
             <ChevronRight fontSize="small" />
           </IconButton>
         </Box>
-        {error && <Typography sx={{ fontSize: '0.72rem', color: '#B91C1C', mb: 1 }}>{error}</Typography>}
+        {error && <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--danger-text)', mb: 1 }}>{error}</Typography>}
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell sx={{ ...cellSx, fontWeight: 700, color: '#64748B' }}>Name</TableCell>
+              <TableCell sx={{ ...cellSx, fontWeight: 700, color: 'var(--text-secondary)' }}>Name</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -89,7 +89,7 @@ export default function SearchMoreDialog({ open, model, domain = [], title, init
             ))}
             {!loading && rows.length === 0 && (
               <TableRow>
-                <TableCell sx={{ ...cellSx, color: '#94A3B8', textAlign: 'center' }}>No records found.</TableCell>
+                <TableCell sx={{ ...cellSx, color: 'var(--text-muted)', textAlign: 'center' }}>No records found.</TableCell>
               </TableRow>
             )}
           </TableBody>

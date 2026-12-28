@@ -19,9 +19,9 @@ import { formatDateTime } from '../../utils/dateTime';
 const money = (value) => (value === null || value === undefined || value === '' ? '—'
   : Number(value).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 }));
 const day = (value) => (value ? String(value).slice(0, 10) : '—');
-const small = { fontSize: '0.75rem' };
-const headCell = { fontSize: '0.7rem', fontWeight: 700, color: '#475569', py: 0.75 };
-const cell = { fontSize: '0.75rem', py: 0.75 };
+const small = { fontSize: 'var(--font-base)' };
+const headCell = { fontSize: 'var(--font-sm)', fontWeight: 600, color: 'var(--text-body)', py: 1.25 };
+const cell = { fontSize: 'var(--font-base)', py: 1.25 };
 
 function openRecord(row) {
   navigate(['crm', row.type === 'opportunity' ? 'opportunities' : 'leads', String(row.id)]);
@@ -42,7 +42,7 @@ export function PriorityStars({ value = '0', onChange, size = 18, disabled = fal
       {[1, 2, 3].map((n) => {
         const on = n <= level;
         const Icon = on ? StarIcon : StarBorderIcon;
-        const star = <Icon sx={{ fontSize: size, color: on ? '#F59E0B' : '#CBD5E1' }} />;
+        const star = <Icon sx={{ fontSize: size, color: on ? 'var(--warning-text)' : 'var(--border-strong)' }} />;
         if (!onChange) return <Box key={n} component="span" sx={{ display: 'inline-flex' }}>{star}</Box>;
         return (
           <Tooltip key={n} title={PRIORITY_LABELS[n]}>
@@ -92,9 +92,9 @@ export function LostDialog({ open, lead, onClose, onDone }) {
   };
   return (
     <Dialog open={open} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ fontSize: '1rem', fontWeight: 700 }}>Mark Lost</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 700 }}>Mark Lost</DialogTitle>
       <DialogContent>
-        {error && <Alert severity="error" sx={{ mb: 1.5, ...small }}>{error}</Alert>}
+        {error && <Alert severity="error" sx={{ mb: 2, ...small }}>{error}</Alert>}
         <TextField select fullWidth size="small" label="Lost Reason" value={reasonId}
           onChange={(e) => setReasonId(e.target.value)} sx={{ mt: 1 }}
           InputLabelProps={{ style: small }} SelectProps={{ style: small }}
@@ -119,22 +119,22 @@ export function LostDialog({ open, lead, onClose, onDone }) {
 // ------------------------------------------------------------------ similar leads
 const MATCH_LABELS = { email: 'Email', phone: 'Phone', customer: 'Customer', company: 'Company' };
 const STATUS_CHIP = {
-  won: { label: 'Won', color: '#16A34A', bg: '#DCFCE7' },
-  lost: { label: 'Lost', color: '#DC2626', bg: '#FEE2E2' },
-  pending: { label: 'Open', color: '#2563EB', bg: '#DBEAFE' },
-  open: { label: 'Open', color: '#2563EB', bg: '#DBEAFE' },
+  won: { label: 'Won', color: 'var(--success-text)', bg: 'var(--success-soft)' },
+  lost: { label: 'Lost', color: 'var(--danger-text)', bg: 'var(--danger-soft)' },
+  pending: { label: 'Open', color: 'var(--info-text)', bg: 'var(--info-soft)' },
+  open: { label: 'Open', color: 'var(--info-text)', bg: 'var(--info-soft)' },
 };
 const StatusChip = ({ status }) => {
   const s = STATUS_CHIP[status] || STATUS_CHIP.open;
-  return <Chip size="small" label={s.label} sx={{ height: 20, fontSize: '0.68rem', fontWeight: 700, color: s.color, bgcolor: s.bg }} />;
+  return <Chip size="small" label={s.label} sx={{ height: 24, fontSize: 'var(--font-sm)', fontWeight: 700, color: s.color, bgcolor: s.bg }} />;
 };
 
 export function SimilarLeadsDialog({ open, rows, onClose }) {
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ fontSize: '1rem', fontWeight: 700 }}>Similar Leads</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 700 }}>Similar Leads</DialogTitle>
       <DialogContent>
-        <Typography sx={{ ...small, color: '#64748B', mb: 1 }}>
+        <Typography sx={{ ...small, color: 'var(--text-secondary)', mb: 1 }}>
           Other leads and opportunities with the same email, phone, customer or company name (lost ones too).
           Open one to compare, or merge a lead with Convert to Opportunity &gt; Merge.
         </Typography>
@@ -175,7 +175,7 @@ export function QuotationsDialog({ open, leadId, onClose, onNew }) {
   }, [open, leadId]);
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontSize: '1rem', fontWeight: 700 }}>Quotations</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 700 }}>Quotations</DialogTitle>
       <DialogContent>
         {rows === null ? <CircularProgress size={20} /> : rows.length === 0 ? (
           <Typography sx={small}>No quotation yet. New Quotation makes one for this customer.</Typography>
@@ -200,7 +200,7 @@ export function QuotationsDialog({ open, leadId, onClose, onNew }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} sx={{ textTransform: 'none' }}>Close</Button>
-        <Button variant="contained" onClick={onNew} sx={{ textTransform: 'none', bgcolor: '#714B67' }}>New Quotation</Button>
+        <Button variant="contained" onClick={onNew} sx={{ textTransform: 'none', bgcolor: 'var(--color-primary)' }}>New Quotation</Button>
       </DialogActions>
     </Dialog>
   );
@@ -208,9 +208,9 @@ export function QuotationsDialog({ open, leadId, onClose, onNew }) {
 
 // ------------------------------------------------------------------ customer 360
 const Kpi = ({ label, value, color = '#0F172A' }) => (
-  <Box sx={{ border: '1px solid #E2E8F0', borderRadius: 1, px: 1.5, py: 1, minWidth: 110, flex: 1 }}>
-    <Typography sx={{ fontSize: '0.66rem', color: '#64748B', fontWeight: 700, textTransform: 'uppercase' }}>{label}</Typography>
-    <Typography sx={{ fontSize: '1rem', fontWeight: 800, color }}>{value}</Typography>
+  <Box sx={{ border: '1px solid var(--border-color)', borderRadius: 1, px: 1.5, py: 1, minWidth: 110, flex: 1 }}>
+    <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'none' }}>{label}</Typography>
+    <Typography sx={{ fontSize: 'var(--font-lg)', fontWeight: 700, color }}>{value}</Typography>
   </Box>
 );
 
@@ -223,17 +223,17 @@ export function Customer360Dialog({ open, partnerId, onClose }) {
     apiClient.get(`/crm/customer360/${partnerId}`).then(setData).catch((err) => setError(err.message || 'Could not load the customer.'));
   }, [open, partnerId]);
   const section = (title, count) => (
-    <Typography sx={{ fontSize: '0.75rem', fontWeight: 800, color: '#334155', mt: 2, mb: 0.5, textTransform: 'uppercase' }}>
+    <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 700, color: 'var(--text-body)', mt: 2, mb: 0.5, textTransform: 'none' }}>
       {title} {count !== undefined ? `(${count})` : ''}
     </Typography>
   );
   const k = data?.kpi;
   return (
     <Dialog open={open} onClose={onClose} maxWidth="lg" fullWidth>
-      <DialogTitle sx={{ fontSize: '1.05rem', fontWeight: 800 }}>
+      <DialogTitle sx={{ fontSize: 'var(--font-xl)', fontWeight: 700 }}>
         Customer 360{data ? `: ${data.partner.name}` : ''}
         {data && (
-          <Typography sx={{ ...small, color: '#64748B' }}>
+          <Typography sx={{ ...small, color: 'var(--text-secondary)' }}>
             {[data.partner.email, data.partner.mobile, data.partner.city].filter(Boolean).join(' · ') || 'No contact details'}
           </Typography>
         )}
@@ -253,7 +253,7 @@ export function Customer360Dialog({ open, partnerId, onClose }) {
               <Kpi label="Tickets (open)" value={`${k.ticket_count} (${k.open_tickets})`} />
               <Kpi label="Planned activities" value={k.planned_activities} />
             </Box>
-            <Grid container spacing={2}>
+            <Grid container spacing={2.5}>
               <Grid item xs={12} md={7}>
                 {section('Leads & opportunities', data.leads.length)}
                 <Table size="small"><TableBody>
@@ -294,13 +294,13 @@ export function Customer360Dialog({ open, partnerId, onClose }) {
                 {section('Planned activities', data.activities.length)}
                 {data.activities.map((a) => (
                   <Typography key={a.id} sx={{ ...small, mb: 0.5 }}>
-                    <b>{day(a.date_deadline)}</b> · {a.label} · {a.user_name} <span style={{ color: '#64748B' }}>({a.res_name})</span>
+                    <b>{day(a.date_deadline)}</b> · {a.label} · {a.user_name} <span style={{ color: 'var(--text-secondary)' }}>({a.res_name})</span>
                   </Typography>
                 ))}
                 {section('Latest history')}
                 {data.messages.map((m) => (
-                  <Box key={m.id} sx={{ borderLeft: '2px solid #E2E8F0', pl: 1, mb: 1 }}>
-                    <Typography sx={{ fontSize: '0.68rem', color: '#64748B' }}>{formatDateTime(m.created_at)} · {HISTORY_LABELS[m.activity_type] || m.activity_type}</Typography>
+                  <Box key={m.id} sx={{ borderLeft: '2px solid var(--border-color)', pl: 1, mb: 1 }}>
+                    <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>{formatDateTime(m.created_at)} · {HISTORY_LABELS[m.activity_type] || m.activity_type}</Typography>
                     <Typography sx={{ ...small, whiteSpace: 'pre-wrap' }}>{m.body.replace(/<[^>]+>/g, ' ')}</Typography>
                   </Box>
                 ))}
@@ -338,7 +338,7 @@ export function QuickPartnerDialog({ open, initialName = '', defaults = {}, onCl
   };
   return (
     <Dialog open={open} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ fontSize: '1rem', fontWeight: 700 }}>New Customer</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 700 }}>New Customer</DialogTitle>
       <DialogContent>
         {error && <Alert severity="error" sx={{ mb: 1, ...small }}>{error}</Alert>}
         {[['name', 'Name *'], ['email', 'Email'], ['mobile', 'Mobile'], ['city', 'City']].map(([key, label]) => (
@@ -389,7 +389,7 @@ export function SequenceDialog({ open, leadId, onClose, onChanged }) {
   };
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontSize: '1rem', fontWeight: 700 }}>Sequences</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 700 }}>Sequences</DialogTitle>
       <DialogContent>
         {message && <Alert severity={message.severity} sx={{ mb: 1, ...small }}>{message.text}</Alert>}
         <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>

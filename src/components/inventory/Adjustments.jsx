@@ -164,35 +164,35 @@ function AdjustmentForm({ record, lookups, records, onNavigateRecord, onNew, onB
     <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', alignItems: 'center' }}>
       {state === 'draft' && canWrite && (
         <Button size="small" variant="contained" sx={actionSx} disabled={Boolean(busy)}
-          startIcon={spinner('start') || <PlayArrowOutlined sx={{ fontSize: 15 }} />}
+          startIcon={spinner('start') || <PlayArrowOutlined sx={{ fontSize: 18 }} />}
           onClick={() => run('start', (c) => adjustmentService.start(c.id), 'Counting started.')}>
           Start Counting
         </Button>
       )}
       {state === 'counting' && can('stock_inventory_adjustment', 'validate') && (
         <Button size="small" variant="contained" sx={actionSx} disabled={Boolean(busy)}
-          startIcon={spinner('apply') || <FactCheckOutlined sx={{ fontSize: 15 }} />}
+          startIcon={spinner('apply') || <FactCheckOutlined sx={{ fontSize: 18 }} />}
           onClick={() => run('apply', (c) => adjustmentService.apply(c.id), 'Adjustment applied.')}>
           Apply
         </Button>
       )}
       {state === 'to_approve' && can('stock_inventory_adjustment', 'approve') && (
         <Button size="small" variant="contained" sx={actionSx} disabled={Boolean(busy)}
-          startIcon={spinner('approve') || <VerifiedOutlined sx={{ fontSize: 15 }} />}
+          startIcon={spinner('approve') || <VerifiedOutlined sx={{ fontSize: 18 }} />}
           onClick={() => run('approve', (c) => adjustmentService.approve(c.id), 'Adjustment approved and applied.')}>
           Approve
         </Button>
       )}
       {!['done', 'cancel'].includes(state) && can('stock_inventory_adjustment', 'cancel') && (
         <Button size="small" variant="outlined" color="inherit" sx={actionSx} disabled={Boolean(busy)}
-          startIcon={spinner('cancel') || <CancelOutlined sx={{ fontSize: 15 }} />}
+          startIcon={spinner('cancel') || <CancelOutlined sx={{ fontSize: 18 }} />}
           onClick={() => window.confirm('Cancel this count? Nothing is posted.')
             && run('cancel', (c) => adjustmentService.cancel(c.id), 'Adjustment cancelled.')}>
           Cancel
         </Button>
       )}
       {['draft', 'cancel'].includes(state) && can('stock_inventory_adjustment', 'delete') && (
-        <Button size="small" color="error" sx={actionSx} onClick={remove} startIcon={<DeleteOutline sx={{ fontSize: 15 }} />}>
+        <Button size="small" color="error" sx={actionSx} onClick={remove} startIcon={<DeleteOutline sx={{ fontSize: 18 }} />}>
           Delete
         </Button>
       )}
@@ -200,7 +200,7 @@ function AdjustmentForm({ record, lookups, records, onNavigateRecord, onNew, onB
     </Box>
   );
 
-  const fieldSx = { InputProps: { sx: { fontSize: '0.75rem' } }, InputLabelProps: { shrink: true, sx: { fontSize: '0.75rem' } } };
+  const fieldSx = { InputProps: { sx: { fontSize: 'var(--font-base)' } }, InputLabelProps: { shrink: true, sx: { fontSize: 'var(--font-sm)' } } };
   const totalValue = sumQty(lines.map((l) => l.value_difference || '0'));
   const showValues = state === 'done' || state === 'to_approve' || state === 'approved';
 
@@ -223,7 +223,7 @@ function AdjustmentForm({ record, lookups, records, onNavigateRecord, onNew, onB
       record={isNew ? null : record}
       model="stock_inventory_adjustment"
     >
-      <Grid container spacing={2}>
+      <Grid container spacing={2.5}>
         <Grid item xs={12} md={4}>
           <Many2oneField label="Warehouse" model="warehouse" value={header.warehouse_id} disabled={!isNew}
             onChange={(id) => { setHeader((h) => ({ ...h, warehouse_id: id })); setDirty(true); }} />
@@ -239,15 +239,15 @@ function AdjustmentForm({ record, lookups, records, onNavigateRecord, onNew, onB
         </Grid>
         {!isNew && record.date_done && (
           <Grid item xs={12}>
-            <Typography sx={{ fontSize: '0.6875rem', color: '#64748B' }}>Done on {formatDateTime(record.date_done)}</Typography>
+            <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>Done on {formatDateTime(record.date_done)}</Typography>
           </Grid>
         )}
       </Grid>
 
-      <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0F172A', mt: 2.5, mb: 1 }}>Counted Quantities</Typography>
-      <TableContainer sx={{ border: '1px solid #E2E8F0', borderRadius: 1.5 }}>
+      <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, color: 'var(--text-primary)', mt: 2.5, mb: 1 }}>Counted Quantities</Typography>
+      <TableContainer sx={{ border: '1px solid var(--border-color)', borderRadius: 1.5 }}>
         <Table size="small">
-          <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+          <TableHead sx={{ bgcolor: 'var(--bg-app)' }}>
             <TableRow>
               <TableCell sx={{ ...headCellSx, minWidth: 200 }}>Product</TableCell>
               <TableCell sx={{ ...headCellSx, minWidth: 160 }}>Location</TableCell>
@@ -264,7 +264,7 @@ function AdjustmentForm({ record, lookups, records, onNavigateRecord, onNew, onB
           <TableBody>
             {lines.length === 0 && (
               <TableRow>
-                <TableCell colSpan={10} align="center" sx={{ ...cellSx, py: 3, color: '#94A3B8' }}>
+                <TableCell colSpan={10} align="center" sx={{ ...cellSx, py: 3, color: 'var(--text-muted)' }}>
                   {state === 'draft' ? 'Start Counting lists what is on hand, or add the products to count.' : 'No lines.'}
                 </TableCell>
               </TableRow>
@@ -302,10 +302,10 @@ function AdjustmentForm({ record, lookups, records, onNavigateRecord, onNew, onB
                     {editable && canWrite ? (
                       <TextField variant="standard" value={line.counted_qty}
                         onChange={(e) => changeLine(index, 'counted_qty', e.target.value)}
-                        inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }} InputProps={{ sx: { fontSize: '0.75rem' } }} />
+                        inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }} InputProps={{ sx: { fontSize: 'var(--font-base)' } }} />
                     ) : fmtQty(line.counted_qty)}
                   </TableCell>
-                  <TableCell sx={{ ...cellSx, color: String(difference).startsWith('-') ? '#B91C1C' : '#15803D' }} align="right">
+                  <TableCell sx={{ ...cellSx, color: String(difference).startsWith('-') ? 'var(--danger-text)' : 'var(--success-text)' }} align="right">
                     {isAdded || line.counted_qty === '' ? '' : fmtQty(state === 'done' ? line.difference_qty : difference)}
                   </TableCell>
                   {showValues && <TableCell sx={cellSx} align="right">{fmtQty(line.value_difference)}</TableCell>}
@@ -319,13 +319,13 @@ function AdjustmentForm({ record, lookups, records, onNavigateRecord, onNew, onB
                   <TableCell sx={cellSx}>
                     {editable && canWrite ? (
                       <TextField variant="standard" fullWidth value={line.note} onChange={(e) => changeLine(index, 'note', e.target.value)}
-                        InputProps={{ sx: { fontSize: '0.75rem' } }} />
+                        InputProps={{ sx: { fontSize: 'var(--font-base)' } }} />
                     ) : line.note}
                   </TableCell>
                   <TableCell sx={cellSx}>
                     {isAdded && (
                       <IconButton size="small" onClick={() => setLines((prev) => prev.filter((_, i) => i !== index))}>
-                        <DeleteOutline sx={{ fontSize: 16 }} />
+                        <DeleteOutline sx={{ fontSize: 18 }} />
                       </IconButton>
                     )}
                   </TableCell>
@@ -336,18 +336,18 @@ function AdjustmentForm({ record, lookups, records, onNavigateRecord, onNew, onB
         </Table>
       </TableContainer>
       {editable && canWrite && (
-        <Button size="small" sx={{ ...actionSx, mt: 1 }} startIcon={<AddOutlined sx={{ fontSize: 15 }} />}
+        <Button size="small" sx={{ ...actionSx, mt: 1 }} startIcon={<AddOutlined sx={{ fontSize: 18 }} />}
           onClick={() => { setLines((prev) => [...prev, { product_id: '', location_id: header.location_id || '', lot_id: '', counted_qty: '', reason_id: '', note: '' }]); setDirty(true); }}>
           Add a product
         </Button>
       )}
       {showValues && (
-        <Typography sx={{ fontSize: '0.75rem', color: '#475569', mt: 1, textAlign: 'right' }}>
+        <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-body)', mt: 1, textAlign: 'right' }}>
           Total value difference: <strong>{fmtQty(totalValue)}</strong>
         </Typography>
       )}
       {state === 'to_approve' && (
-        <Alert severity="warning" sx={{ mt: 1.5, fontSize: '0.7rem' }}>
+        <Alert severity="warning" sx={{ mt: 1.5, fontSize: 'var(--font-sm)' }}>
           The value of the differences is above the approval threshold: a manager must approve before the stock changes.
         </Alert>
       )}

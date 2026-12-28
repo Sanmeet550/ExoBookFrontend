@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert, Box, Card, CircularProgress, MenuItem, Switch, Table, TableBody, TableCell, TableHead, TableRow,
+  Alert, Box, Card, MenuItem, Switch, Table, TableBody, TableCell, TableHead, TableRow,
   TextField, Typography,
 } from '@mui/material';
-import AppBreadcrumbs from '../../AppBreadcrumbs';
+import { LoadingState, PageHeader } from '../../common/ui';
 import { chatterService } from '../../../services/chatterService';
 
-const cellSx = { fontSize: '0.6875rem' };
-const headSx = { fontSize: '0.625rem', fontWeight: 700, color: '#64748B' };
+const cellSx = { fontSize: 'var(--font-sm)' };
+const headSx = { fontSize: 'var(--font-xs)', fontWeight: 700, color: 'var(--text-secondary)' };
 const titleCase = (name) => name.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 /**
@@ -61,32 +61,34 @@ export default function FieldTracking() {
 
   return (
     <Box sx={{ width: '100%', minWidth: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5, flexWrap: 'wrap' }}>
-        <AppBreadcrumbs items={[{ label: 'Master' }, { label: 'Field Tracking' }]} />
-        <Box sx={{ flexGrow: 1 }} />
-        <TextField
-          select
-          size="small"
-          label="Model"
-          value={model}
-          onChange={(e) => setModel(e.target.value)}
-          sx={{ minWidth: 220 }}
-          InputProps={{ sx: cellSx }}
-          InputLabelProps={{ sx: cellSx }}
-        >
-          {models.map((name) => (
-            <MenuItem key={name} value={name} sx={cellSx}>{titleCase(name)}</MenuItem>
-          ))}
-        </TextField>
-      </Box>
+      <PageHeader
+        title="Field Tracking"
+        subtitle="Choose which field changes are logged in the record's chatter"
+        actions={(
+          <TextField
+            select
+            size="small"
+            label="Model"
+            value={model}
+            onChange={(e) => setModel(e.target.value)}
+            sx={{ minWidth: 220 }}
+            InputProps={{ sx: cellSx }}
+            InputLabelProps={{ sx: cellSx }}
+          >
+            {models.map((name) => (
+              <MenuItem key={name} value={name} sx={cellSx}>{titleCase(name)}</MenuItem>
+            ))}
+          </TextField>
+        )}
+      />
 
-      {error && <Alert severity="error" sx={{ mb: 1.5, py: 0.25, fontSize: '0.6875rem' }}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ mb: 2, py: 0.75, fontSize: 'var(--font-sm)' }}>{error}</Alert>}
 
-      <Card sx={{ bgcolor: 'white', border: '1px solid #E2E8F0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+      <Card sx={{ bgcolor: 'white', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-sm)' }}>
         {loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress size={22} sx={{ color: '#262755' }} /></Box>
+          <LoadingState />
         ) : fields.length === 0 ? (
-          <Typography sx={{ fontSize: '0.6875rem', color: '#94A3B8', textAlign: 'center', py: 3 }}>No trackable fields.</Typography>
+          <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-muted)', textAlign: 'center', py: 3 }}>No trackable fields.</Typography>
         ) : (
           <Table size="small">
             <TableHead>

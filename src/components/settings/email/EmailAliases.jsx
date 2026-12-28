@@ -213,9 +213,9 @@ export default function EmailAliases() {
       <DynamicFormView
         statusBarSlot={selectedRecord?.id ? (
           <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center' }}>
-            <Typography sx={{ fontSize: '0.6875rem', color: '#64748B' }}>{selectedRecord.email}</Typography>
+            <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>{selectedRecord.email}</Typography>
             <Button size="small" variant="outlined" sx={actionButtonSx} onClick={handleArchiveToggle}
-              startIcon={selectedRecord.active ? <ArchiveOutlined sx={{ fontSize: 15 }} /> : <UnarchiveOutlined sx={{ fontSize: 15 }} />}>
+              startIcon={selectedRecord.active ? <ArchiveOutlined sx={{ fontSize: 18 }} /> : <UnarchiveOutlined sx={{ fontSize: 18 }} />}>
               {selectedRecord.active ? 'Archive' : 'Activate'}
             </Button>
           </Box>

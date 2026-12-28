@@ -12,7 +12,7 @@ export const toNumber = (value) => (value === '' || value === null || value === 
 
 // Style of the action buttons next to the record navigation (Test Connection, Fetch Now, ...).
 export const actionButtonSx = {
-  height: 28, fontSize: '0.6875rem', textTransform: 'none', color: '#262755', borderColor: '#CBD5E1',
+  height: 36, fontSize: 'var(--font-sm)', textTransform: 'none', color: 'var(--color-primary)', borderColor: 'var(--border-strong)',
 };
 
 /**

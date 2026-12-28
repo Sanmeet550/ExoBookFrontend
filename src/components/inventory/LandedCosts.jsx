@@ -93,9 +93,9 @@ const headerOf = (r) => ({
   vendor_bill_id: r?.vendor_bill_id || '',
   journal_id: r?.journal_id || '',   // chosen on each landed cost: never picked for the user
 });
-const sectionSx = { fontSize: '0.8125rem', fontWeight: 600, color: '#0F172A', mt: 1.5, mb: 1 };
-const fieldSx = { InputProps: { sx: { fontSize: '0.75rem' } }, InputLabelProps: { shrink: true, sx: { fontSize: '0.75rem' } } };
-const lineInput = { InputProps: { sx: { fontSize: '0.75rem' } } };
+const sectionSx = { fontSize: 'var(--font-base)', fontWeight: 600, color: 'var(--text-primary)', mt: 1.5, mb: 1 };
+const fieldSx = { InputProps: { sx: { fontSize: 'var(--font-base)' } }, InputLabelProps: { shrink: true, sx: { fontSize: 'var(--font-sm)' } } };
+const lineInput = { InputProps: { sx: { fontSize: 'var(--font-base)' } } };
 const fmtDate = (value) => (value ? String(value).slice(0, 10) : '');
 
 /** Accounting > Configuration > Settings > Landed Costs: Enable Landed Costs, per company. */
@@ -148,30 +148,30 @@ function ReceiptPicker({ open, selected, landedCostId, partnerId, onClose, onPic
   });
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.9rem' }}>Select receipts</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)' }}>Select receipts</DialogTitle>
       <DialogContent dividers>
-        <Box sx={{ display: 'flex', gap: 1, mb: 1.5, alignItems: 'center' }}>
+        <Box sx={{ display: 'flex', gap: 1, mb: 2, alignItems: 'center' }}>
           <TextField size="small" placeholder="Receipt, purchase order, vendor or product" value={search} fullWidth
             onChange={(e) => setSearch(e.target.value)} {...fieldSx} />
           {partnerId && (
             <Chip size="small" label="This vendor only" color={onlyVendor ? 'primary' : 'default'}
-              variant={onlyVendor ? 'filled' : 'outlined'} onClick={() => setOnlyVendor((v) => !v)} sx={{ fontSize: '0.7rem' }} />
+              variant={onlyVendor ? 'filled' : 'outlined'} onClick={() => setOnlyVendor((v) => !v)} sx={{ fontSize: 'var(--font-sm)' }} />
           )}
         </Box>
-        {error && <Alert severity="error" sx={{ mb: 1, fontSize: '0.75rem' }}>{error}</Alert>}
+        {error && <Alert severity="error" sx={{ mb: 1, fontSize: 'var(--font-base)' }}>{error}</Alert>}
         {loading && <Box sx={{ textAlign: 'center', py: 2 }}><CircularProgress size={20} /></Box>}
         {!loading && groups.length === 0 && (
-          <Typography sx={{ fontSize: '0.75rem', color: '#94A3B8', textAlign: 'center', py: 3 }}>
+          <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-muted)', textAlign: 'center', py: 3 }}>
             No validated receipt of valued goods matches.
           </Typography>
         )}
         {groups.map((g) => (
-          <Box key={g.picking_id} sx={{ border: '1px solid #E2E8F0', borderRadius: 1.5, mb: 1 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1, py: 0.5, bgcolor: '#F8FAFC', cursor: 'pointer' }}
+          <Box key={g.picking_id} sx={{ border: '1px solid var(--border-color)', borderRadius: 1.5, mb: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1, py: 0.5, bgcolor: 'var(--bg-app)', cursor: 'pointer' }}
               onClick={() => toggle(g.picking_id)}>
               <Checkbox size="small" checked={chosen.has(g.picking_id)} />
-              <Typography sx={{ fontSize: '0.75rem', fontWeight: 600 }}>{g.picking_name}</Typography>
-              <Typography sx={{ fontSize: '0.7rem', color: '#64748B' }}>
+              <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600 }}>{g.picking_name}</Typography>
+              <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>
                 {[g.purchase_order_name, g.partner_name, g.warehouse_name, fmtDate(g.date_done)].filter(Boolean).join(' · ')}
               </Typography>
             </Box>
@@ -211,11 +211,11 @@ function AdjustmentsTab({ record, lookups }) {
       .catch((err) => { if (alive) setError(errorMessage(err, 'The adjustments could not be loaded.')); });
     return () => { alive = false; };
   }, [record]);
-  if (error) return <Alert severity="error" sx={{ fontSize: '0.75rem' }}>{error}</Alert>;
+  if (error) return <Alert severity="error" sx={{ fontSize: 'var(--font-base)' }}>{error}</Alert>;
   if (rows === null) return <CircularProgress size={18} />;
   if (!rows.length) {
     return (
-      <Typography sx={{ fontSize: '0.75rem', color: '#94A3B8', py: 2 }}>
+      <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-muted)', py: 2 }}>
         {record?.state === 'cancel' ? 'Cancelled: nothing was added to the stock value.'
           : 'Compute the landed cost to see how it is split over the received products.'}
       </Typography>
@@ -224,9 +224,9 @@ function AdjustmentsTab({ record, lookups }) {
   const validated = record.state === 'posted';
   return (
     <>
-      <TableContainer sx={{ border: '1px solid #E2E8F0', borderRadius: 1.5 }}>
+      <TableContainer sx={{ border: '1px solid var(--border-color)', borderRadius: 1.5 }}>
         <Table size="small">
-          <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+          <TableHead sx={{ bgcolor: 'var(--bg-app)' }}>
             <TableRow>
               {['Receipt', 'Product', 'Lots', 'Costing', 'Quantity', 'Original Value', 'Original Unit Cost', 'Additional Cost',
                 'Additional / Unit', 'New Value', 'New Unit Cost', 'To Stock', 'To COGS'].map((h, i) => (
@@ -239,7 +239,7 @@ function AdjustmentsTab({ record, lookups }) {
               <TableRow key={r.move_id} hover
                 title={(r.breakdown || []).map((b) => `${b.name}: ${fmtQty(b.amount)} (${labelOf(SPLITS, b.split_method)})`).join('\n')}>
                 <TableCell sx={cellSx}>
-                  {r.picking_id ? <Link component="button" sx={{ fontSize: '0.75rem' }} onClick={() => openTransfer(r.picking_id)}>
+                  {r.picking_id ? <Link component="button" sx={{ fontSize: 'var(--font-base)' }} onClick={() => openTransfer(r.picking_id)}>
                     {lookups.name.picking(r.picking_id)}</Link> : ''}
                 </TableCell>
                 <TableCell sx={cellSx}>{lookups.name.product(r.product_id)}</TableCell>
@@ -259,7 +259,7 @@ function AdjustmentsTab({ record, lookups }) {
           </TableBody>
         </Table>
       </TableContainer>
-      <Alert severity="info" sx={{ mt: 1.5, fontSize: '0.7rem' }}>
+      <Alert severity="info" sx={{ mt: 1.5, fontSize: 'var(--font-sm)' }}>
         {validated
           ? 'Validated: the share of goods still on hand was added to their value (valuation layers of type Landed Cost); the share already consumed or sold went to cost of goods sold.'
           : 'Computed, not posted: "To Stock" and "To COGS" are what validation would post with the stock on hand now. Hover a row for the split of each cost.'}
@@ -280,20 +280,20 @@ function EntriesTab({ record }) {
       .catch((err) => { if (alive) setError(errorMessage(err, 'The journal entries could not be loaded (Accounting access is needed).')); });
     return () => { alive = false; };
   }, [record]);
-  if (error) return <Alert severity="warning" sx={{ fontSize: '0.75rem' }}>{error}</Alert>;
+  if (error) return <Alert severity="warning" sx={{ fontSize: 'var(--font-base)' }}>{error}</Alert>;
   if (entries === null) return <CircularProgress size={18} />;
   if (!entries.length) {
-    return <Typography sx={{ fontSize: '0.75rem', color: '#94A3B8', py: 2 }}>The journal entry is posted on validation.</Typography>;
+    return <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-muted)', py: 2 }}>The journal entry is posted on validation.</Typography>;
   }
   return entries.map((e) => (
     <Box key={e.id} sx={{ mb: 2 }}>
       <Box sx={{ display: 'flex', gap: 1, alignItems: 'baseline', mb: 0.5 }}>
-        <Link component="button" sx={{ fontSize: '0.8rem', fontWeight: 600 }} onClick={() => openJournalEntry(e.id)}>{e.name || `#${e.id}`}</Link>
-        <Typography sx={{ fontSize: '0.7rem', color: '#64748B' }}>{[fmtDate(e.date), e.journal_name, e.ref, e.state].filter(Boolean).join(' · ')}</Typography>
+        <Link component="button" sx={{ fontSize: 'var(--font-base)', fontWeight: 600 }} onClick={() => openJournalEntry(e.id)}>{e.name || `#${e.id}`}</Link>
+        <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>{[fmtDate(e.date), e.journal_name, e.ref, e.state].filter(Boolean).join(' · ')}</Typography>
       </Box>
-      <TableContainer sx={{ border: '1px solid #E2E8F0', borderRadius: 1.5 }}>
+      <TableContainer sx={{ border: '1px solid var(--border-color)', borderRadius: 1.5 }}>
         <Table size="small">
-          <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+          <TableHead sx={{ bgcolor: 'var(--bg-app)' }}>
             <TableRow>
               <TableCell sx={headCellSx}>Account</TableCell>
               <TableCell sx={headCellSx}>Label</TableCell>
@@ -463,7 +463,7 @@ function LandedCostForm({
     <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', alignItems: 'center' }}>
       {(isNew ? rights.validate && settings.enabled : actions.compute) && (
         <Button size="small" variant={state === 'draft' ? 'contained' : 'outlined'} sx={actionSx} disabled={disabled}
-          startIcon={spinner('compute', <CalculateOutlined sx={{ fontSize: 15 }} />)}
+          startIcon={spinner('compute', <CalculateOutlined sx={{ fontSize: 18 }} />)}
           onClick={() => run('compute', (c) => landedCostService.compute(c.id), 'Landed cost computed.').then((r) => r && setTab(1))}>
           Compute
         </Button>
@@ -471,7 +471,7 @@ function LandedCostForm({
       {actions.validate && (
         <Button size="small" variant="contained" color="success" sx={actionSx} disabled={disabled || dirty || Boolean(blocker)}
           title={dirty ? 'Save (and compute) the changes first' : blocker}
-          startIcon={spinner('validate', <CheckCircleOutline sx={{ fontSize: 15 }} />)}
+          startIcon={spinner('validate', <CheckCircleOutline sx={{ fontSize: 18 }} />)}
           onClick={() => window.confirm(
             `Validate ${record.name}? ${fmtQty(record.computed_total || record.amount_total)} is added to the value of the received goods `
             + '(the share already sold goes to cost of goods sold) and the journal entry is posted. A validated landed cost cannot be '
@@ -482,31 +482,31 @@ function LandedCostForm({
       )}
       {actions.resetToDraft && (
         <Button size="small" variant="outlined" color="inherit" sx={actionSx} disabled={disabled}
-          startIcon={spinner('reset', <ReplayOutlined sx={{ fontSize: 15 }} />)}
+          startIcon={spinner('reset', <ReplayOutlined sx={{ fontSize: 18 }} />)}
           onClick={() => run('reset', (c) => landedCostService.resetToDraft(c.id), 'Back to draft.')}>
           Reset to Draft
         </Button>
       )}
       {actions.cancel && (
         <Button size="small" variant="outlined" color="inherit" sx={actionSx} disabled={disabled}
-          startIcon={spinner('cancel', <CancelOutlined sx={{ fontSize: 15 }} />)}
+          startIcon={spinner('cancel', <CancelOutlined sx={{ fontSize: 18 }} />)}
           onClick={() => window.confirm(`Cancel ${record.name}?`) && run('cancel', (c) => landedCostService.cancel(c.id), 'Landed cost cancelled.')}>
           Cancel
         </Button>
       )}
       {actions.reverse && (
         <Button size="small" variant="outlined" color="warning" sx={actionSx} disabled={disabled}
-          startIcon={spinner('reverse', <UndoOutlined sx={{ fontSize: 15 }} />)} onClick={() => setReverseOpen(true)}>
+          startIcon={spinner('reverse', <UndoOutlined sx={{ fontSize: 18 }} />)} onClick={() => setReverseOpen(true)}>
           Reverse
         </Button>
       )}
       {actions.remove && (
         <Button size="small" color="error" sx={actionSx} onClick={remove} disabled={disabled}
-          startIcon={<DeleteOutline sx={{ fontSize: 15 }} />}>
+          startIcon={<DeleteOutline sx={{ fontSize: 18 }} />}>
           Delete
         </Button>
       )}
-      {state === 'cancel' ? <Chip size="small" color="error" label="Cancelled" sx={{ fontSize: '0.7rem' }} />
+      {state === 'cancel' ? <Chip size="small" color="error" label="Cancelled" sx={{ fontSize: 'var(--font-sm)' }} />
         : <StateBar steps={STATE_STEPS} labels={STATES} state={state} />}
     </Box>
   );
@@ -531,7 +531,7 @@ function LandedCostForm({
       )}
       <Menu anchorEl={receiptMenu} open={Boolean(receiptMenu)} onClose={() => setReceiptMenu(null)}>
         {receipts.map((id) => (
-          <MenuItem key={id} sx={{ fontSize: '0.75rem' }} onClick={() => { setReceiptMenu(null); openTransfer(id); }}>
+          <MenuItem key={id} sx={{ fontSize: 'var(--font-base)' }} onClick={() => { setReceiptMenu(null); openTransfer(id); }}>
             {lookups.name.picking(id)}
           </MenuItem>
         ))}
@@ -568,25 +568,25 @@ function LandedCostForm({
     >
       {ribbon}
       {isNew && !settings.enabled && (
-        <Alert severity="warning" sx={{ mb: 1.5, fontSize: '0.75rem' }}>
+        <Alert severity="warning" sx={{ mb: 2, fontSize: 'var(--font-base)' }}>
           Landed costs are disabled (Accounting › Configuration › Settings › Landed Costs): new landed costs cannot be created.
         </Alert>
       )}
       {!isNew && !settings.enabled && (state === 'draft' || state === 'computed') && (
-        <Alert severity="warning" sx={{ mb: 1.5, fontSize: '0.75rem' }}>
+        <Alert severity="warning" sx={{ mb: 2, fontSize: 'var(--font-base)' }}>
           Landed costs are disabled for this company: this landed cost can be cancelled or deleted, not computed or validated.
         </Alert>
       )}
       {state === 'computed' && settings.enabled && blocker && !dirty && (
-        <Alert severity="warning" sx={{ mb: 1.5, fontSize: '0.72rem' }}>{blocker}</Alert>
+        <Alert severity="warning" sx={{ mb: 2, fontSize: 'var(--font-sm)' }}>{blocker}</Alert>
       )}
       {state === 'computed' && (
-        <Alert severity="info" sx={{ mb: 1.5, fontSize: '0.72rem' }}>
+        <Alert severity="info" sx={{ mb: 2, fontSize: 'var(--font-sm)' }}>
           Computed: {fmtQty(record.computed_total)} split over the receipts (Valuation Adjustments). Changing receipts, costs or currency
           sends it back to draft.
         </Alert>
       )}
-      <Grid container spacing={2} sx={{ pr: ribbon ? 10 : 0 }}>
+      <Grid container spacing={2.5} sx={{ pr: ribbon ? 10 : 0 }}>
         <Grid item xs={12} md={3}>
           <TextField label="Date" type="date" size="small" fullWidth value={header.date} disabled={!canWrite}
             onChange={(e) => change('date', e.target.value)} {...fieldSx} />
@@ -632,7 +632,7 @@ function LandedCostForm({
         </Grid>
       </Grid>
 
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mt: 2, minHeight: 32, '& .MuiTab-root': { minHeight: 32, fontSize: '0.75rem', textTransform: 'none' } }}>
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mt: 2, minHeight: 44, '& .MuiTab-root': { minHeight: 44, fontSize: 'var(--font-base)', textTransform: 'none' } }}>
         <Tab label="Additional Costs" />
         <Tab label="Valuation Adjustments" disabled={isNew} />
         <Tab label="Accounting Entries" disabled={isNew} />
@@ -641,9 +641,9 @@ function LandedCostForm({
 
       {tab === 0 && (
         <Box sx={{ mt: 1.5 }}>
-          <TableContainer sx={{ border: '1px solid #E2E8F0', borderRadius: 1.5 }}>
+          <TableContainer sx={{ border: '1px solid var(--border-color)', borderRadius: 1.5 }}>
             <Table size="small">
-              <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+              <TableHead sx={{ bgcolor: 'var(--bg-app)' }}>
                 <TableRow>
                   <TableCell sx={{ ...headCellSx, minWidth: 170 }}>Product</TableCell>
                   <TableCell sx={{ ...headCellSx, minWidth: 150 }}>Description</TableCell>
@@ -663,7 +663,7 @@ function LandedCostForm({
               <TableBody>
                 {lines.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={13} align="center" sx={{ ...cellSx, py: 3, color: '#94A3B8' }}>
+                    <TableCell colSpan={13} align="center" sx={{ ...cellSx, py: 3, color: 'var(--text-muted)' }}>
                       Add the additional costs (landed cost products) to split over the receipts.
                     </TableCell>
                   </TableRow>
@@ -678,7 +678,7 @@ function LandedCostForm({
                           <Many2oneField inline options={productOptions} value={line.product_id}
                             onChange={(id) => pickProduct(index, id)} placeholder="Landed cost product" />
                         ) : (productOptions.find((o) => o.value === line.product_id)?.label || lookups.name.product(line.product_id))}
-                        {fromBill && <Typography sx={{ fontSize: '0.65rem', color: '#64748B' }}>From vendor bill</Typography>}
+                        {fromBill && <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>From vendor bill</Typography>}
                       </TableCell>
                       <TableCell sx={cellSx}>
                         {canWrite ? <TextField variant="standard" fullWidth value={line.name || ''}
@@ -688,7 +688,7 @@ function LandedCostForm({
                         {canWrite ? (
                           <TextField select variant="standard" fullWidth value={line.cost_type || 'other'}
                             onChange={(e) => changeLine(index, 'cost_type', e.target.value)} {...lineInput}>
-                            {COST_TYPES.map(([k, v]) => <MenuItem key={k} value={k} sx={{ fontSize: '0.75rem' }}>{v}</MenuItem>)}
+                            {COST_TYPES.map(([k, v]) => <MenuItem key={k} value={k} sx={{ fontSize: 'var(--font-base)' }}>{v}</MenuItem>)}
                           </TextField>
                         ) : labelOf(COST_TYPES, line.cost_type)}
                       </TableCell>
@@ -698,8 +698,8 @@ function LandedCostForm({
                             error={!line.split_method && Boolean(line.name || line.unit_price)}
                             SelectProps={{ displayEmpty: true }}
                             onChange={(e) => changeLine(index, 'split_method', e.target.value)} {...lineInput}>
-                            <MenuItem value="" disabled sx={{ fontSize: '0.75rem' }}>Choose…</MenuItem>
-                            {SPLITS.map(([k, v]) => <MenuItem key={k} value={k} sx={{ fontSize: '0.75rem' }}>{v}</MenuItem>)}
+                            <MenuItem value="" disabled sx={{ fontSize: 'var(--font-base)' }}>Choose…</MenuItem>
+                            {SPLITS.map(([k, v]) => <MenuItem key={k} value={k} sx={{ fontSize: 'var(--font-base)' }}>{v}</MenuItem>)}
                           </TextField>
                         ) : labelOf(SPLITS, line.split_method)}
                       </TableCell>
@@ -728,7 +728,7 @@ function LandedCostForm({
                       <TableCell sx={cellSx}>
                         {canWrite && (
                           <IconButton size="small" onClick={() => { setLines((prev) => prev.filter((_, i) => i !== index)); setDirty(true); }}>
-                            <DeleteOutline sx={{ fontSize: 16 }} />
+                            <DeleteOutline sx={{ fontSize: 18 }} />
                           </IconButton>
                         )}
                       </TableCell>
@@ -740,19 +740,19 @@ function LandedCostForm({
           </TableContainer>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1 }}>
             {canWrite ? (
-              <Button size="small" sx={actionSx} startIcon={<AddOutlined sx={{ fontSize: 15 }} />}
+              <Button size="small" sx={actionSx} startIcon={<AddOutlined sx={{ fontSize: 18 }} />}
                 onClick={() => { setLines((prev) => [...prev, emptyLine()]); setDirty(true); }}>
                 Add a line
               </Button>
             ) : <span />}
             <Box sx={{ textAlign: 'right' }}>
-              {dirty && <Typography sx={{ fontSize: '0.7rem', color: '#64748B' }}>Untaxed (as typed): {fmtQty(estimate)}</Typography>}
-              <Typography sx={{ fontSize: '0.75rem', color: '#475569' }}>
+              {dirty && <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>Untaxed (as typed): {fmtQty(estimate)}</Typography>}
+              <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-body)' }}>
                 Total to capitalize (company currency): <strong>{dirty ? '— save to compute' : fmtQty(record?.amount_total || '0')}</strong>
               </Typography>
             </Box>
           </Box>
-          <Typography sx={{ fontSize: '0.68rem', color: '#94A3B8', mt: 1 }}>
+          <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-muted)', mt: 1 }}>
             Recoverable taxes (taxes with a tax account) are not capitalized; non-recoverable taxes are added to the landed cost.
           </Typography>
         </Box>
@@ -760,14 +760,14 @@ function LandedCostForm({
       {tab === 1 && <Box sx={{ mt: 1.5 }}><AdjustmentsTab record={record} lookups={lookups} /></Box>}
       {tab === 2 && <Box sx={{ mt: 1.5 }}><EntriesTab record={record} /></Box>}
       {tab === 3 && (
-        <Grid container spacing={2} sx={{ mt: 0.5 }}>
+        <Grid container spacing={2.5} sx={{ mt: 0.5 }}>
           <Grid item xs={12}>
             <TextField label="Description" size="small" fullWidth multiline minRows={2} value={header.description} disabled={!canWrite}
               onChange={(e) => change('description', e.target.value)} {...fieldSx} />
           </Grid>
           {!isNew && (
             <Grid item xs={12}>
-              <Typography sx={{ fontSize: '0.72rem', color: '#475569' }}>
+              <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-body)' }}>
                 {[record.computed_at && `Computed ${String(record.computed_at).slice(0, 16).replace('T', ' ')}`,
                   record.validated_at && `Validated ${String(record.validated_at).slice(0, 16).replace('T', ' ')}`]
                   .filter(Boolean).join(' · ') || 'Not computed yet.'}
@@ -781,9 +781,9 @@ function LandedCostForm({
         onClose={() => setPicker(false)}
         onPick={(ids) => { setPicker(false); change('picking_ids', ids.map(Number)); }} />
       <Dialog open={reverseOpen} onClose={() => setReverseOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontSize: '0.9rem' }}>Reverse {record?.name}</DialogTitle>
+        <DialogTitle sx={{ fontSize: 'var(--font-lg)' }}>Reverse {record?.name}</DialogTitle>
         <DialogContent>
-          <Typography sx={{ fontSize: '0.75rem', color: '#475569', mb: 1.5 }}>
+          <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-body)', mb: 2 }}>
             A new draft landed cost with the opposite amounts is created on the same receipts. Compute and validate it to post
             the reversal (stock value, cost of goods sold and the journal entry). The validated history is kept.
           </Typography>
@@ -895,13 +895,13 @@ export default function LandedCosts() {
   return (
     <Box>
       {settings.ready && !settings.enabled && (
-        <Alert severity="info" sx={{ mb: 1, fontSize: '0.75rem' }}>
+        <Alert severity="info" sx={{ mb: 1, fontSize: 'var(--font-base)' }}>
           Landed costs are disabled for this company: existing landed costs stay available, new ones cannot be created.
         </Alert>
       )}
       {filter && (
         <Box sx={{ mb: 1 }}>
-          <Chip size="small" color="primary" variant="outlined" label={filter.label || 'Filtered'} sx={{ fontSize: '0.7rem' }}
+          <Chip size="small" color="primary" variant="outlined" label={filter.label || 'Filtered'} sx={{ fontSize: 'var(--font-sm)' }}
             onDelete={() => { landedCostFilter.clear(); setFilter(null); }} />
         </Box>
       )}

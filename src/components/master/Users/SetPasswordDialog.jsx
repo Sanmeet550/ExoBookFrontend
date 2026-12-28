@@ -7,7 +7,7 @@ import { useNotify } from '../../../context/NotificationContext';
 
 const MIN_LENGTH = 8;
 const EMPTY = { password: '', password_confirmation: '' };
-const inputSx = { sx: { fontSize: '0.75rem' } };
+const inputSx = { sx: { fontSize: 'var(--font-base)' } };
 
 /** Same rules as the backend, checked here for instant feedback; the backend decides. */
 const validate = ({ password, password_confirmation: confirmation }) => {
@@ -92,16 +92,16 @@ export default function SetPasswordDialog({ user, open, onClose }) {
   return (
     <Dialog open={open} onClose={handleClose} maxWidth="xs" fullWidth>
       <form onSubmit={handleSubmit} noValidate>
-        <DialogTitle sx={{ fontSize: '0.9rem', fontWeight: 700, pb: 0 }}>
+        <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 700, pb: 0 }}>
           Set Password{user?.name ? ` · ${user.name}` : ''}
         </DialogTitle>
         <DialogContent>
-          {error && <Alert severity="error" sx={{ mt: 1.5, py: 0.25, fontSize: '0.6875rem' }}>{error}</Alert>}
+          {error && <Alert severity="error" sx={{ mt: 1.5, py: 0.75, fontSize: 'var(--font-sm)' }}>{error}</Alert>}
           {field('password', 'Password', true)}
           {field('password_confirmation', 'Password Confirmation')}
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={handleClose} disabled={saving} sx={{ fontSize: '0.75rem', color: '#64748B', textTransform: 'none' }}>
+          <Button onClick={handleClose} disabled={saving} sx={{ fontSize: 'var(--font-base)', color: 'var(--text-secondary)', textTransform: 'none' }}>
             Cancel
           </Button>
           <Button
@@ -109,7 +109,7 @@ export default function SetPasswordDialog({ user, open, onClose }) {
             variant="contained"
             disabled={saving || !canSave}
             startIcon={saving ? <CircularProgress size={14} color="inherit" /> : null}
-            sx={{ fontSize: '0.75rem', textTransform: 'none', backgroundColor: '#262755', '&:hover': { backgroundColor: '#1B1C3D' } }}
+            sx={{ fontSize: 'var(--font-base)', textTransform: 'none', backgroundColor: 'var(--color-primary)', '&:hover': { backgroundColor: 'var(--color-primary-dark)' } }}
           >
             {saving ? 'Saving...' : 'Set Password'}
           </Button>

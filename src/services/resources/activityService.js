@@ -68,7 +68,7 @@ export const deadlineText = (deadline) => {
 };
 
 export const STATE_COLORS = {
-  overdue: { color: '#B91C1C', bg: '#FEF2F2', border: '#FECACA' },
-  today: { color: '#B45309', bg: '#FFFBEB', border: '#FDE68A' },
-  planned: { color: '#047857', bg: '#ECFDF5', border: '#A7F3D0' },
+  overdue: { color: 'var(--danger-text)', bg: 'var(--danger-soft)', border: 'var(--danger-border)' },
+  today: { color: 'var(--warning-text)', bg: 'var(--warning-soft)', border: 'var(--warning-border)' },
+  planned: { color: 'var(--success-text)', bg: 'var(--success-soft)', border: 'var(--success-border)' },
 };

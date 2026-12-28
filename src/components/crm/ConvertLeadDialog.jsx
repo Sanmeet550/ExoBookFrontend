@@ -8,7 +8,7 @@ import { formatDate } from '../../utils/dateTime';
 import apiClient from '../../services/apiClient';
 import Many2oneField from '../common/Many2oneField';
 
-const cellSx = { fontSize: '0.7rem', py: 0.6 };
+const cellSx = { fontSize: 'var(--font-sm)', py: 1 };
 
 /**
  * ConvertLeadDialog: Odoo's "Convert to Opportunity" wizard.
@@ -89,41 +89,41 @@ export default function ConvertLeadDialog({ open, lead, customerName, onClose, o
 
   return (
     <Dialog open={open} onClose={working ? undefined : onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.95rem', fontWeight: 700, color: '#262755' }}>Convert to Opportunity</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 700, color: 'var(--color-primary)' }}>Convert to Opportunity</DialogTitle>
       <DialogContent dividers>
-        {error && <Alert severity="error" sx={{ mb: 1.5, py: 0.25, fontSize: '0.7rem' }}>{error}</Alert>}
+        {error && <Alert severity="error" sx={{ mb: 2, py: 0.75, fontSize: 'var(--font-sm)' }}>{error}</Alert>}
 
         <RadioGroup value={action} onChange={(e) => setAction(e.target.value)}>
           <FormControlLabel
             value="convert"
             control={<Radio size="small" />}
-            label={<Typography sx={{ fontSize: '0.8rem' }}>Convert to a new opportunity</Typography>}
+            label={<Typography sx={{ fontSize: 'var(--font-base)' }}>Convert to a new opportunity</Typography>}
           />
           <FormControlLabel
             value="merge"
             disabled={!loading && candidates.length === 0}
             control={<Radio size="small" />}
             label={(
-              <Typography sx={{ fontSize: '0.8rem' }}>
+              <Typography sx={{ fontSize: 'var(--font-base)' }}>
                 Merge with an existing opportunity
                 {!loading && candidates.length === 0 && (
-                  <Box component="span" sx={{ color: '#94A3B8' }}> (none found)</Box>
+                  <Box component="span" sx={{ color: 'var(--text-muted)' }}> (none found)</Box>
                 )}
               </Typography>
             )}
           />
         </RadioGroup>
 
-        <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.06em', mt: 1.5 }}>
+        <Typography sx={{ fontSize: 'var(--font-sm)', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'none', letterSpacing: 'normal', mt: 1.5 }}>
           Customer
         </Typography>
         <RadioGroup value={customer} onChange={(e) => setCustomer(e.target.value)}>
           <FormControlLabel value="create" disabled={!customerMatch?.new_name && customer !== 'create'} control={<Radio size="small" />}
-            label={<Typography sx={{ fontSize: '0.8rem' }}>Create a new customer{customerMatch?.new_name ? `: ${customerMatch.new_name}` : ' (fill in Company Name or Contact Person first)'}</Typography>} />
+            label={<Typography sx={{ fontSize: 'var(--font-base)' }}>Create a new customer{customerMatch?.new_name ? `: ${customerMatch.new_name}` : ' (fill in Company Name or Contact Person first)'}</Typography>} />
           <FormControlLabel value="exist" control={<Radio size="small" />}
-            label={<Typography sx={{ fontSize: '0.8rem' }}>Link to an existing customer{customerMatch?.matched_on && customerMatch.matched_on !== 'lead' ? ` (same ${customerMatch.matched_on} found)` : ''}</Typography>} />
+            label={<Typography sx={{ fontSize: 'var(--font-base)' }}>Link to an existing customer{customerMatch?.matched_on && customerMatch.matched_on !== 'lead' ? ` (same ${customerMatch.matched_on} found)` : ''}</Typography>} />
           <FormControlLabel value="nothing" control={<Radio size="small" />}
-            label={<Typography sx={{ fontSize: '0.8rem' }}>Do not link to a customer</Typography>} />
+            label={<Typography sx={{ fontSize: 'var(--font-base)' }}>Do not link to a customer</Typography>} />
         </RadioGroup>
         {customer === 'exist' && (
           <Box sx={{ maxWidth: 360, ml: 4, mb: 1 }}>
@@ -135,7 +135,7 @@ export default function ConvertLeadDialog({ open, lead, customerName, onClose, o
         {action === 'merge' && (
           <Box sx={{ mt: 1.5 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 1 }}>
-              <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              <Typography sx={{ fontSize: 'var(--font-sm)', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'none', letterSpacing: 'normal' }}>
                 {scope}
               </Typography>
               <TextField
@@ -143,16 +143,16 @@ export default function ConvertLeadDialog({ open, lead, customerName, onClose, o
                 placeholder="Search…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                InputProps={{ sx: { fontSize: '0.75rem', height: 30 } }}
+                InputProps={{ sx: { fontSize: 'var(--font-base)', height: 36 } }}
                 sx={{ width: 220 }}
               />
             </Box>
-            <Box sx={{ maxHeight: 300, overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: '4px' }}>
+            <Box sx={{ maxHeight: 300, overflowY: 'auto', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)' }}>
               <Table size="small" stickyHeader>
                 <TableHead>
                   <TableRow>
                     {['', 'Opportunity', 'Customer', 'Stage', 'Salesperson', 'Sales Team', 'Expected Revenue', 'Created'].map((title) => (
-                      <TableCell key={title} sx={{ ...cellSx, fontWeight: 700, color: '#475569', bgcolor: '#F8FAFC' }}>{title}</TableCell>
+                      <TableCell key={title} sx={{ ...cellSx, fontWeight: 700, color: 'var(--text-body)', bgcolor: 'var(--bg-app)' }}>{title}</TableCell>
                     ))}
                   </TableRow>
                 </TableHead>
@@ -179,7 +179,7 @@ export default function ConvertLeadDialog({ open, lead, customerName, onClose, o
                   ))}
                   {shown.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={8} sx={{ ...cellSx, textAlign: 'center', color: '#94A3B8', py: 2 }}>
+                      <TableCell colSpan={8} sx={{ ...cellSx, textAlign: 'center', color: 'var(--text-muted)', py: 2 }}>
                         {loading ? 'Loading…' : 'No opportunities match.'}
                       </TableCell>
                     </TableRow>
@@ -187,7 +187,7 @@ export default function ConvertLeadDialog({ open, lead, customerName, onClose, o
                 </TableBody>
               </Table>
             </Box>
-            <Typography sx={{ fontSize: '0.68rem', color: '#64748B', mt: 1 }}>
+            <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', mt: 1 }}>
               The opportunity keeps its values; empty fields are filled from this lead, the lead's notes and history
               are added to it, and the lead is removed.
             </Typography>
@@ -195,7 +195,7 @@ export default function ConvertLeadDialog({ open, lead, customerName, onClose, o
         )}
       </DialogContent>
       <DialogActions sx={{ px: 3, py: 1.5 }}>
-        <Button onClick={onClose} disabled={working} sx={{ fontSize: '0.75rem', textTransform: 'none', color: '#64748B' }}>
+        <Button onClick={onClose} disabled={working} sx={{ fontSize: 'var(--font-base)', textTransform: 'none', color: 'var(--text-secondary)' }}>
           Cancel
         </Button>
         <Button
@@ -203,7 +203,7 @@ export default function ConvertLeadDialog({ open, lead, customerName, onClose, o
           onClick={handleConfirm}
           disabled={!canConfirm || working}
           startIcon={working ? <CircularProgress size={14} color="inherit" /> : null}
-          sx={{ fontSize: '0.75rem', textTransform: 'none', bgcolor: '#262755', '&:hover': { bgcolor: '#1B1C3D' } }}
+          sx={{ fontSize: 'var(--font-base)', textTransform: 'none', bgcolor: 'var(--color-primary)', '&:hover': { bgcolor: 'var(--color-primary-dark)' } }}
         >
           {action === 'merge' ? 'Merge' : 'Convert'}
         </Button>

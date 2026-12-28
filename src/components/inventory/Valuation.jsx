@@ -6,7 +6,7 @@ import {
 import {
   FactCheckOutlined, Inventory2Outlined, LockOpenOutlined, LockOutlined,
 } from '@mui/icons-material';
-import { DynamicListView } from '../common';
+import { DynamicListView, FilterBar } from '../common';
 import { useAuth } from '../../context/AuthContext';
 import { useCompany } from '../../context/CompanyContext';
 import { useNotify } from '../../context/NotificationContext';
@@ -29,15 +29,15 @@ export const LAYER_KINDS = {
   negative_correction: 'Negative Stock Correction', rounding: 'Rounding',
 };
 const PERIOD_STATES = { open: 'Open', closing: 'Closing', closed: 'Closed' };
-const fieldSx = { InputProps: { sx: { fontSize: '0.75rem' } }, InputLabelProps: { shrink: true, sx: { fontSize: '0.75rem' } } };
+const fieldSx = { InputProps: { sx: { fontSize: 'var(--font-base)' } }, InputLabelProps: { shrink: true, sx: { fontSize: 'var(--font-sm)' } } };
 const isNegative = (value) => String(value ?? '').startsWith('-') && /[1-9]/.test(String(value));
 
 function ActionDialog({ title, open, onClose, onSubmit, children, submitLabel = 'Confirm', busy, error }) {
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>{title}</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 600 }}>{title}</DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
-        {error && <Alert severity="error" sx={{ fontSize: '0.75rem' }}>{error}</Alert>}
+        {error && <Alert severity="error" sx={{ fontSize: 'var(--font-base)' }}>{error}</Alert>}
         {children}
       </DialogContent>
       <DialogActions>
@@ -168,39 +168,43 @@ export function StockValuation() {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <TextField label="Valuation at" type="date" size="small" value={at} onChange={(e) => setAt(e.target.value)}
-            sx={{ width: 170 }} {...fieldSx} />
-          <Typography sx={{ fontSize: '0.75rem', color: '#475569' }}>
-            Total value: <strong>{fmtQty(total.toFixed(2))}</strong>
-          </Typography>
-        </Box>
-        <Box sx={{ display: 'flex', gap: 0.75 }}>
-          {canApprove && (
-            <Button size="small" variant="outlined" sx={actionSx} onClick={opening}
-              startIcon={<Inventory2Outlined sx={{ fontSize: 15 }} />}>
-              Opening Valuation
-            </Button>
-          )}
-          {isAdmin && (
-            <Button size="small" variant="outlined" sx={actionSx} onClick={check}
-              startIcon={<FactCheckOutlined sx={{ fontSize: 15 }} />}>
-              Check Integrity
-            </Button>
-          )}
-        </Box>
-      </Box>
-      {canApprove && !at && (
-        <Typography sx={{ fontSize: '0.6875rem', color: '#64748B', mb: 1 }}>
-          Click a product to change its standard price or revalue its stock.
-        </Typography>
-      )}
-      {notice && (
-        <Alert severity={notice.severity} sx={{ mb: 1, fontSize: '0.75rem' }} onClose={() => setNotice(null)}>{notice.text}</Alert>
-      )}
       <DynamicListView
         config={summaryConfig}
+        headerActions={(
+          <>
+            {canApprove && (
+              <Button size="small" variant="outlined" sx={actionSx} onClick={opening}
+                startIcon={<Inventory2Outlined sx={{ fontSize: 18 }} />}>
+                Opening Valuation
+              </Button>
+            )}
+            {isAdmin && (
+              <Button size="small" variant="outlined" sx={actionSx} onClick={check}
+                startIcon={<FactCheckOutlined sx={{ fontSize: 18 }} />}>
+                Check Integrity
+              </Button>
+            )}
+          </>
+        )}
+        filterBar={(
+          <>
+            <FilterBar>
+              <TextField label="Valuation at" type="date" size="small" value={at} onChange={(e) => setAt(e.target.value)}
+                sx={{ width: 170 }} {...fieldSx} />
+              <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-body)' }}>
+                Total value: <strong>{fmtQty(total.toFixed(2))}</strong>
+              </Typography>
+              {canApprove && !at && (
+                <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', ml: { md: 'auto' } }}>
+                  Click a product to change its standard price or revalue its stock.
+                </Typography>
+              )}
+            </FilterBar>
+            {notice && (
+              <Alert severity={notice.severity} sx={{ mb: 2, fontSize: 'var(--font-base)' }} onClose={() => setNotice(null)}>{notice.text}</Alert>
+            )}
+          </>
+        )}
         data={data}
         loading={loading || !lookups.ready}
         error={error}
@@ -218,14 +222,14 @@ export function StockValuation() {
           error={dialogError}
           submitLabel={dialog.mode === 'standard' ? 'Change Price' : 'Revalue'}
         >
-          <Typography sx={{ fontSize: '0.75rem', color: '#475569' }}>
+          <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-body)' }}>
             On hand {fmtQty(dialog.row.quantity)} · value {fmtQty(dialog.row.value)} · unit cost {fmtQty(dialog.row.unit_cost)}
           </Typography>
           {dialog.mode === 'revalue' && (
             <TextField select size="small" label="Revalue by" value={dialog.amountMode}
               onChange={(e) => setDialog((d) => ({ ...d, amountMode: e.target.value }))} {...fieldSx}>
-              <MenuItem value="unit" sx={{ fontSize: '0.75rem' }}>New unit cost</MenuItem>
-              <MenuItem value="amount" sx={{ fontSize: '0.75rem' }}>Amount added to the value (negative: removed)</MenuItem>
+              <MenuItem value="unit" sx={{ fontSize: 'var(--font-base)' }}>New unit cost</MenuItem>
+              <MenuItem value="amount" sx={{ fontSize: 'var(--font-base)' }}>Amount added to the value (negative: removed)</MenuItem>
             </TextField>
           )}
           <TextField size="small" autoFocus
@@ -234,7 +238,7 @@ export function StockValuation() {
             inputProps={{ inputMode: 'decimal' }} {...fieldSx} />
           <TextField size="small" label="Reason" required multiline minRows={2} value={dialog.reason}
             onChange={(e) => setDialog((d) => ({ ...d, reason: e.target.value }))} {...fieldSx} />
-          <Typography sx={{ fontSize: '0.6875rem', color: '#64748B' }}>
+          <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>
             The difference is recorded as a revaluation layer for the stock on hand; past entries are not changed.
           </Typography>
         </ActionDialog>
@@ -404,16 +408,16 @@ export function InventoryPeriods() {
       )}
       {dialog?.mode === 'manage' && period && (
         <Dialog open onClose={busy ? undefined : () => setDialog(null)} maxWidth="xs" fullWidth>
-          <DialogTitle sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>
+          <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 600 }}>
             {period.name} · {PERIOD_STATES[period.state]}
           </DialogTitle>
           <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pt: '8px !important' }}>
-            {dialogError && <Alert severity="error" sx={{ fontSize: '0.75rem' }}>{dialogError}</Alert>}
-            <Typography sx={{ fontSize: '0.75rem', color: '#475569' }}>
+            {dialogError && <Alert severity="error" sx={{ fontSize: 'var(--font-base)' }}>{dialogError}</Alert>}
+            <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-body)' }}>
               {period.date_from} – {period.date_to}
             </Typography>
             {period.state === 'open' ? (
-              <Typography sx={{ fontSize: '0.75rem', color: '#475569' }}>
+              <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-body)' }}>
                 Closing freezes the period: the quantity and value of every product are kept as of its last day, and no
                 stock operation, revaluation or landed cost can be dated in it.
               </Typography>
@@ -432,14 +436,14 @@ export function InventoryPeriods() {
             <Button size="small" sx={actionSx} onClick={() => setDialog(null)} disabled={busy}>Close</Button>
             {can('inventory_period', 'approve') && period.state === 'open' && (
               <Button size="small" variant="contained" sx={actionSx} disabled={busy}
-                startIcon={busy ? <CircularProgress size={12} /> : <LockOutlined sx={{ fontSize: 15 }} />}
+                startIcon={busy ? <CircularProgress size={12} /> : <LockOutlined sx={{ fontSize: 18 }} />}
                 onClick={() => run(() => periodService.close(period.id), 'Period closed.')}>
                 Close Period
               </Button>
             )}
             {can('inventory_period', 'approve') && period.state === 'closed' && (
               <Button size="small" variant="contained" color="warning" sx={actionSx} disabled={busy}
-                startIcon={busy ? <CircularProgress size={12} /> : <LockOpenOutlined sx={{ fontSize: 15 }} />}
+                startIcon={busy ? <CircularProgress size={12} /> : <LockOpenOutlined sx={{ fontSize: 18 }} />}
                 onClick={() => run(() => periodService.reopen(period.id, dialog.reason), 'Period reopened.')}>
                 Reopen
               </Button>

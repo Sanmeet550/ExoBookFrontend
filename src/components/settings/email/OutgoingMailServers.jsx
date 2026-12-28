@@ -120,28 +120,28 @@ function TestEmailDialog({ server, open, onClose, onSent }) {
     }
   };
 
-  const fieldSx = { InputProps: { sx: { fontSize: '0.75rem' } }, InputLabelProps: { sx: { fontSize: '0.75rem' } } };
+  const fieldSx = { InputProps: { sx: { fontSize: 'var(--font-base)' } }, InputLabelProps: { sx: { fontSize: 'var(--font-sm)' } } };
   return (
     <Dialog open={open} onClose={sending ? undefined : onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.875rem', fontWeight: 700 }}>Send Test Email · {server?.name}</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-md)', fontWeight: 700 }}>Send Test Email · {server?.name}</DialogTitle>
       <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <TextField size="small" label="To" required value={emailTo} onChange={(e) => setEmailTo(e.target.value)} {...fieldSx} />
         <TextField size="small" label="From" value={emailFrom} onChange={(e) => setEmailFrom(e.target.value)}
           placeholder={server?.username?.includes('@') ? server.username : 'sender@yourdomain.com'}
           helperText={server?.from_filter ? `Allowed senders: ${server.from_filter}` : 'Empty: the server’s username'}
           {...fieldSx} />
-        <Typography sx={{ fontSize: '0.6875rem', color: 'text.secondary' }}>
+        <Typography sx={{ fontSize: 'var(--font-sm)', color: 'text.secondary' }}>
           The email is sent now through this server and recorded in the Email Logs.
         </Typography>
         {result && (
-          <Alert severity={result.ok ? 'success' : 'error'} sx={{ fontSize: '0.75rem' }}>{result.message}</Alert>
+          <Alert severity={result.ok ? 'success' : 'error'} sx={{ fontSize: 'var(--font-base)' }}>{result.message}</Alert>
         )}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={sending} sx={{ textTransform: 'none' }}>Close</Button>
         <Button variant="contained" onClick={send} disabled={sending || !emailTo.trim()}
-          startIcon={sending ? <CircularProgress size={12} color="inherit" /> : <SendOutlined sx={{ fontSize: 15 }} />}
-          sx={{ textTransform: 'none', bgcolor: '#262755' }}>
+          startIcon={sending ? <CircularProgress size={12} color="inherit" /> : <SendOutlined sx={{ fontSize: 18 }} />}
+          sx={{ textTransform: 'none', bgcolor: 'var(--color-primary)' }}>
           Send
         </Button>
       </DialogActions>
@@ -313,17 +313,17 @@ export default function OutgoingMailServers() {
           statusBarSlot={isExisting ? (
             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
               <Button size="small" variant="outlined" disabled={busy} onClick={handleTest} sx={actionButtonSx}
-                startIcon={spinner('test') || <CableOutlined sx={{ fontSize: 15 }} />}>
+                startIcon={spinner('test') || <CableOutlined sx={{ fontSize: 18 }} />}>
                 Test Connection
               </Button>
               <Button size="small" variant="outlined" disabled={busy || !selectedRecord.active}
                 onClick={() => setTestEmailOpen(true)} sx={actionButtonSx}
-                startIcon={<SendOutlined sx={{ fontSize: 15 }} />}>
+                startIcon={<SendOutlined sx={{ fontSize: 18 }} />}>
                 Send Test Email
               </Button>
               <Button size="small" variant="outlined" disabled={busy} onClick={handleArchiveToggle} sx={actionButtonSx}
                 startIcon={spinner('archive') || (selectedRecord.active
-                  ? <ArchiveOutlined sx={{ fontSize: 15 }} /> : <UnarchiveOutlined sx={{ fontSize: 15 }} />)}>
+                  ? <ArchiveOutlined sx={{ fontSize: 18 }} /> : <UnarchiveOutlined sx={{ fontSize: 18 }} />)}>
                 {selectedRecord.active ? 'Archive' : 'Activate'}
               </Button>
             </Box>

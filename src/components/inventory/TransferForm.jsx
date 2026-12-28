@@ -157,14 +157,14 @@ function LotLinesDialog({ open, move, product, lookups, incoming, onClose, onApp
     return { quantity: r.quantity, ...(lotId ? { lot_id: Number(lotId) } : { lot_name: r.lot_name.trim() }) };
   }));
 
-  const small = { InputProps: { sx: { fontSize: '0.75rem' } }, InputLabelProps: { shrink: true, sx: { fontSize: '0.75rem' } } };
+  const small = { InputProps: { sx: { fontSize: 'var(--font-base)' } }, InputLabelProps: { shrink: true, sx: { fontSize: 'var(--font-sm)' } } };
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.9rem', fontWeight: 600 }}>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 600 }}>
         {serial ? 'Serial Numbers' : 'Lot Numbers'}: {lookups.name.product(move?.product_id)}
       </DialogTitle>
       <DialogContent>
-        <DialogContentText sx={{ fontSize: '0.75rem', mb: 1.5 }}>
+        <DialogContentText sx={{ fontSize: 'var(--font-base)', mb: 2 }}>
           {incoming
             ? (serial
               ? 'Enter one serial number per unit received. Generate them from the first number, paste a list, or type them.'
@@ -174,7 +174,7 @@ function LotLinesDialog({ open, move, product, lookups, incoming, onClose, onApp
         </DialogContentText>
 
         {incoming && serial && (
-          <Box sx={{ border: '1px solid #E2E8F0', borderRadius: 1.5, p: 1.5, mb: 1.5, bgcolor: '#F8FAFC' }}>
+          <Box sx={{ border: '1px solid var(--border-color)', borderRadius: 1.5, p: 2, mb: 2, bgcolor: 'var(--bg-app)' }}>
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
               <TextField label="First serial number" size="small" value={first} placeholder="e.g. SN0001"
                 onChange={(e) => setFirst(e.target.value)} sx={{ flex: 1, minWidth: 160 }} {...small} />
@@ -207,7 +207,7 @@ function LotLinesDialog({ open, move, product, lookups, incoming, onClose, onApp
           <TableBody>
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={3} align="center" sx={{ ...cellSx, py: 2, color: '#94A3B8' }}>
+                <TableCell colSpan={3} align="center" sx={{ ...cellSx, py: 2, color: 'var(--text-muted)' }}>
                   No {serial ? 'serial numbers' : 'lots'} yet.
                 </TableCell>
               </TableRow>
@@ -224,7 +224,7 @@ function LotLinesDialog({ open, move, product, lookups, incoming, onClose, onApp
                         helperText={duplicate ? 'Used twice' : (known ? 'Existing lot: added to it' : '')}
                         onChange={(e) => setRows((prev) => prev.map((r, i) => (i === index ? { ...r, lot_id: '', lot_name: e.target.value } : r)))}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setRows((prev) => [...prev, blank()]); } }}
-                        InputProps={{ sx: { fontSize: '0.75rem' } }} FormHelperTextProps={{ sx: { fontSize: '0.625rem', m: 0 } }} />
+                        InputProps={{ sx: { fontSize: 'var(--font-base)' } }} FormHelperTextProps={{ sx: { fontSize: 'var(--font-xs)', m: 0 } }} />
                     ) : (
                       <Many2oneField inline model="stock_lot" domain={stockDomains.lotsOf(move?.product_id)} value={row.lot_id}
                         selectedLabel={lookups.name.lot(row.lot_id) || undefined}
@@ -234,11 +234,11 @@ function LotLinesDialog({ open, move, product, lookups, incoming, onClose, onApp
                   <TableCell sx={cellSx} align="right">
                     <TextField variant="standard" value={row.quantity} disabled={serial}
                       onChange={(e) => update(index, 'quantity', e.target.value)}
-                      inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }} InputProps={{ sx: { fontSize: '0.75rem' } }} />
+                      inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }} InputProps={{ sx: { fontSize: 'var(--font-base)' } }} />
                   </TableCell>
                   <TableCell sx={cellSx}>
                     <IconButton size="small" onClick={() => setRows((prev) => prev.filter((_, i) => i !== index))}>
-                      <DeleteOutline sx={{ fontSize: 16 }} />
+                      <DeleteOutline sx={{ fontSize: 18 }} />
                     </IconButton>
                   </TableCell>
                 </TableRow>
@@ -248,7 +248,7 @@ function LotLinesDialog({ open, move, product, lookups, incoming, onClose, onApp
         </Table>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1, gap: 1, flexWrap: 'wrap' }}>
           <Box sx={{ display: 'flex', gap: 0.5 }}>
-            <Button size="small" sx={actionSx} startIcon={<AddOutlined sx={{ fontSize: 15 }} />}
+            <Button size="small" sx={actionSx} startIcon={<AddOutlined sx={{ fontSize: 18 }} />}
               onClick={() => setRows((prev) => [...prev, blank()])}>
               Add a line
             </Button>
@@ -256,13 +256,13 @@ function LotLinesDialog({ open, move, product, lookups, incoming, onClose, onApp
               <Button size="small" sx={actionSx} color="inherit" onClick={() => setRows([])}>Clear all</Button>
             )}
           </Box>
-          <Typography sx={{ fontSize: '0.75rem', color: over ? '#B45309' : '#475569' }}>
+          <Typography sx={{ fontSize: 'var(--font-base)', color: over ? 'var(--warning-text)' : 'var(--text-body)' }}>
             {serial ? `${filled.length} serial number(s)` : 'Total'}: <strong>{fmtQty(total)}</strong> / {fmtQty(demand)}
             {over ? ' (more than the demand)' : ''}
           </Typography>
         </Box>
         {(duplicates.length > 0 || missingName) && (
-          <Alert severity="warning" sx={{ mt: 1, fontSize: '0.7rem' }}>
+          <Alert severity="warning" sx={{ mt: 1, fontSize: 'var(--font-sm)' }}>
             {duplicates.length > 0 ? 'A serial number is unique: remove the numbers used twice. ' : ''}
             {missingName ? `Every line with a quantity needs a ${serial ? 'serial' : 'lot'} number.` : ''}
           </Alert>
@@ -316,7 +316,7 @@ function ReturnDialog({ open, picking, lookups, onClose, onCreated }) {
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.9rem', fontWeight: 600 }}>Return of {picking?.name}</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 600 }}>Return of {picking?.name}</DialogTitle>
       <DialogContent>
         {loading ? <CircularProgress size={20} /> : (
           <>
@@ -341,14 +341,14 @@ function ReturnDialog({ open, picking, lookups, onClose, onCreated }) {
                     <TableCell sx={cellSx} align="right">
                       <TextField variant="standard" value={row.quantity}
                         onChange={(e) => setRows((prev) => prev.map((r, i) => (i === index ? { ...r, quantity: e.target.value } : r)))}
-                        inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }} InputProps={{ sx: { fontSize: '0.75rem' } }} />
+                        inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }} InputProps={{ sx: { fontSize: 'var(--font-base)' } }} />
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
             <TextField label="Reason" fullWidth size="small" sx={{ mt: 2 }} value={reason} onChange={(e) => setReason(e.target.value)}
-              InputProps={{ sx: { fontSize: '0.75rem' } }} InputLabelProps={{ sx: { fontSize: '0.75rem' } }} />
+              InputProps={{ sx: { fontSize: 'var(--font-base)' } }} InputLabelProps={{ sx: { fontSize: 'var(--font-sm)' } }} />
           </>
         )}
       </DialogContent>
@@ -592,40 +592,40 @@ export default function TransferForm({
     <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', alignItems: 'center' }}>
       {isDraft && canWrite && (
         <Button size="small" variant="contained" sx={actionSx} disabled={Boolean(busy)}
-          startIcon={spinner('confirm') || <PlaylistAddCheckOutlined sx={{ fontSize: 15 }} />}
+          startIcon={spinner('confirm') || <PlaylistAddCheckOutlined sx={{ fontSize: 18 }} />}
           onClick={() => run('confirm', (current) => pickingService.confirm(current.id), 'Transfer confirmed.')}>
           Mark as To Do
         </Button>
       )}
       {isOpen && canValidate && (
         <Button size="small" variant="contained" sx={actionSx} disabled={Boolean(busy)}
-          startIcon={spinner('validate') || <TaskAltOutlined sx={{ fontSize: 15 }} />} onClick={() => validate()}>
+          startIcon={spinner('validate') || <TaskAltOutlined sx={{ fontSize: 18 }} />} onClick={() => validate()}>
           Validate
         </Button>
       )}
       {isOpen && state !== 'assigned' && canWrite && (
         <Button size="small" variant="outlined" sx={actionSx} disabled={Boolean(busy)}
-          startIcon={spinner('assign') || <CheckCircleOutline sx={{ fontSize: 15 }} />}
+          startIcon={spinner('assign') || <CheckCircleOutline sx={{ fontSize: 18 }} />}
           onClick={() => run('assign', (current) => pickingService.assign(current.id), 'Availability checked.')}>
           Check Availability
         </Button>
       )}
       {isOpen && anyReserved && canWrite && (
         <Button size="small" variant="outlined" sx={actionSx} disabled={Boolean(busy)}
-          startIcon={spinner('unreserve') || <LockOpenOutlined sx={{ fontSize: 15 }} />}
+          startIcon={spinner('unreserve') || <LockOpenOutlined sx={{ fontSize: 18 }} />}
           onClick={() => run('unreserve', (current) => pickingService.unreserve(current.id), 'Reservation released.')}>
           Unreserve
         </Button>
       )}
       {state === 'done' && code !== 'internal' && can('stock_picking', 'create') && (
         <Button size="small" variant="outlined" sx={actionSx} disabled={Boolean(busy)}
-          startIcon={<UndoOutlined sx={{ fontSize: 15 }} />} onClick={() => setReturnOpen(true)}>
+          startIcon={<UndoOutlined sx={{ fontSize: 18 }} />} onClick={() => setReturnOpen(true)}>
           Return
         </Button>
       )}
       {!isFinished && canCancel && (
         <Button size="small" variant="outlined" color="inherit" sx={actionSx} disabled={Boolean(busy)}
-          startIcon={spinner('cancel') || <CancelOutlined sx={{ fontSize: 15 }} />}
+          startIcon={spinner('cancel') || <CancelOutlined sx={{ fontSize: 18 }} />}
           onClick={() => window.confirm('Cancel this transfer? Its reservations are released.')
             && run('cancel', (current) => pickingService.cancel(current.id), 'Transfer cancelled.')}>
           Cancel
@@ -633,7 +633,7 @@ export default function TransferForm({
       )}
       {(isDraft || state === 'cancel') && can('stock_picking', 'delete') && !record.sales_order_id && !record.purchase_order_id && (
         <Button size="small" variant="text" color="error" sx={actionSx} onClick={remove}
-          startIcon={<DeleteOutline sx={{ fontSize: 15 }} />}>
+          startIcon={<DeleteOutline sx={{ fontSize: 18 }} />}>
           Delete
         </Button>
       )}
@@ -641,7 +641,7 @@ export default function TransferForm({
     </Box>
   );
 
-  const fieldSx = { InputProps: { sx: { fontSize: '0.75rem' } }, InputLabelProps: { shrink: true, sx: { fontSize: '0.75rem' } } };
+  const fieldSx = { InputProps: { sx: { fontSize: 'var(--font-base)' } }, InputLabelProps: { shrink: true, sx: { fontSize: 'var(--font-sm)' } } };
   const headerLocked = !isDraft || !canWrite;
   const related = [
     record?.backorder_id && { label: 'Backorder of', id: record.backorder_id },
@@ -681,14 +681,14 @@ export default function TransferForm({
       statSlot={landedIds.length > 0 || qualityChecks.length > 0 ? (
         <>
           {qualityChecks.length > 0 && (
-            <SmartButton icon={<FactCheckOutlined sx={{ fontSize: 18 }} color={qualityToDo ? 'warning' : 'inherit'} />}
+            <SmartButton icon={<FactCheckOutlined sx={{ fontSize: 20 }} color={qualityToDo ? 'warning' : 'inherit'} />}
               count={qualityToDo || qualityChecks.length}
               label={qualityToDo ? ['Check to do', 'Checks to do'] : ['Quality Check', 'Quality Checks']}
               onClick={() => openQualityChecks({ picking_id: record.id, label: `Receipt ${record.name}` },
                 qualityChecks.length === 1 ? qualityChecks[0].id : null)} />
           )}
           {landedIds.length > 0 && (
-            <SmartButton icon={<LocalShippingOutlined sx={{ fontSize: 18 }} />} count={landedIds.length} label={['Landed Cost', 'Landed Costs']}
+            <SmartButton icon={<LocalShippingOutlined sx={{ fontSize: 20 }} />} count={landedIds.length} label={['Landed Cost', 'Landed Costs']}
               onClick={() => openLandedCosts({ ids: landedIds, label: `Receipt ${record.name}` }, landedIds.length === 1 ? landedIds[0] : null)} />
           )}
         </>
@@ -696,7 +696,7 @@ export default function TransferForm({
       record={isNew ? null : record}
       model="stock_picking"
     >
-      <Grid container spacing={2}>
+      <Grid container spacing={2.5}>
         <Grid item xs={12} md={4}>
           <Many2oneField label="Operation Type" required model="stock_picking_type" domain={typeDomain} value={form.picking_type_id}
             selectedLabel={lookups.name.pickingType(form.picking_type_id) || undefined}
@@ -729,19 +729,19 @@ export default function TransferForm({
               ...fieldSx.InputProps,
               endAdornment: order ? (
                 <Tooltip title={`Open the ${order.label.toLowerCase()}`}>
-                  <IconButton size="small" onClick={openOrder}><OpenInNewOutlined sx={{ fontSize: 16 }} /></IconButton>
+                  <IconButton size="small" onClick={openOrder}><OpenInNewOutlined sx={{ fontSize: 18 }} /></IconButton>
                 </Tooltip>
               ) : null,
             }} />
         </Grid>
         {!isNew && (
           <Grid item xs={12}>
-            <Typography sx={{ fontSize: '0.6875rem', color: '#64748B' }}>
+            <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>
               {PICKING_CODES[code] || ''}
               {order && (
                 <span>
                   {'  ·  '}{order.label}{' '}
-                  <Button size="small" sx={{ ...actionSx, height: 20, minWidth: 0, p: 0.25 }} onClick={openOrder}>
+                  <Button size="small" sx={{ ...actionSx, height: 24, minWidth: 0, p: 0.25 }} onClick={openOrder}>
                     {record.origin || 'Open'}
                   </Button>
                 </span>
@@ -751,7 +751,7 @@ export default function TransferForm({
               {related.map((r) => (
                 <span key={r.label}>
                   {'  ·  '}{r.label}{' '}
-                  <Button size="small" sx={{ ...actionSx, height: 20, minWidth: 0, p: 0.25 }} onClick={() => onOpenPicking(r.id)}>
+                  <Button size="small" sx={{ ...actionSx, height: 24, minWidth: 0, p: 0.25 }} onClick={() => onOpenPicking(r.id)}>
                     {records.find((p) => p.id === r.id)?.name || lookups.name.picking(r.id) || `#${r.id}`}
                   </Button>
                 </span>
@@ -761,10 +761,10 @@ export default function TransferForm({
         )}
       </Grid>
 
-      <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0F172A', mt: 2.5, mb: 1 }}>Operations</Typography>
-      <TableContainer sx={{ border: '1px solid #E2E8F0', borderRadius: 1.5 }}>
+      <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, color: 'var(--text-primary)', mt: 2.5, mb: 1 }}>Operations</Typography>
+      <TableContainer sx={{ border: '1px solid var(--border-color)', borderRadius: 1.5 }}>
         <Table size="small">
-          <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+          <TableHead sx={{ bgcolor: 'var(--bg-app)' }}>
             <TableRow>
               <TableCell sx={{ ...headCellSx, minWidth: 220 }}>Product</TableCell>
               <TableCell sx={{ ...headCellSx, width: 110 }} align="right">Demand</TableCell>
@@ -779,7 +779,7 @@ export default function TransferForm({
           <TableBody>
             {form.moves.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} align="center" sx={{ ...cellSx, py: 3, color: '#94A3B8' }}>No products yet.</TableCell>
+                <TableCell colSpan={8} align="center" sx={{ ...cellSx, py: 3, color: 'var(--text-muted)' }}>No products yet.</TableCell>
               </TableRow>
             )}
             {form.moves.map((line, index) => {
@@ -799,14 +799,14 @@ export default function TransferForm({
                     ) : lookups.name.product(line.product_id)}
                     {tracked && (
                       <Chip size="small" label={product.tracking === 'serial' ? 'By serial number' : 'By lot'}
-                        sx={{ ml: 0.75, height: 18, fontSize: '0.6rem', bgcolor: '#EEF2FF', color: '#3730A3' }} />
+                        sx={{ ml: 0.75, height: 22, fontSize: 'var(--font-xs)', bgcolor: 'var(--color-primary-soft)', color: '#3730A3' }} />
                     )}
                   </TableCell>
                   <TableCell sx={cellSx} align="right">
                     {editable ? (
                       <TextField variant="standard" value={line.product_uom_qty}
                         onChange={(e) => changeMove(index, 'product_uom_qty', e.target.value)}
-                        inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }} InputProps={{ sx: { fontSize: '0.75rem' } }} />
+                        inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }} InputProps={{ sx: { fontSize: 'var(--font-base)' } }} />
                     ) : fmtQty(move?.product_uom_qty ?? line.product_uom_qty)}
                   </TableCell>
                   <TableCell sx={cellSx}>
@@ -831,7 +831,7 @@ export default function TransferForm({
                         ) : (
                           <TextField variant="standard" value={doneValue}
                             onChange={(e) => setDone((prev) => ({ ...prev, [line.id]: e.target.value }))}
-                            inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }} InputProps={{ sx: { fontSize: '0.75rem' } }} />
+                            inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }} InputProps={{ sx: { fontSize: 'var(--font-base)' } }} />
                         )
                       ) : fmtQty(move?.quantity)}
                     </TableCell>
@@ -845,13 +845,13 @@ export default function TransferForm({
                         return (
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
                             {names.slice(0, 3).map((n, i) => (
-                              <Chip key={`${n}-${i}`} size="small" label={n} sx={{ height: 20, fontSize: '0.65rem' }} />
+                              <Chip key={`${n}-${i}`} size="small" label={n} sx={{ height: 24, fontSize: 'var(--font-sm)' }} />
                             ))}
-                            {names.length > 3 && <Typography sx={{ fontSize: '0.65rem', color: '#64748B' }}>+{names.length - 3}</Typography>}
+                            {names.length > 3 && <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>+{names.length - 3}</Typography>}
                             {editableLots && (
                               <Button size="small" variant={missing ? 'contained' : 'text'} color={missing ? 'warning' : 'primary'}
-                                sx={{ ...actionSx, height: 22 }} onClick={() => setLotMove(move)}
-                                startIcon={<QrCode2Outlined sx={{ fontSize: 14 }} />}>
+                                sx={{ ...actionSx, height: 26 }} onClick={() => setLotMove(move)}
+                                startIcon={<QrCode2Outlined sx={{ fontSize: 16 }} />}>
                                 {names.length ? 'Edit' : (product.tracking === 'serial' ? 'Enter serial numbers' : 'Enter lots')}
                               </Button>
                             )}
@@ -861,12 +861,12 @@ export default function TransferForm({
                     </TableCell>
                   )}
                   {!isNew && !isDraft && (
-                    <TableCell sx={{ ...cellSx, color: '#64748B' }}>{MOVE_STATES[move?.state] || move?.state || ''}</TableCell>
+                    <TableCell sx={{ ...cellSx, color: 'var(--text-secondary)' }}>{MOVE_STATES[move?.state] || move?.state || ''}</TableCell>
                   )}
                   <TableCell sx={cellSx}>
                     {editable && (
                       <IconButton size="small" onClick={() => { setForm((prev) => ({ ...prev, moves: prev.moves.filter((_, i) => i !== index) })); setDirty(true); }}>
-                        <DeleteOutline sx={{ fontSize: 16 }} />
+                        <DeleteOutline sx={{ fontSize: 18 }} />
                       </IconButton>
                     )}
                   </TableCell>
@@ -877,13 +877,13 @@ export default function TransferForm({
         </Table>
       </TableContainer>
       {(isNew || isDraft) && canWrite && (
-        <Button size="small" sx={{ ...actionSx, mt: 1 }} startIcon={<AddOutlined sx={{ fontSize: 15 }} />}
+        <Button size="small" sx={{ ...actionSx, mt: 1 }} startIcon={<AddOutlined sx={{ fontSize: 18 }} />}
           onClick={() => { setForm((prev) => ({ ...prev, moves: [...prev.moves, { product_id: '', product_uom_qty: '1', product_uom_id: '' }] })); setDirty(true); }}>
           Add a product
         </Button>
       )}
       {isOpen && missingLots.length > 0 && canWrite && (
-        <Alert severity="warning" sx={{ mt: 1.5, fontSize: '0.7rem' }}
+        <Alert severity="warning" sx={{ mt: 1.5, fontSize: 'var(--font-sm)' }}
           action={(
             <Button size="small" color="inherit" sx={actionSx} onClick={() => setLotMove(missingLots[0])}>
               {incoming ? 'Enter numbers' : 'Choose'}
@@ -895,7 +895,7 @@ export default function TransferForm({
         </Alert>
       )}
       {isOpen && (
-        <Alert severity="info" sx={{ mt: 1.5, fontSize: '0.7rem' }}>
+        <Alert severity="info" sx={{ mt: 1.5, fontSize: 'var(--font-sm)' }}>
           Done is what was really moved (empty: the reserved quantity when validating). Validating less than the demand
           asks for a backorder or cancels the rest, per the inventory settings.
         </Alert>
@@ -904,9 +904,9 @@ export default function TransferForm({
         disabled={isFinished || !canWrite} onChange={(e) => change('note', e.target.value)} {...fieldSx} />
 
       <Dialog open={backorderAsk} onClose={() => setBackorderAsk(false)}>
-        <DialogTitle sx={{ fontSize: '0.9rem', fontWeight: 600 }}>Create a backorder?</DialogTitle>
+        <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 600 }}>Create a backorder?</DialogTitle>
         <DialogContent>
-          <DialogContentText sx={{ fontSize: '0.75rem' }}>
+          <DialogContentText sx={{ fontSize: 'var(--font-base)' }}>
             Some products are not fully done. Create a backorder to process the rest later, or cancel the rest.
           </DialogContentText>
         </DialogContent>

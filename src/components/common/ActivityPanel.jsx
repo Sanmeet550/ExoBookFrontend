@@ -30,8 +30,8 @@ export const ActivityIcon = ({ category, ...props }) => {
   return <Icon {...props} />;
 };
 
-const smallButton = { height: 26, fontSize: '0.6875rem', textTransform: 'none' };
-const fieldProps = { size: 'small', fullWidth: true, InputProps: { sx: { fontSize: '0.75rem' } }, InputLabelProps: { shrink: true, sx: { fontSize: '0.75rem' } } };
+const smallButton = { height: 32, fontSize: 'var(--font-sm)', textTransform: 'none' };
+const fieldProps = { size: 'small', fullWidth: true, InputProps: { sx: { fontSize: 'var(--font-base)' } }, InputLabelProps: { shrink: true, sx: { fontSize: 'var(--font-sm)' } } };
 
 const addDays = (day, days) => {
   const date = new Date(`${day}T00:00:00Z`);
@@ -112,7 +112,7 @@ export function ActivityDialog({ open, onClose, model, recordId, activity = null
   const ready = values && values.activity_type_id && values.date_deadline && values.user_id;
   return (
     <Dialog open={open} onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.9375rem', fontWeight: 700, color: '#262755', pb: 1 }}>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 700, color: 'var(--color-primary)', pb: 1 }}>
         {editing ? 'Edit Activity' : 'Schedule Activity'}
       </DialogTitle>
       <DialogContent sx={{ pt: '8px !important' }}>
@@ -120,22 +120,22 @@ export function ActivityDialog({ open, onClose, model, recordId, activity = null
         {values && (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.75 }}>
             <Box>
-              <Typography sx={{ fontSize: '0.6875rem', color: '#64748B', mb: 0.5 }}>Activity Type</Typography>
+              <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', mb: 0.5 }}>Activity Type</Typography>
               <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
                 {types.map((type) => {
                   const active = Number(values.activity_type_id) === type.id;
                   return (
                     <Button key={type.id} size="small" variant={active ? 'contained' : 'outlined'} onClick={() => pickType(type)}
-                      startIcon={<ActivityIcon category={type.category} sx={{ fontSize: '0.9rem !important' }} />}
-                      sx={{ ...smallButton, height: 28, ...(active
-                        ? { bgcolor: '#714B67', '&:hover': { bgcolor: '#5B3953' } }
-                        : { color: '#475569', borderColor: '#CBD5E1' }) }}>
+                      startIcon={<ActivityIcon category={type.category} sx={{ fontSize: 'var(--font-lg) !important' }} />}
+                      sx={{ ...smallButton, height: 36, ...(active
+                        ? { bgcolor: 'var(--color-primary)', '&:hover': { bgcolor: 'var(--color-primary-dark)' } }
+                        : { color: 'var(--text-body)', borderColor: 'var(--border-strong)' }) }}>
                       {type.name}
                     </Button>
                   );
                 })}
               </Box>
-              {fieldErrors.activity_type_id && <Typography sx={{ fontSize: '0.6875rem', color: 'error.main', mt: 0.5 }}>{fieldErrors.activity_type_id}</Typography>}
+              {fieldErrors.activity_type_id && <Typography sx={{ fontSize: 'var(--font-sm)', color: 'error.main', mt: 0.5 }}>{fieldErrors.activity_type_id}</Typography>}
             </Box>
             <TextField {...fieldProps} label="Summary" placeholder="e.g. Discuss the proposal" value={values.summary}
               onChange={(e) => setValues((prev) => ({ ...prev, summary: e.target.value }))} inputProps={{ maxLength: 255 }} />
@@ -154,13 +154,13 @@ export function ActivityDialog({ open, onClose, model, recordId, activity = null
               onChange={(e) => setValues((prev) => ({ ...prev, note: e.target.value }))} />
           </Box>
         )}
-        {error && <Alert severity="error" sx={{ mt: 1.5, py: 0.25, fontSize: '0.6875rem' }}>{error}</Alert>}
+        {error && <Alert severity="error" sx={{ mt: 1.5, py: 0.75, fontSize: 'var(--font-sm)' }}>{error}</Alert>}
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button size="small" onClick={onClose} disabled={saving} sx={{ ...smallButton, color: '#64748B' }}>Discard</Button>
+        <Button size="small" onClick={onClose} disabled={saving} sx={{ ...smallButton, color: 'var(--text-secondary)' }}>Discard</Button>
         <Button size="small" variant="contained" onClick={save} disabled={!ready || saving}
           startIcon={saving ? <CircularProgress size={12} color="inherit" /> : null}
-          sx={{ ...smallButton, bgcolor: '#262755', '&:hover': { bgcolor: '#1B1C3D' } }}>
+          sx={{ ...smallButton, bgcolor: 'var(--color-primary)', '&:hover': { bgcolor: 'var(--color-primary-dark)' } }}>
           {editing ? 'Save' : 'Schedule'}
         </Button>
       </DialogActions>
@@ -187,50 +187,50 @@ export function ActivityRow({ activity, onDone, onEdit, onCancel, title = null }
   };
 
   return (
-    <Box sx={{ display: 'flex', gap: 1, py: 1, borderBottom: '1px solid #F1F5F9', '&:last-of-type': { borderBottom: 'none' } }}>
+    <Box sx={{ display: 'flex', gap: 1, py: 1, borderBottom: '1px solid var(--bg-subtle)', '&:last-of-type': { borderBottom: 'none' } }}>
       <Box sx={{ width: 26, height: 26, borderRadius: '50%', bgcolor: colors.bg, border: `1px solid ${colors.border}`, flexShrink: 0,
         display: 'flex', alignItems: 'center', justifyContent: 'center', color: colors.color }}>
-        <ActivityIcon category={activity.category} sx={{ fontSize: '0.875rem' }} />
+        <ActivityIcon category={activity.category} sx={{ fontSize: 'var(--font-md)' }} />
       </Box>
       <Box sx={{ flex: 1, minWidth: 0 }}>
         {title}
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75, flexWrap: 'wrap' }}>
           <Tooltip title={formatDate(activity.date_deadline)}>
-            <Typography component="span" sx={{ fontSize: '0.75rem', fontWeight: 700, color: colors.color }}>
+            <Typography component="span" sx={{ fontSize: 'var(--font-base)', fontWeight: 700, color: colors.color }}>
               {deadlineText(activity.date_deadline)}:
             </Typography>
           </Tooltip>
-          <Typography component="span" sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#1E293B' }}>{activity.label}</Typography>
-          <Typography component="span" sx={{ fontSize: '0.6875rem', color: '#64748B' }}>for {activity.user_name}</Typography>
+          <Typography component="span" sx={{ fontSize: 'var(--font-base)', fontWeight: 600, color: 'var(--text-primary)' }}>{activity.label}</Typography>
+          <Typography component="span" sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>for {activity.user_name}</Typography>
           {activity.note && (
-            <Button size="small" onClick={() => setShowNote((v) => !v)} sx={{ ...smallButton, height: 18, p: 0, minWidth: 0, color: '#64748B' }}>
+            <Button size="small" onClick={() => setShowNote((v) => !v)} sx={{ ...smallButton, height: 22, p: 0, minWidth: 0, color: 'var(--text-secondary)' }}>
               {showNote ? 'hide note' : 'note'}
             </Button>
           )}
         </Box>
         {showNote && activity.note && (
-          <Typography sx={{ fontSize: '0.6875rem', color: '#475569', whiteSpace: 'pre-wrap', mt: 0.25 }}>{activity.note}</Typography>
+          <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-body)', whiteSpace: 'pre-wrap', mt: 0.25 }}>{activity.note}</Typography>
         )}
         {feedback === null ? (
           <Box sx={{ display: 'flex', gap: 0.5, mt: 0.25 }}>
-            <Button size="small" startIcon={<CheckCircleOutline sx={{ fontSize: '0.85rem !important' }} />} onClick={() => setFeedback('')}
-              sx={{ ...smallButton, height: 22, color: '#047857', px: 0.75 }}>Mark Done</Button>
-            <Button size="small" startIcon={<EditOutlined sx={{ fontSize: '0.85rem !important' }} />} onClick={() => onEdit(activity)}
-              sx={{ ...smallButton, height: 22, color: '#475569', px: 0.75 }}>Edit</Button>
-            <Button size="small" startIcon={<CloseOutlined sx={{ fontSize: '0.85rem !important' }} />} onClick={() => onCancel(activity)}
-              sx={{ ...smallButton, height: 22, color: '#94A3B8', px: 0.75 }}>Cancel</Button>
+            <Button size="small" startIcon={<CheckCircleOutline sx={{ fontSize: 'var(--font-base) !important' }} />} onClick={() => setFeedback('')}
+              sx={{ ...smallButton, height: 26, color: 'var(--success-text)', px: 0.75 }}>Mark Done</Button>
+            <Button size="small" startIcon={<EditOutlined sx={{ fontSize: 'var(--font-base) !important' }} />} onClick={() => onEdit(activity)}
+              sx={{ ...smallButton, height: 26, color: 'var(--text-body)', px: 0.75 }}>Edit</Button>
+            <Button size="small" startIcon={<CloseOutlined sx={{ fontSize: 'var(--font-base) !important' }} />} onClick={() => onCancel(activity)}
+              sx={{ ...smallButton, height: 26, color: 'var(--text-muted)', px: 0.75 }}>Cancel</Button>
           </Box>
         ) : (
           <Box sx={{ mt: 0.75 }}>
             <TextField size="small" fullWidth multiline minRows={2} autoFocus placeholder="Write feedback (optional)"
               value={feedback} onChange={(e) => setFeedback(e.target.value)} disabled={busy}
-              InputProps={{ sx: { fontSize: '0.75rem' } }} />
+              InputProps={{ sx: { fontSize: 'var(--font-base)' } }} />
             <Box sx={{ display: 'flex', gap: 0.75, mt: 0.75 }}>
               <Button size="small" variant="contained" disabled={busy} onClick={() => finish(false)}
-                sx={{ ...smallButton, bgcolor: '#262755', '&:hover': { bgcolor: '#1B1C3D' } }}>Done</Button>
+                sx={{ ...smallButton, bgcolor: 'var(--color-primary)', '&:hover': { bgcolor: 'var(--color-primary-dark)' } }}>Done</Button>
               <Button size="small" variant="outlined" disabled={busy} onClick={() => finish(true)}
-                sx={{ ...smallButton, color: '#262755', borderColor: '#CBD5E1' }}>Done &amp; Schedule Next</Button>
-              <Button size="small" disabled={busy} onClick={() => setFeedback(null)} sx={{ ...smallButton, color: '#64748B' }}>Discard</Button>
+                sx={{ ...smallButton, color: 'var(--color-primary)', borderColor: 'var(--border-strong)' }}>Done &amp; Schedule Next</Button>
+              <Button size="small" disabled={busy} onClick={() => setFeedback(null)} sx={{ ...smallButton, color: 'var(--text-secondary)' }}>Discard</Button>
             </Box>
           </Box>
         )}
@@ -293,8 +293,8 @@ export default function ActivityPanel({ model, recordId, refreshKey = null, onTi
   return (
     <>
       {activities.length > 0 && (
-        <Box sx={{ mt: 1.5, px: 1.25, py: 0.5, border: '1px solid #E2E8F0', borderRadius: '6px', bgcolor: '#FCFCFD' }}>
-          <Typography sx={{ fontSize: '0.6875rem', fontWeight: 700, color: '#475569', pt: 0.75, textTransform: 'uppercase', letterSpacing: 0.3 }}>
+        <Box sx={{ mt: 1.5, px: 1.25, py: 0.5, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', bgcolor: 'var(--bg-app)' }}>
+          <Typography sx={{ fontSize: 'var(--font-sm)', fontWeight: 700, color: 'var(--text-body)', pt: 0.75, textTransform: 'none', letterSpacing: 'normal' }}>
             Planned activities ({activities.length}){overdue > 0 && <Box component="span" sx={{ color: STATE_COLORS.overdue.color, ml: 0.75 }}>· {overdue} overdue</Box>}
           </Typography>
           {activities.map((activity) => (
@@ -303,7 +303,7 @@ export default function ActivityPanel({ model, recordId, refreshKey = null, onTi
           ))}
         </Box>
       )}
-      {error && <Alert severity="error" sx={{ mt: 1, py: 0.25, fontSize: '0.6875rem' }} onClose={() => setError(null)}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ mt: 1, py: 0.75, fontSize: 'var(--font-sm)' }} onClose={() => setError(null)}>{error}</Alert>}
       <ActivityDialog open={Boolean(dialog)} onClose={() => setDialog(null)} model={model} recordId={recordId}
         activity={dialog?.activity || null} initialCategory={dialog?.category || null} onSaved={load} />
     </>

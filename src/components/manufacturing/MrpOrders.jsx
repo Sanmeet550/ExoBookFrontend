@@ -3,7 +3,7 @@ import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress, MenuItem, Stack, Tab, Table, TableBody, TableCell,
   TableHead, TableRow, Tabs, TextField, Typography,
 } from '@mui/material';
-import { WorkflowBar, useWorkflow } from '../common';
+import { EmptyState, PageHeader, WorkflowBar, useWorkflow } from '../common';
 import { stateLabel } from '../common/workflowShared';
 import { SimpleScreen } from '../inventory/StockConfiguration';
 import { ActionDialog } from '../inventory/Valuation';
@@ -62,7 +62,7 @@ const dateTimeField = (name, label, extra = {}) => ({
   render: ({ value, onChange }) => (
     <TextField fullWidth size="small" type="datetime-local" label={label} value={toDateTimeInputValue(value)}
       onChange={(e) => onChange(name, fromDateTimeInputValue(e.target.value))}
-      InputLabelProps={{ shrink: true, sx: { fontSize: '0.6875rem' } }} InputProps={{ sx: { fontSize: '0.6875rem' } }} />
+      InputLabelProps={{ shrink: true, sx: { fontSize: 'var(--font-sm)' } }} InputProps={{ sx: { fontSize: 'var(--font-base)' } }} />
   ),
 });
 
@@ -79,7 +79,7 @@ export function WorkorderControls({ order, productionState, losses, onChanged, l
   const [dialog, setDialog] = useState(null);
   const [values, setValues] = useState({});
   const [error, setError] = useState(null);
-  const sx = large ? { ...actionSx, height: 44, minWidth: 110, fontSize: '0.875rem' } : actionSx;
+  const sx = large ? { ...actionSx, height: 44, minWidth: 110, fontSize: 'var(--font-md)' } : actionSx;
   const run = async (name, call) => {
     setBusy(name);
     setError(null);
@@ -102,11 +102,11 @@ export function WorkorderControls({ order, productionState, losses, onChanged, l
   );
   return (
     <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-      <Typography sx={{ fontFamily: 'monospace', fontSize: large ? '1.25rem' : '0.8125rem', minWidth: large ? 110 : 70,
+      <Typography sx={{ fontFamily: 'monospace', fontSize: large ? 'var(--font-3xl)' : 'var(--font-base)', minWidth: large ? 110 : 70,
         color: order.is_running ? 'success.main' : order.is_blocked ? 'error.main' : 'text.secondary' }}>
         {formatClock(liveMinutes(order, now))}
       </Typography>
-      {order.is_blocked && <Chip size="small" color="error" label="Blocked" sx={{ height: 20, fontSize: '0.625rem' }} />}
+      {order.is_blocked && <Chip size="small" color="error" label="Blocked" sx={{ height: 24, fontSize: 'var(--font-xs)' }} />}
       {button('start', order.is_blocked || Number(order.duration) > 0 ? 'Resume' : 'Start',
         () => run('start', () => workorderService.start(order.id)), 'contained')}
       {button('pause', 'Pause', () => run('pause', () => workorderService.pause(order.id)))}
@@ -120,7 +120,7 @@ export function WorkorderControls({ order, productionState, losses, onChanged, l
           onSubmit={() => run('block', () => workorderService.block(order.id, Number(values.loss_id), values.description))}>
           <TextField select size="small" label="Reason" value={values.loss_id ?? ''}
             onChange={(e) => setValues((v) => ({ ...v, loss_id: e.target.value }))}>
-            {losses.map((l) => <MenuItem key={l.id} value={l.id} sx={{ fontSize: '0.75rem' }}>{l.name}</MenuItem>)}
+            {losses.map((l) => <MenuItem key={l.id} value={l.id} sx={{ fontSize: 'var(--font-base)' }}>{l.name}</MenuItem>)}
           </TextField>
           <TextField size="small" label="Note (optional)" value={values.description || ''} multiline minRows={2}
             onChange={(e) => setValues((v) => ({ ...v, description: e.target.value }))} />
@@ -129,7 +129,7 @@ export function WorkorderControls({ order, productionState, losses, onChanged, l
       {dialog === 'finish' && (
         <ActionDialog open title={`Finish ${order.name}`} submitLabel="Finish" busy={Boolean(busy)} error={error}
           onClose={() => setDialog(null)} onSubmit={() => run('finish', () => workorderService.finish(order.id, values.qty))}>
-          <Typography sx={{ fontSize: '0.75rem' }}>
+          <Typography sx={{ fontSize: 'var(--font-base)' }}>
             The timer stops; the next operations that wait for this one become ready.
           </Typography>
           <TextField size="small" type="number" label="Quantity produced" value={values.qty}
@@ -161,11 +161,11 @@ function WorkordersTab({ production, onChanged }) {
       .catch((err) => setError(errorText(err, 'The work orders could not be loaded.')));
   }, [production.id]);
   useEffect(() => { load(); }, [load, production.updated_at]);
-  if (error) return <Alert severity="error" sx={{ fontSize: '0.75rem' }}>{error}</Alert>;
+  if (error) return <Alert severity="error" sx={{ fontSize: 'var(--font-base)' }}>{error}</Alert>;
   if (!orders) return <CircularProgress size={16} />;
   if (!orders.length) {
     return (
-      <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
+      <Typography sx={{ fontSize: 'var(--font-base)', color: 'text.secondary' }}>
         {production.state === 'draft'
           ? 'The work orders are created from the routing of the bill of materials when the order is confirmed.'
           : 'No work orders: the bill of materials has no routing.'}
@@ -195,7 +195,7 @@ function WorkordersTab({ production, onChanged }) {
               <TableCell sx={{ ...cellSx, whiteSpace: 'nowrap' }}>{formatDateTime(o.date_start, '—')}</TableCell>
               <TableCell sx={{ ...cellSx, whiteSpace: 'nowrap' }}>{formatMinutes(o.duration_expected)}</TableCell>
               <TableCell sx={{ ...cellSx, whiteSpace: 'nowrap' }}>{formatMinutes(o.duration)}</TableCell>
-              <TableCell sx={{ ...cellSx, whiteSpace: 'nowrap' }}><Chip size="small" label={stateLabel(flow, o.state)} sx={{ height: 20, fontSize: '0.625rem' }} /></TableCell>
+              <TableCell sx={{ ...cellSx, whiteSpace: 'nowrap' }}><Chip size="small" label={stateLabel(flow, o.state)} sx={{ height: 24, fontSize: 'var(--font-xs)' }} /></TableCell>
               <TableCell sx={cellSx}>
                 <WorkorderControls order={o} productionState={production.state} losses={losses} onChanged={changed} />
               </TableCell>
@@ -216,9 +216,9 @@ function BomPreview({ production }) {
       .then((result) => setRows(result.components))
       .catch((err) => setError(errorText(err, 'The components could not be computed.')));
   }, [production.bom_id, production.product_qty, production.product_uom_id]);
-  if (error) return <Alert severity="error" sx={{ fontSize: '0.75rem' }}>{error}</Alert>;
+  if (error) return <Alert severity="error" sx={{ fontSize: 'var(--font-base)' }}>{error}</Alert>;
   if (!rows) return <CircularProgress size={16} />;
-  if (!rows.length) return <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>No bill of materials.</Typography>;
+  if (!rows.length) return <Typography sx={{ fontSize: 'var(--font-base)', color: 'text.secondary' }}>No bill of materials.</Typography>;
   return (
     <>
       <Table size="small">
@@ -236,7 +236,7 @@ function BomPreview({ production }) {
           ))}
         </TableBody>
       </Table>
-      <Typography sx={{ fontSize: '0.6875rem', color: 'text.secondary', mt: 0.5 }}>
+      <Typography sx={{ fontSize: 'var(--font-sm)', color: 'text.secondary', mt: 0.5 }}>
         Quantities from the bill of materials for this order (kits replaced by their components, scrap allowance
         included). Confirming the order creates their stock moves and reserves what is in stock.
       </Typography>
@@ -253,7 +253,7 @@ function MovesTable({ title, rows, done, made = false }) {
   if (!rows.length) return null;
   return (
     <>
-      <Typography sx={{ fontSize: '0.75rem', fontWeight: 600, mt: 1 }}>{title}</Typography>
+      <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, mt: 1 }}>{title}</Typography>
       <Table size="small">
         <TableHead>
           <TableRow>
@@ -294,22 +294,22 @@ function ComponentsTab({ production }) {
     return () => { alive = false; };
   }, [draft, production]);   // a new record object after every action (Check Availability changes moves only)
   if (draft) return <BomPreview production={production} />;
-  if (error) return <Alert severity="error" sx={{ fontSize: '0.75rem' }}>{error}</Alert>;
+  if (error) return <Alert severity="error" sx={{ fontSize: 'var(--font-base)' }}>{error}</Alert>;
   if (!data) return <CircularProgress size={16} />;
   const availability = AVAILABILITY[data.availability];
   const done = production.state === 'done';
   return (
     <>
       {!done && production.state !== 'cancel' && availability && (
-        <Chip size="small" color={availability.color} label={availability.label} sx={{ fontSize: '0.6875rem', mb: 0.5 }} />
+        <Chip size="small" color={availability.color} label={availability.label} sx={{ fontSize: 'var(--font-sm)', mb: 0.5 }} />
       )}
       {!data.components.length && !data.products.length && (
-        <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>No stock moves.</Typography>
+        <Typography sx={{ fontSize: 'var(--font-base)', color: 'text.secondary' }}>No stock moves.</Typography>
       )}
       <MovesTable title="Components" rows={data.components} done={done} />
       <MovesTable title="Products" rows={data.products} done={done} made />
       {data.pickings.length > 0 && (
-        <Typography sx={{ fontSize: '0.6875rem', color: 'text.secondary', mt: 1 }}>
+        <Typography sx={{ fontSize: 'var(--font-sm)', color: 'text.secondary', mt: 1 }}>
           Transfers: {data.pickings.map((p) => `${p.name} (${MOVE_STATES[p.state] || p.state})`).join(', ')}
         </Typography>
       )}
@@ -357,8 +357,8 @@ function ProduceDialog({ production, onClose, onDone }) {
             inputProps={{ min: 0, step: 'any' }} onChange={(e) => set('qty', e.target.value)} />
           {partial && (
             <TextField {...field} select label="The rest" value={values.backorder} onChange={(e) => set('backorder', e.target.value)}>
-              <MenuItem value="yes" sx={{ fontSize: '0.75rem' }}>Create a backorder for {fmtQty(ordered - Number(values.qty))}</MenuItem>
-              <MenuItem value="no" sx={{ fontSize: '0.75rem' }}>No backorder: the rest is not made</MenuItem>
+              <MenuItem value="yes" sx={{ fontSize: 'var(--font-base)' }}>Create a backorder for {fmtQty(ordered - Number(values.qty))}</MenuItem>
+              <MenuItem value="no" sx={{ fontSize: 'var(--font-base)' }}>No backorder: the rest is not made</MenuItem>
             </TextField>
           )}
           {product?.tracking === 'lot' && (
@@ -397,10 +397,10 @@ function ProduceDialog({ production, onClose, onDone }) {
               </TableBody>
             </Table>
           )}
-          <Typography sx={{ fontSize: '0.6875rem', color: 'text.secondary' }}>
+          <Typography sx={{ fontSize: 'var(--font-sm)', color: 'text.secondary' }}>
             Empty: the planned quantity. Reserved lots are consumed first. Open work orders are finished with the order.
           </Typography>
-          {warning && <Alert severity="warning" sx={{ fontSize: '0.75rem' }}>{warning}</Alert>}
+          {warning && <Alert severity="warning" sx={{ fontSize: 'var(--font-base)' }}>{warning}</Alert>}
         </>
       )}
     </ActionDialog>
@@ -412,8 +412,8 @@ function ProductionPanel({ production, reload }) {
   const quality = can('quality_check', 'read') && isInstalled('quality');
   const [tab, setTab] = useState(production.state === 'draft' ? 1 : 0);
   return (
-    <Box sx={{ mt: 2, border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ minHeight: 32, mb: 1, '& .MuiTab-root': { minHeight: 32, fontSize: '0.75rem', textTransform: 'none' } }}>
+    <Box sx={{ mt: 2, border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 2 }}>
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ minHeight: 44, mb: 1, '& .MuiTab-root': { minHeight: 44, fontSize: 'var(--font-base)', textTransform: 'none' } }}>
         <Tab label="Work Orders" />
         <Tab label="Components" />
         <Tab label="Cost Analysis" />
@@ -584,7 +584,7 @@ export function ManufacturingOrders({ subcontracted = false }) {
 function TimeLog({ order }) {
   const [rows, setRows] = useState([]);
   useEffect(() => { workorderService.time(order.id).then(setRows).catch(() => setRows([])); }, [order.id, order.updated_at]);
-  if (!rows.length) return <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>No time tracked yet.</Typography>;
+  if (!rows.length) return <Typography sx={{ fontSize: 'var(--font-base)', color: 'text.secondary' }}>No time tracked yet.</Typography>;
   return (
     <Table size="small">
       <TableHead>
@@ -608,10 +608,10 @@ function TimeLog({ order }) {
 function WorkorderPanel({ order, setRecord, productionState }) {
   const losses = useLosses();
   return (
-    <Box sx={{ mt: 2, border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
-      <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, mb: 1 }}>Timer</Typography>
+    <Box sx={{ mt: 2, border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 2 }}>
+      <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, mb: 1 }}>Timer</Typography>
       <WorkorderControls order={order} productionState={productionState} losses={losses} onChanged={setRecord} />
-      <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, mt: 2, mb: 0.5 }}>Time Log</Typography>
+      <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, mt: 2, mb: 0.5 }}>Time Log</Typography>
       <TimeLog order={order} />
     </Box>
   );
@@ -728,38 +728,40 @@ export function ShopFloor() {
   }, [load]);
   const waiting = useMemo(() => (orders || []).length, [orders]);
   return (
-    <Box sx={{ p: 2 }}>
-      <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 2 }} flexWrap="wrap" useFlexGap>
-        <Typography sx={{ fontSize: '1.125rem', fontWeight: 700 }}>Shop Floor</Typography>
-        <TextField select size="small" label="Work Center" value={center} sx={{ minWidth: 240 }}
-          onChange={(e) => { setOrders(null); setCenter(e.target.value); }}>
-          {(centers || []).map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
-        </TextField>
-        <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
-          {orders ? `${waiting} work order${waiting === 1 ? '' : 's'} to do` : ''}
-        </Typography>
-        <Button size="small" sx={actionSx} onClick={load}>Refresh</Button>
-      </Stack>
-      {error && <Alert severity="error" sx={{ mb: 2, fontSize: '0.75rem' }}>{error}</Alert>}
+    <Box>
+      <PageHeader
+        title="Shop Floor"
+        subtitle={orders ? `${waiting} work order${waiting === 1 ? '' : 's'} to do` : ''}
+        actions={(
+          <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 1.5, flexWrap: 'wrap' }}>
+            <TextField select size="small" label="Work Center" value={center} sx={{ minWidth: 240 }}
+              onChange={(e) => { setOrders(null); setCenter(e.target.value); }}>
+              {(centers || []).map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+            </TextField>
+            <Button variant="outlined" sx={{ height: 40 }} onClick={load}>Refresh</Button>
+          </Box>
+        )}
+      />
+      {error && <Alert severity="error" sx={{ mb: 2, fontSize: 'var(--font-base)' }}>{error}</Alert>}
       {centers && !centers.length && !error && (
-        <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>No work centers: create one in Manufacturing › Work Centers.</Typography>
+        <Card sx={{ gridColumn: '1 / -1' }}><EmptyState title="No work centers: create one in Manufacturing › Work Centers." /></Card>
       )}
       {orders === null ? <CircularProgress size={20} /> : (
         <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))' }}>
           {orders.map((o) => (
-            <Card key={o.id} variant="outlined" sx={{ borderColor: o.is_running ? 'success.main' : o.is_blocked ? 'error.main' : 'divider', borderWidth: 2 }}>
+            <Card key={o.id} variant="outlined" sx={{ borderColor: o.is_running ? 'success.main' : o.is_blocked ? 'error.main' : 'divider', borderWidth: 2, borderRadius: 'var(--radius-lg)' }}>
               <CardContent>
                 <Stack direction="row" justifyContent="space-between" alignItems="baseline">
-                  <Typography sx={{ fontSize: '1rem', fontWeight: 700 }}>{o.name}</Typography>
-                  <Chip size="small" label={stateLabel(flow, o.state)} sx={{ fontSize: '0.6875rem' }} />
+                  <Typography sx={{ fontSize: 'var(--font-lg)', fontWeight: 700 }}>{o.name}</Typography>
+                  <Chip size="small" label={stateLabel(flow, o.state)} sx={{ fontSize: 'var(--font-sm)' }} />
                 </Stack>
-                <Typography sx={{ fontSize: '0.875rem' }}>{o.production_name} · {o.product_name}</Typography>
-                <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary', mb: 1.5 }}>
+                <Typography sx={{ fontSize: 'var(--font-md)' }}>{o.production_name} · {o.product_name}</Typography>
+                <Typography sx={{ fontSize: 'var(--font-base)', color: 'text.secondary', mb: 2 }}>
                   {fmtQty(o.qty_production)} to make · expected {formatMinutes(o.duration_expected)}
                   {o.date_start ? ` · planned ${formatDateTime(o.date_start)}` : ''}
                 </Typography>
                 {o.instructions && (
-                  <Alert severity="info" icon={false} sx={{ fontSize: '0.75rem', mb: 1.5, whiteSpace: 'pre-wrap' }}>{o.instructions}</Alert>
+                  <Alert severity="info" icon={false} sx={{ fontSize: 'var(--font-base)', mb: 2, whiteSpace: 'pre-wrap' }}>{o.instructions}</Alert>
                 )}
                 <WorkorderControls large order={o} losses={losses}
                   onChanged={(updated) => { setOrders((rows) => rows.map((r) => (r.id === updated.id ? updated : r))); load(); }} />
@@ -767,7 +769,7 @@ export function ShopFloor() {
             </Card>
           ))}
           {orders.length === 0 && center && (
-            <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>Nothing to do on this work center.</Typography>
+            <Card sx={{ gridColumn: '1 / -1' }}><EmptyState title="Nothing to do on this work center." /></Card>
           )}
         </Box>
       )}

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert, Box, Chip, CircularProgress, Link, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
+  Alert, Box, Card, Chip, CircularProgress, Link, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
+import { EmptyState, FilterBar, LoadingState, PageHeader } from '../common/ui';
 import { cellSx, errorText, fmtQty, headCellSx } from '../inventory/stockShared';
 import { moneyOf } from '../accounting/documentLines';
 import { costingService, productionService } from '../../services/resources/mrpService';
@@ -14,7 +15,7 @@ import { costRows } from './mrpShared';
  * manufacturing order and Manufacturing > Reporting > Production Costs.
  */
 const money = moneyOf('', 2);
-const smallSx = { fontSize: '0.75rem' };
+const smallSx = { fontSize: 'var(--font-base)' };
 const KIND_LABELS = { labour: 'Labour', workcenter: 'Work Center', overhead: 'Overhead', subcontract: 'Subcontracting',
   variance: 'Variance' };
 const signed = (value) => (value === null || value === undefined ? '' : `${Number(value) > 0 ? '+' : ''}${money(value)}`);
@@ -79,15 +80,15 @@ export function CostAnalysis({ production }) {
             ['Unit cost', actual.unit_cost === null ? '—' : money(actual.unit_cost)],
             ['Variance', signed(actual.variance)], ['Work in Progress left', money(actual.wip_balance)]].map(([label, value]) => (
             <Box key={label}>
-              <Typography sx={{ fontSize: '0.6875rem', color: 'text.secondary' }}>{label}</Typography>
-              <Typography sx={{ fontSize: '0.875rem', fontWeight: 600 }}>{value}</Typography>
+              <Typography sx={{ fontSize: 'var(--font-sm)', color: 'text.secondary' }}>{label}</Typography>
+              <Typography sx={{ fontSize: 'var(--font-md)', fontWeight: 600 }}>{value}</Typography>
             </Box>
           ))}
         </Stack>
       )}
       {data.lines.length > 0 && (
         <>
-          <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, mb: 0.5 }}>Cost lines</Typography>
+          <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, mb: 0.5 }}>Cost lines</Typography>
           <Table size="small" sx={{ mb: 2 }}>
             <TableHead>
               <TableRow>
@@ -110,7 +111,7 @@ export function CostAnalysis({ production }) {
       )}
       {data.entries.length > 0 && (
         <>
-          <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, mb: 0.5 }}>Journal entries</Typography>
+          <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, mb: 0.5 }}>Journal entries</Typography>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -159,14 +160,18 @@ export function ProductionCosts() {
     ['wip_balance', 'WIP Left']];
   const unreconciled = (rows || []).filter((r) => !r.reconciled).length;
   return (
-    <Box sx={{ p: 2 }}>
-      <Typography sx={{ fontSize: '1.125rem', fontWeight: 700 }}>Production Costs</Typography>
-      <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary', mb: 1.5 }}>
-        Manufacturing orders done in the period: what they cost (components, labour, work centers, overhead) and where
-        it went (the products made, by-products, the production variance). An order reconciles when its cost equals
-        what it made plus its variance and nothing is left in Work in Progress.
-      </Typography>
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.5 }}>
+    <Box>
+      <PageHeader
+        title="Production Costs"
+        subtitle={(
+          <>
+            Manufacturing orders done in the period: what they cost (components, labour, work centers, overhead) and where
+            it went (the products made, by-products, the production variance). An order reconciles when its cost equals
+            what it made plus its variance and nothing is left in Work in Progress.
+          </>
+        )}
+      />
+      <FilterBar>
         {[['date_from', 'From'], ['date_to', 'To']].map(([field, label]) => (
           <TextField key={field} size="small" type="date" label={label} value={range[field]} InputLabelProps={{ shrink: true }}
             onChange={(e) => e.target.value && setRange((r) => ({ ...r, [field]: e.target.value }))} />
@@ -175,12 +180,12 @@ export function ProductionCosts() {
           <Chip size="small" color={unreconciled ? 'error' : 'success'} variant="outlined"
             label={unreconciled ? `${unreconciled} order(s) do not reconcile` : 'Every order reconciles'} />
         )}
-      </Stack>
+      </FilterBar>
       {error && <Alert severity="error" sx={{ ...smallSx, mb: 1 }}>{error}</Alert>}
-      {!rows ? (!error && <CircularProgress size={18} />) : !rows.length ? (
-        <Typography sx={{ ...smallSx, color: 'text.secondary' }}>No manufacturing order was done in the period.</Typography>
+      {!rows ? (!error && <LoadingState />) : !rows.length ? (
+        <Card><EmptyState title="No manufacturing order was done in the period." /></Card>
       ) : (
-        <Box sx={{ overflowX: 'auto' }}>
+        <Card sx={{ overflowX: 'auto' }}>
           <Table size="small" sx={{ '& td, & th': { whiteSpace: 'nowrap' } }}>
             <TableHead>
               <TableRow>
@@ -203,8 +208,8 @@ export function ProductionCosts() {
                     <TableCell key={key} align="right" sx={cellSx}>{key === 'variance' ? signed(r[key]) : money(r[key])}</TableCell>
                   ))}
                   <TableCell sx={cellSx}>
-                    {r.reconciled ? <Chip size="small" color="success" variant="outlined" label="Yes" sx={{ fontSize: '0.6875rem' }} />
-                      : <Chip size="small" color="error" label={`Off by ${money(r.difference)}`} sx={{ fontSize: '0.6875rem' }} />}
+                    {r.reconciled ? <Chip size="small" color="success" variant="outlined" label="Yes" sx={{ fontSize: 'var(--font-sm)' }} />
+                      : <Chip size="small" color="error" label={`Off by ${money(r.difference)}`} sx={{ fontSize: 'var(--font-sm)' }} />}
                   </TableCell>
                 </TableRow>
               ))}
@@ -219,7 +224,7 @@ export function ProductionCosts() {
               </TableRow>
             </TableBody>
           </Table>
-        </Box>
+        </Card>
       )}
     </Box>
   );

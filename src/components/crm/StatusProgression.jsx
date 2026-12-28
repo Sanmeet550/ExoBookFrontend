@@ -49,10 +49,10 @@ export default function StatusProgression({
         position: 'relative',
         display: 'inline-flex',
         flexDirection: 'column',
-        bgcolor: '#FFFFFF',
-        border: '1px solid #E2E8F0',
-        borderRadius: '6px',
-        boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
+        bgcolor: 'var(--bg-card)',
+        border: '1px solid var(--border-color)',
+        borderRadius: 'var(--radius-md)',
+        boxShadow: 'var(--shadow-sm)',
         maxWidth: '100%',
         overflow: 'hidden',
       }}
@@ -68,7 +68,7 @@ export default function StatusProgression({
           px: '4px',
           gap: 0.5,
           '&::-webkit-scrollbar': { height: 3 },
-          '&::-webkit-scrollbar-thumb': { bgcolor: '#CBD5E1', borderRadius: 2 },
+          '&::-webkit-scrollbar-thumb': { bgcolor: 'var(--border-strong)', borderRadius: 2 },
         }}
       >
         {stages.map((stage, idx) => {
@@ -80,19 +80,19 @@ export default function StatusProgression({
 
           // Colors & styling based on state
           let bg = 'transparent';
-          let textColor = '#64748B';
+          let textColor = 'var(--text-secondary)';
           let fontWeight = 500;
-          let hoverBg = '#F1F5F9';
+          let hoverBg = 'var(--bg-subtle)';
 
           if (isActive) {
-            bg = '#262755';
-            textColor = '#FFFFFF';
-            fontWeight = 700;
-            hoverBg = '#262755';
-          } else if (isCompleted) {
-            textColor = '#334155';
+            bg = 'var(--color-primary)';
+            textColor = 'var(--text-inverse)';
             fontWeight = 600;
-            hoverBg = '#F1F5F9';
+            hoverBg = 'var(--color-primary)';
+          } else if (isCompleted) {
+            textColor = 'var(--text-body)';
+            fontWeight = 600;
+            hoverBg = 'var(--bg-subtle)';
           }
 
           return (
@@ -101,8 +101,8 @@ export default function StatusProgression({
               {idx > 0 && (
                 <ChevronIcon
                   sx={{
-                    fontSize: 14,
-                    color: isCompleted || isActive ? '#94A3B8' : '#CBD5E1',
+                    fontSize: 16,
+                    color: isCompleted || isActive ? 'var(--text-muted)' : 'var(--border-strong)',
                     mx: -0.25,
                     flexShrink: 0,
                     transition: 'color 0.15s ease',
@@ -138,30 +138,26 @@ export default function StatusProgression({
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: 0.6,
-                      height: 26,
+                      height: 32,
                       px: 1.25,
-                      borderRadius: '4px',
+                      borderRadius: 'var(--radius-sm)',
                       border: 'none',
                       bgcolor: bg,
                       color: textColor,
                       cursor: isClickable ? 'pointer' : 'default',
                       userSelect: 'none',
                       boxShadow: isActive
-                        ? '0 1px 3px rgba(38, 39, 85, 0.25)'
+                        ? 'var(--shadow-sm)'
                         : 'none',
                       transition:
                         'background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.1s ease',
                       pointerEvents: disabled || loading ? 'none' : 'auto',
                       '&:hover': {
                         bgcolor: isClickable ? hoverBg : bg,
-                        color: isClickable ? '#0F172A' : textColor,
-                        transform: isClickable ? 'translateY(-1px)' : 'none',
-                      },
-                      '&:active': {
-                        transform: isClickable ? 'translateY(0)' : 'none',
+                        color: isClickable ? 'var(--text-primary)' : textColor,
                       },
                       '&:focus-visible': {
-                        outline: '2px solid #262755',
+                        outline: '2px solid var(--color-primary)',
                         outlineOffset: 1,
                       },
                       '&:disabled': {
@@ -174,7 +170,7 @@ export default function StatusProgression({
                     {isUpdating ? (
                       <CircularProgress
                         size={11}
-                        sx={{ color: '#FFFFFF', flexShrink: 0 }}
+                        sx={{ color: 'var(--text-inverse)', flexShrink: 0 }}
                       />
                     ) : isActive ? (
                       <Box
@@ -182,16 +178,15 @@ export default function StatusProgression({
                           width: 6,
                           height: 6,
                           borderRadius: '50%',
-                          bgcolor: '#4ADE80',
-                          boxShadow: '0 0 5px rgba(74, 222, 128, 0.8)',
+                          bgcolor: 'var(--color-secondary)',
                           flexShrink: 0,
                         }}
                       />
                     ) : isCompleted ? (
                       <CheckIcon
                         sx={{
-                          fontSize: 12,
-                          color: '#10B981',
+                          fontSize: 14,
+                          color: 'var(--success-text)',
                           flexShrink: 0,
                           strokeWidth: 1,
                         }}
@@ -202,7 +197,7 @@ export default function StatusProgression({
                           width: 5,
                           height: 5,
                           borderRadius: '50%',
-                          bgcolor: '#CBD5E1',
+                          bgcolor: 'var(--border-strong)',
                           flexShrink: 0,
                         }}
                       />
@@ -212,12 +207,12 @@ export default function StatusProgression({
                     {isWon && !isUpdating && (
                       <TrophyIcon
                         sx={{
-                          fontSize: '0.8125rem',
+                          fontSize: 'var(--font-base)',
                           color: isActive
-                            ? '#FCD34D'
+                            ? 'var(--color-secondary)'
                             : isCompleted
-                            ? '#D97706'
-                            : '#94A3B8',
+                            ? 'var(--warning-text)'
+                            : 'var(--text-muted)',
                           flexShrink: 0,
                         }}
                       />
@@ -227,10 +222,10 @@ export default function StatusProgression({
                     <Typography
                       component="span"
                       sx={{
-                        fontSize: '0.75rem',
+                        fontSize: 'var(--font-base)',
                         fontWeight: fontWeight,
                         whiteSpace: 'nowrap',
-                        letterSpacing: '0.01em',
+                        letterSpacing: 'normal',
                         lineHeight: 1,
                       }}
                     >
@@ -248,7 +243,7 @@ export default function StatusProgression({
       <Box
         sx={{
           height: 2.5,
-          bgcolor: '#F1F5F9',
+          bgcolor: 'var(--bg-subtle)',
           width: '100%',
           overflow: 'hidden',
         }}
@@ -257,10 +252,8 @@ export default function StatusProgression({
           sx={{
             height: '100%',
             width: `${progressPercent}%`,
-            bgcolor: '#262755',
+            bgcolor: 'var(--color-primary)',
             transition: 'width 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
-            backgroundImage:
-              'linear-gradient(90deg, #37397b 0%, #262755 70%, #fdd53d 100%)',
           }}
         />
       </Box>

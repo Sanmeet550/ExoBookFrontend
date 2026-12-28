@@ -11,8 +11,8 @@ export default function CornerRibbon({ label, color, title, wide = false }) {
       <Tooltip title={title || label}>
         <Box sx={{
           position: 'absolute', top: wide ? 38 : 26, right: wide ? -46 : -34, width: wide ? 210 : 160, transform: 'rotate(45deg)',
-          textAlign: 'center', bgcolor: color, color: '#FFF', fontSize: wide ? '0.65rem' : '0.72rem', fontWeight: 800,
-          letterSpacing: wide ? '0.06em' : '0.12em', py: 0.4, boxShadow: '0 1px 3px rgba(0,0,0,0.2)', pointerEvents: 'auto',
+          textAlign: 'center', bgcolor: color, color: 'var(--text-inverse)', fontSize: 'var(--font-xs)', fontWeight: 700,
+          letterSpacing: wide ? 'normal' : '0.06em', py: 0.4, boxShadow: 'var(--shadow-sm)', pointerEvents: 'auto',
         }}>
           {label}
         </Box>

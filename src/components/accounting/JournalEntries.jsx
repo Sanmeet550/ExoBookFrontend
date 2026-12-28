@@ -59,7 +59,7 @@ const listConfig = {
   ],
 };
 
-const fieldSx = { InputProps: { sx: { fontSize: '0.75rem' } }, InputLabelProps: { shrink: true, sx: { fontSize: '0.75rem' } } };
+const fieldSx = { InputProps: { sx: { fontSize: 'var(--font-base)' } }, InputLabelProps: { shrink: true, sx: { fontSize: 'var(--font-sm)' } } };
 const emptyLine = () => ({ account_id: null, partner_id: null, name: '', debit: '', credit: '', currency_id: null, amount_currency: '' });
 const plain = (value) => fmtQty(value).replace(/,/g, '');
 const headerOf = (r, defaultJournal) => ({
@@ -96,10 +96,10 @@ function ReverseDialog({ open, entry, onClose, onDone }) {
   };
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>Reverse {entry?.name}</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 600 }}>Reverse {entry?.name}</DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
-        {error && <Alert severity="error" sx={{ fontSize: '0.75rem' }}>{error}</Alert>}
-        <Typography sx={{ fontSize: '0.75rem', color: '#475569' }}>
+        {error && <Alert severity="error" sx={{ fontSize: 'var(--font-base)' }}>{error}</Alert>}
+        <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-body)' }}>
           A new posted entry swaps every debit and credit. The original entry stays as it is.
         </Typography>
         <TextField label="Reversal Date" type="date" size="small" value={day} onChange={(e) => setDay(e.target.value)} {...fieldSx} />
@@ -239,24 +239,24 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
     <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', alignItems: 'center' }}>
       {editable && can('account_move', 'validate') && (
         <Button size="small" variant="contained" sx={actionSx} disabled={Boolean(busy)}
-          startIcon={busy === 'post' ? <CircularProgress size={12} /> : <PublishOutlined sx={{ fontSize: 15 }} />}
+          startIcon={busy === 'post' ? <CircularProgress size={12} /> : <PublishOutlined sx={{ fontSize: 18 }} />}
           onClick={() => window.confirm('Post this entry? A posted entry cannot be changed: it can only be reversed.') && post()}>
           Post
         </Button>
       )}
       {canReverse && (
         <Button size="small" variant="outlined" color="inherit" sx={actionSx} onClick={() => setReversing(true)}
-          startIcon={<UndoOutlined sx={{ fontSize: 15 }} />}>
+          startIcon={<UndoOutlined sx={{ fontSize: 18 }} />}>
           Reverse
         </Button>
       )}
       {!isNew && editable && !dirty && can('account_move', 'write') && (
-        <Button size="small" variant="outlined" color="inherit" sx={actionSx} onClick={cancel} startIcon={<CancelOutlined sx={{ fontSize: 15 }} />}>
+        <Button size="small" variant="outlined" color="inherit" sx={actionSx} onClick={cancel} startIcon={<CancelOutlined sx={{ fontSize: 18 }} />}>
           Cancel
         </Button>
       )}
       {!isNew && editable && can('account_move', 'delete') && (
-        <Button size="small" color="error" sx={actionSx} onClick={remove} startIcon={<DeleteOutline sx={{ fontSize: 15 }} />}>
+        <Button size="small" color="error" sx={actionSx} onClick={remove} startIcon={<DeleteOutline sx={{ fontSize: 18 }} />}>
           Delete
         </Button>
       )}
@@ -267,7 +267,7 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
   const accountOptions = lookups.options.activeAccounts;
   const accountOf = (id) => accountOptions.find((o) => o.value === id) || (id ? { value: id, label: lookups.name.account(id) } : null);
   const link = (id, text) => (
-    <Button size="small" sx={{ ...actionSx, height: 22, px: 0.5, minWidth: 0 }} onClick={() => onOpenEntry(id)}>{text}</Button>
+    <Button size="small" sx={{ ...actionSx, height: 26, px: 0.5, minWidth: 0 }} onClick={() => onOpenEntry(id)}>{text}</Button>
   );
 
   return (
@@ -290,29 +290,29 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
       model="account_move"
     >
       {!manual && (
-        <Alert severity="info" sx={{ mb: 2, fontSize: '0.7rem' }}>
+        <Alert severity="info" sx={{ mb: 2, fontSize: 'var(--font-sm)' }}>
           Stock entry, made from the stock valuation{record.stock_move_id ? ` (stock move #${record.stock_move_id})` : ''}
           {record.landed_cost_id ? ` (landed cost #${record.landed_cost_id})` : ''}. It is not edited or reversed by hand:
           correct the stock (return, adjustment, revaluation), which posts its own entry.
         </Alert>
       )}
       {record?.reversed_entry_id && (
-        <Alert severity="warning" sx={{ mb: 2, fontSize: '0.7rem' }}>
+        <Alert severity="warning" sx={{ mb: 2, fontSize: 'var(--font-sm)' }}>
           Reversal of {link(record.reversed_entry_id, 'the original entry')}{record.reversal_reason ? `: ${record.reversal_reason}` : ''}
         </Alert>
       )}
       {record?.reversal_id && (
-        <Alert severity="warning" sx={{ mb: 2, fontSize: '0.7rem' }}>
+        <Alert severity="warning" sx={{ mb: 2, fontSize: 'var(--font-sm)' }}>
           This entry is reversed by {link(record.reversal_id, 'its reversal')}.
         </Alert>
       )}
-      <Grid container spacing={2}>
+      <Grid container spacing={2.5}>
         <Grid item xs={12} md={4}>
           <TextField select label="Journal" size="small" fullWidth value={header.journal_id} disabled={!canWrite}
             onChange={(e) => change('journal_id', e.target.value)} {...fieldSx}>
-            {lookups.options.journals.map((o) => <MenuItem key={o.value} value={o.value} sx={{ fontSize: '0.75rem' }}>{o.label}</MenuItem>)}
+            {lookups.options.journals.map((o) => <MenuItem key={o.value} value={o.value} sx={{ fontSize: 'var(--font-base)' }}>{o.label}</MenuItem>)}
             {header.journal_id && !lookups.options.journals.some((o) => o.value === header.journal_id) && (
-              <MenuItem value={header.journal_id} sx={{ fontSize: '0.75rem' }}>{lookups.name.journal(header.journal_id)}</MenuItem>
+              <MenuItem value={header.journal_id} sx={{ fontSize: 'var(--font-base)' }}>{lookups.name.journal(header.journal_id)}</MenuItem>
             )}
           </TextField>
         </Grid>
@@ -330,10 +330,10 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
         </Grid>
       </Grid>
 
-      <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0F172A', mt: 2.5, mb: 1 }}>Journal Items</Typography>
-      <TableContainer sx={{ border: '1px solid #E2E8F0', borderRadius: 1.5 }}>
+      <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, color: 'var(--text-primary)', mt: 2.5, mb: 1 }}>Journal Items</Typography>
+      <TableContainer sx={{ border: '1px solid var(--border-color)', borderRadius: 1.5 }}>
         <Table size="small">
-          <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+          <TableHead sx={{ bgcolor: 'var(--bg-app)' }}>
             <TableRow>
               <TableCell sx={{ ...headCellSx, minWidth: 240 }}>Account</TableCell>
               <TableCell sx={{ ...headCellSx, minWidth: 150 }}>Partner</TableCell>
@@ -367,7 +367,7 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
                 <TableCell sx={cellSx}>
                   {canWrite ? (
                     <TextField variant="standard" fullWidth value={line.name || ''} onChange={(e) => changeLine(index, 'name', e.target.value)}
-                      InputProps={{ sx: { fontSize: '0.75rem' } }} />
+                      InputProps={{ sx: { fontSize: 'var(--font-base)' } }} />
                   ) : line.name}
                 </TableCell>
                 {!manual && <TableCell sx={cellSx}>{productName(line.product_id)}</TableCell>}
@@ -376,14 +376,14 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
                   <TableCell key={side} sx={cellSx} align="right">
                     {canWrite ? (
                       <TextField variant="standard" value={line[side]} onChange={(e) => changeLine(index, side, e.target.value)}
-                        inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }} InputProps={{ sx: { fontSize: '0.75rem' } }} />
+                        inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }} InputProps={{ sx: { fontSize: 'var(--font-base)' } }} />
                     ) : fmtQty(line[side])}
                   </TableCell>
                 ))}
                 <TableCell sx={cellSx} align="right">
                   {canWrite ? (
                     <TextField variant="standard" value={line.amount_currency} onChange={(e) => changeLine(index, 'amount_currency', e.target.value)}
-                      inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }} InputProps={{ sx: { fontSize: '0.75rem' } }} />
+                      inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }} InputProps={{ sx: { fontSize: 'var(--font-base)' } }} />
                   ) : fmtQty(line.amount_currency)}
                 </TableCell>
                 <TableCell sx={cellSx}>
@@ -395,13 +395,13 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
                 {canWrite && (
                   <TableCell sx={cellSx}>
                     <IconButton size="small" onClick={() => { setLines((prev) => prev.filter((_, i) => i !== index)); setDirty(true); }}>
-                      <DeleteOutline sx={{ fontSize: 16 }} />
+                      <DeleteOutline sx={{ fontSize: 18 }} />
                     </IconButton>
                   </TableCell>
                 )}
               </TableRow>
             ))}
-            <TableRow sx={{ bgcolor: '#F8FAFC' }}>
+            <TableRow sx={{ bgcolor: 'var(--bg-app)' }}>
               <TableCell sx={{ ...cellSx, fontWeight: 600 }} colSpan={manual ? 3 : 5}>Total</TableCell>
               <TableCell sx={{ ...cellSx, fontWeight: 600 }} align="right">{fmtQty(totalDebit)}</TableCell>
               <TableCell sx={{ ...cellSx, fontWeight: 600 }} align="right">{fmtQty(totalCredit)}</TableCell>
@@ -413,7 +413,7 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
       </TableContainer>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1 }}>
         {canWrite ? (
-          <Button size="small" sx={actionSx} startIcon={<AddOutlined sx={{ fontSize: 15 }} />}
+          <Button size="small" sx={actionSx} startIcon={<AddOutlined sx={{ fontSize: 18 }} />}
             onClick={() => {
               // A new line proposes the amount that balances the entry.
               const line = emptyLine();
@@ -425,7 +425,7 @@ function EntryForm({ record, lookups, records, onNavigateRecord, onNew, onBack, 
           </Button>
         ) : <span />}
         {!balanced && (
-          <Typography sx={{ fontSize: '0.75rem', color: '#B91C1C' }}>
+          <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--danger-text)' }}>
             Not balanced: the difference is <strong>{fmtQty(difference)}</strong>. Only a balanced entry can be posted.
           </Typography>
         )}

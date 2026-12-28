@@ -189,13 +189,13 @@ export default function Scrap() {
           <Box sx={{ display: 'flex', gap: 0.75 }}>
             {can('stock_scrap', 'validate') && (
               <Button size="small" variant="contained" sx={actionSx} disabled={saving} onClick={validate}
-                startIcon={saving ? <CircularProgress size={12} /> : <DeleteForeverOutlined sx={{ fontSize: 15 }} />}>
+                startIcon={saving ? <CircularProgress size={12} /> : <DeleteForeverOutlined sx={{ fontSize: 18 }} />}>
                 Validate
               </Button>
             )}
             {can('stock_scrap', 'delete') && (
               <Button size="small" color="error" sx={actionSx} onClick={() => remove(selected.id)}
-                startIcon={<DeleteOutline sx={{ fontSize: 15 }} />}>
+                startIcon={<DeleteOutline sx={{ fontSize: 18 }} />}>
                 Delete
               </Button>
             )}

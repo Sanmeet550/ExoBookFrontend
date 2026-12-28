@@ -1,10 +1,9 @@
 import { Fragment, useEffect, useState } from 'react';
 import {
   Alert, Box, Button, CircularProgress, Link, MenuItem, Paper, Tab, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, Tabs, TextField, Typography,
+  TableHead, TableRow, Tabs, TextField,
 } from '@mui/material';
-import { Many2oneField } from '../common';
-import AppBreadcrumbs from '../AppBreadcrumbs';
+import { Many2oneField, PageHeader } from '../common';
 import { useCompany } from '../../context/CompanyContext';
 import { landedCostService } from '../../services/resources/valuationService';
 import { openInvoices, openJournalEntry, openLandedCosts, openPurchaseOrder, openTransfer } from '../../navigation/recordLinks';
@@ -19,7 +18,7 @@ import { errorMessage } from './landedCostShared';
  */
 const GROUPS = [['month', 'Month'], ['day', 'Day'], ['vendor', 'Vendor'], ['product', 'Product'], ['receipt', 'Receipt'],
   ['cost_type', 'Cost Type'], ['cost_product', 'Cost Product']];
-const fieldSx = { InputProps: { sx: { fontSize: '0.75rem' } }, InputLabelProps: { shrink: true, sx: { fontSize: '0.75rem' } } };
+const fieldSx = { InputProps: { sx: { fontSize: 'var(--font-base)' } }, InputLabelProps: { shrink: true, sx: { fontSize: 'var(--font-sm)' } } };
 const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 const downloadCsv = (name, header, rows) => {
   const text = [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
@@ -48,23 +47,23 @@ function AnalysisTab({ companyId }) {
   const label = GROUPS.find(([k]) => k === groupBy)[1];
   return (
     <Box>
-      <Box sx={{ display: 'flex', gap: 1.5, mb: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
+      <Box sx={{ display: 'flex', gap: 1.5, mb: 2, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <TextField select size="small" label="Group by" value={groupBy} onChange={(e) => setGroupBy(e.target.value)} sx={{ width: 170 }} {...fieldSx}>
-          {GROUPS.map(([k, v]) => <MenuItem key={k} value={k} sx={{ fontSize: '0.75rem' }}>{v}</MenuItem>)}
+          {GROUPS.map(([k, v]) => <MenuItem key={k} value={k} sx={{ fontSize: 'var(--font-base)' }}>{v}</MenuItem>)}
         </TextField>
         <TextField type="date" size="small" label="From" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} {...fieldSx} />
         <TextField type="date" size="small" label="To" value={dateTo} onChange={(e) => setDateTo(e.target.value)} {...fieldSx} />
-        <Button size="small" variant="outlined" sx={{ textTransform: 'none', fontSize: '0.7rem' }} disabled={!rows?.length}
+        <Button size="small" variant="outlined" sx={{ height: 40 }} disabled={!rows?.length}
           onClick={() => downloadCsv(`landed-cost-analysis-${groupBy}.csv`, [label, 'Landed Costs', 'Amount', 'To Stock', 'To COGS'],
             rows.map((r) => [r.label, r.count, r.amount, r.to_stock, r.to_expense]))}>
           Export
         </Button>
       </Box>
-      {error && <Alert severity="error" sx={{ mb: 1, fontSize: '0.75rem' }}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ mb: 1, fontSize: 'var(--font-base)' }}>{error}</Alert>}
       {rows === null ? <CircularProgress size={20} /> : (
         <TableContainer component={Paper} variant="outlined">
           <Table size="small">
-            <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+            <TableHead sx={{ bgcolor: 'var(--bg-app)' }}>
               <TableRow>
                 <TableCell sx={headCellSx}>{label}</TableCell>
                 <TableCell sx={headCellSx} align="right">Landed Costs</TableCell>
@@ -75,7 +74,7 @@ function AnalysisTab({ companyId }) {
             </TableHead>
             <TableBody>
               {rows.length === 0 && (
-                <TableRow><TableCell colSpan={5} align="center" sx={{ ...cellSx, py: 3, color: '#94A3B8' }}>No validated landed cost.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={5} align="center" sx={{ ...cellSx, py: 3, color: 'var(--text-muted)' }}>No validated landed cost.</TableCell></TableRow>
               )}
               {rows.map((r) => (
                 <TableRow key={`${r.key}-${r.key_id}`} hover>
@@ -116,14 +115,14 @@ function ProductCostsTab({ companyId }) {
       .catch((err) => { if (alive) { setRows([]); setError(errorMessage(err, 'The product costs could not be loaded.')); } });
     return () => { alive = false; };
   }, [productId, companyId]);
-  const link = (text, onClick) => <Link component="button" sx={{ fontSize: '0.75rem' }} onClick={onClick}>{text}</Link>;
+  const link = (text, onClick) => <Link component="button" sx={{ fontSize: 'var(--font-base)' }} onClick={onClick}>{text}</Link>;
   return (
     <Box>
-      <Box sx={{ display: 'flex', gap: 1.5, mb: 1.5, alignItems: 'center' }}>
+      <Box sx={{ display: 'flex', gap: 1.5, mb: 2, alignItems: 'center' }}>
         <Box sx={{ width: 320 }}>
           <Many2oneField label="Product" model="product" value={productId} onChange={(id) => setProductId(id || '')} />
         </Box>
-        <Button size="small" variant="outlined" sx={{ textTransform: 'none', fontSize: '0.7rem' }} disabled={!rows?.length}
+        <Button size="small" variant="outlined" sx={{ height: 40 }} disabled={!rows?.length}
           onClick={() => downloadCsv('landed-product-costs.csv',
             ['Product', 'Receipt', 'Purchase Order', 'Quantity', 'Original Value', 'Original Unit Cost', 'Landed Cost',
               'Price Difference', 'Final Value', 'Final Unit Cost', 'Landed Costs'],
@@ -132,11 +131,11 @@ function ProductCostsTab({ companyId }) {
           Export
         </Button>
       </Box>
-      {error && <Alert severity="error" sx={{ mb: 1, fontSize: '0.75rem' }}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ mb: 1, fontSize: 'var(--font-base)' }}>{error}</Alert>}
       {rows === null ? <CircularProgress size={20} /> : (
         <TableContainer component={Paper} variant="outlined">
           <Table size="small">
-            <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+            <TableHead sx={{ bgcolor: 'var(--bg-app)' }}>
               <TableRow>
                 {['Product', 'Receipt', 'Purchase Order', 'Vendor Bills', 'Quantity', 'Original Value', 'Original Unit Cost',
                   'Landed Cost', 'Price Difference', 'Final Value', 'Final Unit Cost', 'Landed Costs'].map((h, i) => (
@@ -146,7 +145,7 @@ function ProductCostsTab({ companyId }) {
             </TableHead>
             <TableBody>
               {rows.length === 0 && (
-                <TableRow><TableCell colSpan={12} align="center" sx={{ ...cellSx, py: 3, color: '#94A3B8' }}>No received goods with landed costs.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={12} align="center" sx={{ ...cellSx, py: 3, color: 'var(--text-muted)' }}>No received goods with landed costs.</TableCell></TableRow>
               )}
               {rows.map((r) => (
                 <Fragment key={r.move_id}>
@@ -173,7 +172,7 @@ function ProductCostsTab({ companyId }) {
                     </TableCell>
                   </TableRow>
                   {expanded === r.move_id && (r.landed_costs || []).map((c) => (
-                    <TableRow key={`${r.move_id}-${c.id}`} sx={{ bgcolor: '#F8FAFC' }}>
+                    <TableRow key={`${r.move_id}-${c.id}`} sx={{ bgcolor: 'var(--bg-app)' }}>
                       <TableCell sx={{ ...cellSx, pl: 4 }} colSpan={7}>
                         {c.name}: {(c.lines || []).map((l) => `${l.name} ${fmtQty(l.amount)}`).join(', ')}
                       </TableCell>
@@ -199,12 +198,11 @@ export default function LandedCostAnalysis() {
   const [tab, setTab] = useState(0);
   return (
     <Box>
-      <AppBreadcrumbs items={[{ label: 'Inventory' }, { label: 'Landed Cost Analysis' }]} />
-      <Typography sx={{ fontSize: '1rem', fontWeight: 600, color: '#0F172A', mb: 0.5 }}>Landed Cost Analysis</Typography>
-      <Typography sx={{ fontSize: '0.75rem', color: '#64748B', mb: 1.5 }}>
-        Validated landed costs only. Amounts in the company currency; reversals are included with negative amounts.
-      </Typography>
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 1.5, minHeight: 32, '& .MuiTab-root': { minHeight: 32, fontSize: '0.75rem', textTransform: 'none' } }}>
+      <PageHeader
+        title="Landed Cost Analysis"
+        subtitle="Validated landed costs only. Amounts in the company currency; reversals are included with negative amounts."
+      />
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, minHeight: 44, '& .MuiTab-root': { minHeight: 44, fontSize: 'var(--font-base)', textTransform: 'none' } }}>
         <Tab label="Analysis" />
         <Tab label="Product Cost Analysis" />
       </Tabs>

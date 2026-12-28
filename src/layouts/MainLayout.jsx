@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Box } from '@mui/material';
+import { Backdrop, Box, useMediaQuery } from '@mui/material';
 import Header from './Header';
 import Sidebar, { SIDEBAR_EXPANDED_WIDTH, SIDEBAR_COLLAPSED_WIDTH } from './Sidebar';
 import { menuConfig } from '../config/menuConfig';
@@ -7,6 +7,7 @@ import { CompanyProvider } from '../context/CompanyContext';
 import { navigate } from '../navigation/router';
 import { menuPath } from '../navigation/appRoutes';
 import { useAuth } from '../context/AuthContext';
+import { HEADER_HEIGHT, NAV_ROW_HEIGHT } from '../theme/tokens';
 
 /**
  * CRM top-nav configuration
@@ -55,6 +56,23 @@ const CRM_TOP_NAV_DROPDOWNS = [
 
 const SUBMENUS = new Map(menuConfig.flatMap((menu) => (menu.submenus || []).map((sub) => [sub.id, sub])));
 
+/** Top bar of a `topNav` menu: its ungrouped submenus as tabs, each group as a dropdown. */
+function submenuTopNav(menu) {
+  // A few screens (Quality) need no dropdowns.
+  if (menu.submenus.length <= 3) return { tabs: menu.submenus, dropdowns: [] };
+  const groupOf = (sub) => sub.topNavGroup || sub.group;
+  const groups = [...new Set(menu.submenus.map(groupOf).filter(Boolean))];
+  return {
+    tabs: menu.submenus.filter((sub) => !groupOf(sub)),
+    dropdowns: groups.map((group) => ({
+      id: group,
+      label: group,
+      icon: group === 'Configuration' ? undefined : null, // only Configuration keeps the gear
+      children: menu.submenus.filter((sub) => groupOf(sub) === group),
+    })),
+  };
+}
+
 /** Sidebar entries from the backend registry tree: keys without a screen in menuConfig are skipped. */
 function menusFromRegistry(nodes, allowed) {
   return nodes
@@ -75,7 +93,13 @@ function menusFromRegistry(nodes, allowed) {
 }
 
 export default function MainLayout({ activeView, moduleTopNav = null, children }) {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  // Small screens: the sidebar is closed at first and opens over the page. Desktop: pinned open at first.
+  const isMobile = useMediaQuery((theme) => theme.breakpoints.down('md'));
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => window.innerWidth >= 1100);
+  useEffect(() => {
+    if (isMobile) setIsSidebarOpen(false);
+  }, [isMobile]);
+  const closeOnMobile = () => isMobile && setIsSidebarOpen(false);
   const [expandedMenus, setExpandedMenus] = useState({ master: true });
 
   // Menus the user may open (access rights): accessModel needs its accessOp right (default read), adminOnly an admin.
@@ -107,7 +131,13 @@ export default function MainLayout({ activeView, moduleTopNav = null, children }
   const activeMenu = menuConfig.find((item) => item.id === activeView.menuId);
   const activeMenuId = activeView.menuId;
   const activeSubmenuId = activeView.subId;
-  const activeTab = activeView.tab;
+  // A `topNav` menu (e.g. Accounting) shows its submenus in the top bar; the sidebar keeps a single entry for it.
+  const topNavMenu = visibleMenu.find((item) => item.id === activeMenuId && item.topNav);
+  const sidebarMenu = useMemo(
+    () => visibleMenu.map((item) => (item.topNav ? { ...item, hasSubmenu: false, submenus: [] } : item)),
+    [visibleMenu]
+  );
+  const activeTab = topNavMenu ? activeSubmenuId : activeView.tab;
   const changeTab = (tabId) => navigate(menuPath(activeMenu, tabId));
 
   // CRM's tabs are static; other modules (Helpdesk) hand in their own, e.g. role-dependent, tabs.
@@ -118,13 +148,15 @@ export default function MainLayout({ activeView, moduleTopNav = null, children }
         .map((dropdown) => ({ ...dropdown, children: dropdown.children.filter(allowed) }))
         .filter((dropdown) => dropdown.children.length > 0),
     }
-    : moduleTopNav;
+    : topNavMenu ? submenuTopNav(topNavMenu) : moduleTopNav;
 
   // `expanded`: the sidebar is already shown expanded (pinned, or hover-expanded over the page).
   const handleToggleMenu = (menuItem, { expanded = isSidebarOpen } = {}) => {
     if (!menuItem.hasSubmenu) {
-      // Re-entering a module with tabs opens its default tab.
-      navigate(menuPath(menuItem));
+      // Re-entering a module with tabs opens its default tab (a `topNav` menu: the first screen the user may open).
+      const menu = visibleMenu.find((item) => item.id === menuItem.id) || menuItem;
+      navigate(menuPath(menu, menu.topNav ? menu.submenus[0].id : null));
+      closeOnMobile();
       return;
     }
     // A click on an icon of the collapsed sidebar (no hover, e.g. touch) pins it open; while hover-expanded
@@ -137,9 +169,10 @@ export default function MainLayout({ activeView, moduleTopNav = null, children }
 
   const handleSelectSubmenu = (parentMenu, submenuItem) => {
     navigate(menuPath(parentMenu, submenuItem.id));
+    closeOnMobile();
   };
 
-  const currentSidebarWidth = isSidebarOpen ? SIDEBAR_EXPANDED_WIDTH : SIDEBAR_COLLAPSED_WIDTH;
+  const currentSidebarWidth = isMobile ? 0 : isSidebarOpen ? SIDEBAR_EXPANDED_WIDTH : SIDEBAR_COLLAPSED_WIDTH;
 
   return (
     <CompanyProvider>
@@ -148,13 +181,19 @@ export default function MainLayout({ activeView, moduleTopNav = null, children }
         <Box sx={{ display: 'flex', minHeight: '100vh', width: '100%', bgcolor: 'background.default', overflowX: 'clip' }}>
 
           <Sidebar
-            menuConfig={visibleMenu}
+            menuConfig={sidebarMenu}
             activeMenuId={activeMenuId}
             activeSubmenuId={activeSubmenuId}
             isSidebarOpen={isSidebarOpen}
             expandedMenus={expandedMenus}
             onToggleMenu={handleToggleMenu}
             onSelectSubmenu={handleSelectSubmenu}
+            isMobile={isMobile}
+          />
+          <Backdrop
+            open={isMobile && isSidebarOpen}
+            onClick={() => setIsSidebarOpen(false)}
+            sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }}
           />
 
           <Box
@@ -165,12 +204,15 @@ export default function MainLayout({ activeView, moduleTopNav = null, children }
               flexDirection: 'column',
               minHeight: '100vh',
               minWidth: 0,
+              // what sticks under the top bar (form headers) starts below its tabs row, when it has one
+              '--header-height': { xs: `${HEADER_HEIGHT + (topNav ? NAV_ROW_HEIGHT + 1 : 0)}px`, lg: `${HEADER_HEIGHT}px` },
               width: `calc(100% - ${currentSidebarWidth}px)`,
               transition: 'width 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
             }}
           >
             <Header
               pageTitle={activeView.title}
+              moduleTitle={activeMenu?.hasSubmenu ? visibleMenu.find((item) => item.id === activeMenuId)?.label || activeMenu.label : null}
               isSidebarOpen={isSidebarOpen}
               onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
               // CRM top-nav: pass tabs and dropdowns when CRM is active
@@ -180,7 +222,7 @@ export default function MainLayout({ activeView, moduleTopNav = null, children }
               topNavDropdowns={topNav ? topNav.dropdowns : null}
             />
 
-            <Box sx={{ p: 1.5, flexGrow: 1, minWidth: 0 }}>
+            <Box sx={{ px: { xs: 2, md: 3 }, py: { xs: 2, md: 2.5 }, flexGrow: 1, minWidth: 0 }}>
               {children}
             </Box>
           </Box>

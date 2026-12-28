@@ -5,7 +5,7 @@ import {
 } from '@mui/material';
 import apiClient from '../../services/apiClient';
 
-const small = { fontSize: '0.75rem' };
+const small = { fontSize: 'var(--font-base)' };
 
 /**
  * CRM > Leads > Import (CRM_ROADMAP.md point 9): a CSV file of leads. "Test" checks every row without saving;
@@ -44,9 +44,9 @@ export default function CrmImportDialog({ open, leadType = 'lead', onClose, onIm
 
   return (
     <Dialog open={open} onClose={busy ? undefined : close} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontSize: '1rem', fontWeight: 700 }}>Import {leadType === 'opportunity' ? 'Opportunities' : 'Leads'}</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 700 }}>Import {leadType === 'opportunity' ? 'Opportunities' : 'Leads'}</DialogTitle>
       <DialogContent>
-        <Typography sx={{ ...small, color: '#475569' }}>
+        <Typography sx={{ ...small, color: 'var(--text-body)' }}>
           A CSV file whose first row names the columns: <b>name</b> (required), contact_name, partner_name (company),
           email, phone, expected_revenue, expected_closing_date (YYYY-MM-DD), street, city, zip, country, state, notes,
           source, medium, campaign, salesperson (login or name), sales_team, tags (separated by ;), priority (0-3), type.{' '}

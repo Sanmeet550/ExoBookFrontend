@@ -70,34 +70,34 @@ export default function CompanySwitcher() {
             alignItems: 'center',
             gap: 0.75,
             px: 1,
-            py: 0.35,
-            height: 28,
-            borderRadius: '5px',
-            bgcolor: 'rgba(38, 39, 85, 0.05)',
-            border: '1px solid #E2E8F0',
-            color: '#262755',
+            py: 0.75,
+            height: 36,
+            borderRadius: 'var(--radius-md)',
+            bgcolor: 'var(--bg-card)',
+            border: '1px solid var(--border-color)',
+            color: 'var(--color-primary)',
             textTransform: 'none',
             '&:hover': {
-              bgcolor: 'rgba(38, 39, 85, 0.1)',
-              borderColor: '#CBD5E1',
+              bgcolor: 'var(--bg-app)',
+              borderColor: 'var(--border-strong)',
             },
           }}
         >
-          <CorporateFare sx={{ fontSize: 16, color: '#262755' }} />
+          <CorporateFare sx={{ fontSize: 18, color: 'var(--color-primary)' }} />
           <Typography
             sx={{
-              fontSize: '0.6875rem',
+              fontSize: 'var(--font-sm)',
               fontWeight: 600,
-              maxWidth: { xs: 100, sm: 160, md: 220 },
+              maxWidth: { xs: 100, sm: 160, md: 220, lg: 120, xl: 220 },
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
-              color: '#0F172A',
+              color: 'var(--text-primary)',
             }}
           >
             {displayName}
           </Typography>
-          <KeyboardArrowDown sx={{ fontSize: 15, color: '#64748B' }} />
+          <KeyboardArrowDown sx={{ fontSize: 18, color: 'var(--text-secondary)' }} />
         </Button>
       </Tooltip>
 
@@ -110,17 +110,17 @@ export default function CompanySwitcher() {
         PaperProps={{
           sx: {
             mt: 0.5,
-            minWidth: 220,
+            minWidth: 260,
             maxWidth: 320,
-            borderRadius: '6px',
-            border: '1px solid #E2E8F0',
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
+            borderRadius: 'var(--radius-md)',
+            border: '1px solid var(--border-color)',
+            boxShadow: 'var(--shadow-lg)',
             p: 0,
           },
         }}
       >
-        <Box sx={{ px: 1.5, py: 1, bgcolor: '#F8FAFC' }}>
-          <Typography sx={{ fontSize: '0.625rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        <Box sx={{ px: 1.5, py: 1, bgcolor: 'var(--bg-app)' }}>
+          <Typography sx={{ fontSize: 'var(--font-xs)', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'none', letterSpacing: 'normal' }}>
             Companies
           </Typography>
         </Box>
@@ -128,7 +128,7 @@ export default function CompanySwitcher() {
 
         {companies.length === 0 ? (
           <Box sx={{ px: 2, py: 1.5, textAlign: 'center' }}>
-            <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.6875rem' }}>
+            <Typography variant="body2" color="text.secondary" sx={{ fontSize: 'var(--font-sm)' }}>
               No companies found
             </Typography>
           </Box>
@@ -142,7 +142,7 @@ export default function CompanySwitcher() {
                 key={company.id}
                 onClick={(e) => handleSelectPrimary(company.id, e)}
                 sx={{
-                  py: 0.6,
+                  py: 1,
                   px: 1,
                   display: 'flex',
                   alignItems: 'center',
@@ -162,15 +162,15 @@ export default function CompanySwitcher() {
                     onClick={(e) => handleSelectPrimary(company.id, e)}
                     sx={{
                       p: 0.25,
-                      color: '#94A3B8',
-                      '&.Mui-checked': { color: '#262755' },
+                      color: 'var(--text-muted)',
+                      '&.Mui-checked': { color: 'var(--color-primary)' },
                     }}
                   />
                   <Typography
                     sx={{
-                      fontSize: '0.6875rem',
+                      fontSize: 'var(--font-sm)',
                       fontWeight: isActive ? 700 : 500,
-                      color: isActive ? '#262755' : '#0F172A',
+                      color: isActive ? 'var(--color-primary)' : 'var(--text-primary)',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
@@ -189,8 +189,8 @@ export default function CompanySwitcher() {
                     onClick={(e) => e.stopPropagation()}
                     sx={{
                       p: 0.25,
-                      color: '#94A3B8',
-                      '&.Mui-checked': { color: '#262755' },
+                      color: 'var(--text-muted)',
+                      '&.Mui-checked': { color: 'var(--color-primary)' },
                     }}
                   />
                 </Tooltip>

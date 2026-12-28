@@ -103,7 +103,7 @@ export function Routings() {
           { name: 'note', label: 'Description', type: 'textarea', rows: 2, cols: 1 },
           lineField('operation_ids', 'Operations', ({ value, onChange }) => (
             <Box>
-              <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, mb: 0.5 }}>Operations</Typography>
+              <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, mb: 0.5 }}>Operations</Typography>
               <LineEditor
                 lines={value || []}
                 onChange={(lines) => onChange('operation_ids', lines)}
@@ -120,7 +120,7 @@ export function Routings() {
                   { name: 'instructions', label: 'Instructions', type: 'text' },
                 ]}
               />
-              <Typography sx={{ fontSize: '0.6875rem', color: 'text.secondary', mt: 0.5 }}>
+              <Typography sx={{ fontSize: 'var(--font-sm)', color: 'text.secondary', mt: 0.5 }}>
                 Operations run in sequence. Dependencies between operations (an operation waiting for several others)
                 are set in Manufacturing › Operations.
               </Typography>
@@ -228,7 +228,7 @@ export function WorkingCalendars() {
           { name: 'hours_per_day', label: 'Average Hours per Day', type: 'number', default: 8, cols: 4 },
           lineField('attendance_ids', 'Working Hours', ({ value, onChange }) => (
             <Box>
-              <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, mb: 0.5 }}>Working Hours</Typography>
+              <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, mb: 0.5 }}>Working Hours</Typography>
               <LineEditor
                 lines={value || []}
                 onChange={(lines) => onChange('attendance_ids', lines)}
@@ -286,7 +286,7 @@ function BomStructure({ bom }) {
         <Button size="small" variant="outlined" sx={actionSx} onClick={() => load()} disabled={loading}>Compute</Button>
         {loading && <CircularProgress size={14} />}
       </Stack>
-      {error && <Alert severity="error" sx={{ fontSize: '0.75rem', mb: 1 }}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ fontSize: 'var(--font-base)', mb: 1 }}>{error}</Alert>}
       {report && (
         <Table size="small">
           <TableHead>
@@ -303,8 +303,8 @@ function BomStructure({ bom }) {
               <TableRow key={index}>
                 <TableCell sx={{ ...cellSx, pl: 1 + row.depth * 2.5 }}>
                   {row.kind === 'operation'
-                    ? <Typography component="span" sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>⚙ {row.name} · {row.workcenter}</Typography>
-                    : <>{row.product_name}{row.bom_type && <Chip size="small" label={row.bom_type === 'phantom' ? 'Kit' : 'BOM'} sx={{ ml: 1, height: 18, fontSize: '0.625rem' }} />}</>}
+                    ? <Typography component="span" sx={{ fontSize: 'var(--font-base)', color: 'text.secondary' }}>⚙ {row.name} · {row.workcenter}</Typography>
+                    : <>{row.product_name}{row.bom_type && <Chip size="small" label={row.bom_type === 'phantom' ? 'Kit' : 'BOM'} sx={{ ml: 1, height: 22, fontSize: 'var(--font-xs)' }} />}</>}
                 </TableCell>
                 <TableCell sx={cellSx} align="right">{row.kind === 'operation' ? formatMinutes(row.minutes) : fmtQty(row.quantity)}</TableCell>
                 <TableCell sx={cellSx}>{row.kind === 'operation' ? '' : row.uom_name}</TableCell>
@@ -355,8 +355,8 @@ function BomRevisions({ bom, onOpen }) {
 function BomPanel({ bom, setRecord }) {
   const [tab, setTab] = useState(0);
   return (
-    <Box sx={{ mt: 2, border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ minHeight: 32, mb: 1, '& .MuiTab-root': { minHeight: 32, fontSize: '0.75rem', textTransform: 'none' } }}>
+    <Box sx={{ mt: 2, border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 2 }}>
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ minHeight: 44, mb: 1, '& .MuiTab-root': { minHeight: 44, fontSize: 'var(--font-base)', textTransform: 'none' } }}>
         <Tab label="Structure & Cost" />
         <Tab label="Revisions" />
       </Tabs>
@@ -371,7 +371,7 @@ function NewRevisionButton({ bom, setRecord }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  if (!bom.active) return <Chip size="small" label={`Archived revision v${bom.version}`} sx={{ fontSize: '0.6875rem' }} />;
+  if (!bom.active) return <Chip size="small" label={`Archived revision v${bom.version}`} sx={{ fontSize: 'var(--font-sm)' }} />;
   const submit = async () => {
     setBusy(true);
     setError(null);
@@ -388,12 +388,12 @@ function NewRevisionButton({ bom, setRecord }) {
   };
   return (
     <>
-      <Chip size="small" label={`v${bom.version}`} sx={{ fontSize: '0.6875rem', mr: 1 }} />
+      <Chip size="small" label={`v${bom.version}`} sx={{ fontSize: 'var(--font-sm)', mr: 1 }} />
       <Button size="small" variant="outlined" sx={actionSx} onClick={() => setOpen(true)}>New Revision</Button>
       {open && (
         <ActionDialog open title="New Revision" onClose={() => setOpen(false)} onSubmit={submit} busy={busy} error={error}
           submitLabel="Create Revision">
-          <Typography sx={{ fontSize: '0.75rem' }}>
+          <Typography sx={{ fontSize: 'var(--font-base)' }}>
             A copy of this bill of materials becomes version {bom.version + 1}; this version is archived and kept for the history.
           </Typography>
           <TextField size="small" label="What changes (optional)" value={note} onChange={(e) => setNote(e.target.value)} multiline minRows={2} />
@@ -447,7 +447,7 @@ export function BillsOfMaterials() {
             invisible: (f) => f.type === 'phantom' },
           lineField('line_ids', 'Components', ({ value, formData, onChange }) => (
             <Box>
-              <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, mb: 0.5 }}>Components</Typography>
+              <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, mb: 0.5 }}>Components</Typography>
               <LineEditor
                 lines={value || []}
                 onChange={(lines) => onChange('line_ids', lines)}
@@ -464,7 +464,7 @@ export function BillsOfMaterials() {
           )),
           lineField('byproduct_ids', 'By-products', ({ value, formData, onChange }) => (
             <Box sx={{ display: formData.type === 'phantom' ? 'none' : 'block' }}>
-              <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, mb: 0.5 }}>By-products</Typography>
+              <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, mb: 0.5 }}>By-products</Typography>
               <LineEditor
                 lines={value || []}
                 onChange={(lines) => onChange('byproduct_ids', lines)}

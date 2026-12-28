@@ -19,7 +19,7 @@ import { scrapChoices, unbuildPayload } from './mrpShared';
  * subcontracting"): the Scrap tab of a manufacturing order, its Unbuild dialog and Manufacturing > Unbuild Orders.
  */
 const money = moneyOf('', 2);
-const smallSx = { fontSize: '0.75rem' };
+const smallSx = { fontSize: 'var(--font-base)' };
 const SCRAPPABLE = ['confirmed', 'progress', 'to_close', 'done'];
 
 function useCompanyDomain() {
@@ -75,7 +75,7 @@ function ScrapDialog({ production, onClose, onDone }) {
           )}
           <TextField {...field} label="Reason" value={values.note} multiline minRows={2} required
             onChange={(e) => set('note', e.target.value)} />
-          <Typography sx={{ fontSize: '0.6875rem', color: 'text.secondary' }}>
+          <Typography sx={{ fontSize: 'var(--font-sm)', color: 'text.secondary' }}>
             {done
               ? 'Scrapped from the order\'s finished location, at the product\'s cost (Scrap and Losses).'
               : 'Scrapped from the order\'s component location, at the component\'s cost (Scrap and Losses). The order '
@@ -184,7 +184,7 @@ export function UnbuildDialog({ production, onClose, onDone }) {
         </TextField>
       )}
       <TextField {...field} label="Note (optional)" value={values.note} onChange={(e) => set('note', e.target.value)} />
-      <Typography sx={{ fontSize: '0.6875rem', color: 'text.secondary' }}>
+      <Typography sx={{ fontSize: 'var(--font-sm)', color: 'text.secondary' }}>
         The product (and its by-products) leaves Stock; the components the order consumed come back with their lots, at
         the cost they were consumed at. What the product carried besides (labour, overhead) goes to Production Variances.
       </Typography>
@@ -212,8 +212,8 @@ function UnbuildPanel({ record }) {
     : data.moves.map((m) => ({ key: m.move_id, direction: m.direction, product_name: m.product_name,
       quantity: `${fmtQty(m.quantity)} ${m.uom_name || ''}`, lots: m.lot_names.join(', '), value: money(m.value) }));
   return (
-    <Box sx={{ mt: 2, border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
-      <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, mb: 0.5 }}>
+    <Box sx={{ mt: 2, border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 2 }}>
+      <Typography sx={{ fontSize: 'var(--font-base)', fontWeight: 600, mb: 0.5 }}>
         {draft ? 'What the unbuild will do' : 'What the unbuild did'}
       </Typography>
       <Table size="small" sx={{ maxWidth: 760, mb: draft ? 0 : 2 }}>
@@ -236,7 +236,7 @@ function UnbuildPanel({ record }) {
         </TableBody>
       </Table>
       {draft && (
-        <Typography sx={{ fontSize: '0.6875rem', color: 'text.secondary', mt: 0.5 }}>
+        <Typography sx={{ fontSize: 'var(--font-sm)', color: 'text.secondary', mt: 0.5 }}>
           Components given back at the cost the order consumed them at (without an order: their cost now). The product
           leaves at its cost now; the difference goes to Production Variances.
         </Typography>
@@ -247,8 +247,8 @@ function UnbuildPanel({ record }) {
             {[['Consumed', money(data.consumed_value)], ['Given back', money(data.returned_value)],
               ['Variance', money(data.variance)], ['Work in Progress left', money(data.wip_balance)]].map(([label, value]) => (
               <Box key={label}>
-                <Typography sx={{ fontSize: '0.6875rem', color: 'text.secondary' }}>{label}</Typography>
-                <Typography sx={{ fontSize: '0.875rem', fontWeight: 600 }}>{value}</Typography>
+                <Typography sx={{ fontSize: 'var(--font-sm)', color: 'text.secondary' }}>{label}</Typography>
+                <Typography sx={{ fontSize: 'var(--font-md)', fontWeight: 600 }}>{value}</Typography>
               </Box>
             ))}
           </Stack>
@@ -283,7 +283,7 @@ function UnbuildPanel({ record }) {
 function UnbuildActions({ record, setRecord }) {
   const notify = useNotify();
   const [busy, setBusy] = useState(false);
-  if (record.state !== 'draft') return <Chip size="small" color="success" label="Done" sx={{ fontSize: '0.6875rem' }} />;
+  if (record.state !== 'draft') return <Chip size="small" color="success" label="Done" sx={{ fontSize: 'var(--font-sm)' }} />;
   const run = async () => {
     setBusy(true);
     try {
@@ -298,7 +298,7 @@ function UnbuildActions({ record, setRecord }) {
   };
   return (
     <Stack direction="row" spacing={1} alignItems="center">
-      <Chip size="small" label="Draft" sx={{ fontSize: '0.6875rem' }} />
+      <Chip size="small" label="Draft" sx={{ fontSize: 'var(--font-sm)' }} />
       <Button size="small" variant="contained" sx={actionSx} disabled={busy} onClick={run}
         startIcon={busy ? <CircularProgress size={12} /> : null}>Unbuild</Button>
     </Stack>

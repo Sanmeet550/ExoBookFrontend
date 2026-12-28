@@ -164,7 +164,7 @@ export default function CRM({ recordType = 'lead' }) {
     const kanbanColumns = stages.map((s, idx) => ({
       value: s.id,
       label: s.name,
-      color: s.is_won ? '#10B981' : STAGE_COLORS[idx % STAGE_COLORS.length],
+      color: s.is_won ? 'var(--success-text)' : STAGE_COLORS[idx % STAGE_COLORS.length],
     }));
 
     return {
@@ -503,7 +503,7 @@ export default function CRM({ recordType = 'lead' }) {
       setListError(err.message || 'Assignment failed.');
     }
   };
-  const toolButton = { textTransform: 'none', fontSize: '0.72rem', height: 28, mr: 0.5 };
+  const toolButton = { textTransform: 'none', fontSize: 'var(--font-sm)', height: 36, mr: 0.5 };
   const viewSwitchControl = (
     <Box sx={{ display: 'inline-flex', alignItems: 'center' }}>
       <Tooltip title="Import leads from a CSV file">

@@ -58,12 +58,12 @@ const DOCUMENTS = {
 const creditFlag = (move) => {
   if (move?.state !== 'posted') return null;
   if (move.move_type.endsWith('_refund')) {
-    return move.reversed_entry_id ? { label: 'Settled', color: '#16A34A', title: 'This credit note was deducted from its invoice or bill.' } : null;
+    return move.reversed_entry_id ? { label: 'Settled', color: 'var(--success-text)', title: 'This credit note was deducted from its invoice or bill.' } : null;
   }
   const [total, due] = [Number(move.amount_total), Number(move.amount_residual)];
   if (total <= 0 || due >= total) return null;
-  return due <= 0 ? { label: 'Credited', color: '#16A34A', title: 'Settled in full by credit notes: nothing is due.' }
-    : { label: 'Partly Credited', color: '#D97706', title: 'Settled in part by credit notes: the rest is still due.' };
+  return due <= 0 ? { label: 'Credited', color: 'var(--success-text)', title: 'Settled in full by credit notes: nothing is due.' }
+    : { label: 'Partly Credited', color: 'var(--warning-text)', title: 'Settled in part by credit notes: the rest is still due.' };
 };
 
 const only = (key, label, group, conditions) => ({ key, label, group, domain: { match: 'all', conditions } });
@@ -99,14 +99,14 @@ const listConfig = (doc) => ({
         const flag = creditFlag(row);
         return flag && (
           <Chip size="small" label={flag.label} title={flag.title}
-            sx={{ height: 18, fontSize: '0.625rem', fontWeight: 600, bgcolor: flag.color, color: '#FFF' }} />
+            sx={{ height: 22, fontSize: 'var(--font-xs)', fontWeight: 600, bgcolor: flag.color, color: 'var(--text-inverse)' }} />
         );
       },
     },
   ],
 });
 
-const fieldSx = { InputProps: { sx: { fontSize: '0.75rem' } }, InputLabelProps: { shrink: true, sx: { fontSize: '0.75rem' } } };
+const fieldSx = { InputProps: { sx: { fontSize: 'var(--font-base)' } }, InputLabelProps: { shrink: true, sx: { fontSize: 'var(--font-sm)' } } };
 const plain = (value) => fmtQty(value).replace(/,/g, '');
 const headerOf = (record, doc, company) => ({
   move_type: record?.move_type || doc.invoice,
@@ -154,10 +154,10 @@ function CreditNoteDialog({ open, invoice, onClose, onDone }) {
   };
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>Credit Note for {invoice.name}</DialogTitle>
+      <DialogTitle sx={{ fontSize: 'var(--font-lg)', fontWeight: 600 }}>Credit Note for {invoice.name}</DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
-        {error && <Alert severity="error" sx={{ fontSize: '0.75rem' }}>{error}</Alert>}
-        <Typography sx={{ fontSize: '0.75rem', color: '#475569' }}>
+        {error && <Alert severity="error" sx={{ fontSize: 'var(--font-base)' }}>{error}</Alert>}
+        <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-body)' }}>
           A draft credit note with the same lines is created. Lower the quantities to credit a part, then post it.
         </Typography>
         <TextField label="Date" type="date" size="small" value={date} onChange={(e) => setDate(e.target.value)} {...fieldSx} />
@@ -177,9 +177,9 @@ function CreditNoteDialog({ open, invoice, onClose, onDone }) {
 /** The journal entry of the document: receivable / payable, income / expense, taxes (and cost of goods sold). */
 function JournalItems({ lines, lookups }) {
   return (
-    <TableContainer sx={{ border: '1px solid #E2E8F0', borderRadius: 1.5 }}>
+    <TableContainer sx={{ border: '1px solid var(--border-color)', borderRadius: 1.5 }}>
       <Table size="small">
-        <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+        <TableHead sx={{ bgcolor: 'var(--bg-app)' }}>
           <TableRow>
             {['Account', 'Label', 'Type'].map((label) => <TableCell key={label} sx={headCellSx}>{label}</TableCell>)}
             {['Debit', 'Credit'].map((label) => <TableCell key={label} sx={{ ...headCellSx, width: 130 }} align="right">{label}</TableCell>)}
@@ -195,7 +195,7 @@ function JournalItems({ lines, lookups }) {
               <TableCell sx={cellSx} align="right">{fmtQty(line.credit)}</TableCell>
             </TableRow>
           ))}
-          <TableRow sx={{ bgcolor: '#F8FAFC' }}>
+          <TableRow sx={{ bgcolor: 'var(--bg-app)' }}>
             <TableCell sx={{ ...cellSx, fontWeight: 600 }} colSpan={3}>Total</TableCell>
             <TableCell sx={{ ...cellSx, fontWeight: 600 }} align="right">{fmtQty(sumQty(lines.map((l) => l.debit)))}</TableCell>
             <TableCell sx={{ ...cellSx, fontWeight: 600 }} align="right">{fmtQty(sumQty(lines.map((l) => l.credit)))}</TableCell>
@@ -359,17 +359,17 @@ function InvoiceForm({ use, record, lookups, breadcrumbs, records, onNavigateRec
   const type = doc.types[header.move_type];
   const flag = creditFlag(record);
   const refund = header.move_type === doc.refund;
-  const icon = (name, Icon) => (busy === name ? <CircularProgress size={12} /> : <Icon sx={{ fontSize: 15 }} />);
+  const icon = (name, Icon) => (busy === name ? <CircularProgress size={12} /> : <Icon sx={{ fontSize: 18 }} />);
   const buttons = (
     <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', alignItems: 'center' }}>
       {editable && can('account_move', 'validate') && (
-        <Button size="small" variant="contained" sx={{ ...actionSx, bgcolor: '#262755' }} disabled={Boolean(busy)} startIcon={icon('post', PublishOutlined)}
+        <Button size="small" variant="contained" sx={{ ...actionSx, bgcolor: 'var(--color-primary)' }} disabled={Boolean(busy)} startIcon={icon('post', PublishOutlined)}
           onClick={() => run('post', `Post this ${type.toLowerCase()}? Once posted it cannot be changed, only credited.`, `${type} posted.`)}>
           Post
         </Button>
       )}
       {state === 'posted' && !refund && Number(record.amount_residual) > 0 && can('account_move', 'create') && (
-        <Button size="small" variant="outlined" color="inherit" sx={actionSx} startIcon={<UndoOutlined sx={{ fontSize: 15 }} />} onClick={() => setCrediting(true)}>
+        <Button size="small" variant="outlined" color="inherit" sx={actionSx} startIcon={<UndoOutlined sx={{ fontSize: 18 }} />} onClick={() => setCrediting(true)}>
           Credit Note
         </Button>
       )}
@@ -401,7 +401,7 @@ function InvoiceForm({ use, record, lookups, breadcrumbs, records, onNavigateRec
         </Button>
       )}
       {!isNew && state === 'draft' && can('account_move', 'delete') && (
-        <Button size="small" color="error" sx={actionSx} onClick={remove} startIcon={<DeleteOutline sx={{ fontSize: 15 }} />}>Delete</Button>
+        <Button size="small" color="error" sx={actionSx} onClick={remove} startIcon={<DeleteOutline sx={{ fontSize: 18 }} />}>Delete</Button>
       )}
       <StateBar steps={['draft', 'posted']} labels={ENTRY_STATES} state={state} />
     </Box>
@@ -411,7 +411,7 @@ function InvoiceForm({ use, record, lookups, breadcrumbs, records, onNavigateRec
   const number = (line, key) => (editable ? (
     <TextField variant="standard" type="number" value={line[key]} onChange={(e) => changeLine(line.key, { [key]: e.target.value })}
       inputProps={{ min: key === 'price_unit' ? undefined : 0, max: key === 'discount' ? 100 : undefined, step: 'any', style: { textAlign: 'right' } }}
-      InputProps={{ disableUnderline: true, sx: { fontSize: '0.75rem' } }} />
+      InputProps={{ disableUnderline: true, sx: { fontSize: 'var(--font-base)' } }} />
   ) : fmtQty(line[key]));
 
   return (
@@ -435,38 +435,38 @@ function InvoiceForm({ use, record, lookups, breadcrumbs, records, onNavigateRec
       model="account_move"
     >
       {flag && <CornerRibbon wide label={flag.label.toUpperCase()} color={flag.color} title={flag.title} />}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 1.5, pr: flag ? 14 : 0, flexWrap: 'wrap' }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 2, pr: flag ? 14 : 0, flexWrap: 'wrap' }}>
         <Box>
-          <Typography sx={{ fontSize: '0.7rem', color: '#64748B' }}>{type}</Typography>
-          <Typography sx={{ fontSize: '1.1rem', fontWeight: 700, color: '#0F172A' }}>{record?.name || 'Draft'}</Typography>
+          <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>{type}</Typography>
+          <Typography sx={{ fontSize: 'var(--font-2xl)', fontWeight: 700, color: 'var(--text-primary)' }}>{record?.name || 'Draft'}</Typography>
         </Box>
         <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
           {record?.reversed_entry_id && (
             <Button size="small" sx={actionSx} onClick={() => onOpen(record.reversed_entry_id)}>Open the credited {doc.word.toLowerCase()}</Button>
           )}
           {fromOrder && (
-            <SmartButton icon={<ShoppingCartOutlined sx={{ fontSize: 18 }} />} count={1} label={[doc.order, doc.order]}
+            <SmartButton icon={<ShoppingCartOutlined sx={{ fontSize: 20 }} />} count={1} label={[doc.order, doc.order]}
               onClick={() => (!dirty || window.confirm('Leave without saving your changes?')) && doc.openOrder(record[doc.orderKey])} />
           )}
           {landed?.landed_cost_ids?.length > 0 && (
-            <SmartButton icon={<LocalShippingOutlined sx={{ fontSize: 18 }} />} count={landed.landed_cost_ids.length}
+            <SmartButton icon={<LocalShippingOutlined sx={{ fontSize: 20 }} />} count={landed.landed_cost_ids.length}
               label={['Landed Cost', 'Landed Costs']}
               onClick={() => openLandedCosts({ ids: landed.landed_cost_ids, label: `Bill ${record.name}` },
                 landed.landed_cost_ids.length === 1 ? landed.landed_cost_ids[0] : null)} />
           )}
           {creditNotes.map((id, index) => (
-            <Button key={id} size="small" variant="outlined" sx={actionSx} startIcon={<ReceiptLongOutlined sx={{ fontSize: 15 }} />} onClick={() => onOpen(id)}>
+            <Button key={id} size="small" variant="outlined" sx={actionSx} startIcon={<ReceiptLongOutlined sx={{ fontSize: 18 }} />} onClick={() => onOpen(id)}>
               Credit Note{creditNotes.length > 1 ? ` ${index + 1}` : ''}
             </Button>
           ))}
         </Box>
       </Box>
 
-      <Grid container spacing={2}>
+      <Grid container spacing={2.5}>
         {isNew && (
           <Grid item xs={12} md={3}>
             <TextField select label="Document" size="small" fullWidth value={header.move_type} onChange={(e) => change('move_type', e.target.value)} {...fieldSx}>
-              {Object.entries(doc.types).map(([value, label]) => <MenuItem key={value} value={value} sx={{ fontSize: '0.75rem' }}>{label}</MenuItem>)}
+              {Object.entries(doc.types).map(([value, label]) => <MenuItem key={value} value={value} sx={{ fontSize: 'var(--font-base)' }}>{label}</MenuItem>)}
             </TextField>
           </Grid>
         )}
@@ -485,7 +485,7 @@ function InvoiceForm({ use, record, lookups, breadcrumbs, records, onNavigateRec
           <TextField label="Due Date" type="date" size="small" fullWidth value={header.invoice_date_due}
             disabled={!editable || Boolean(header.payment_term_id)} onChange={(e) => change('invoice_date_due', e.target.value)}
             helperText={editable && header.payment_term_id ? 'From the payment terms, on saving' : undefined}
-            FormHelperTextProps={{ sx: { fontSize: '0.62rem' } }} {...fieldSx} />
+            FormHelperTextProps={{ sx: { fontSize: 'var(--font-xs)' } }} {...fieldSx} />
         </Grid>
         <FiscalFields header={header} disabled={!editable} size={{ xs: 12, sm: 6, md: 3 }} onPosition={(id) => change('fiscal_position_id', id)}
           onTerm={(id) => change('payment_term_id', id)} />
@@ -500,9 +500,8 @@ function InvoiceForm({ use, record, lookups, breadcrumbs, records, onNavigateRec
         </Grid>
       </Grid>
 
-      <Tabs value={tab} onChange={(_, value) => setTab(value)} sx={{ minHeight: 32, my: 1.5,
-        '& .MuiTab-root': { textTransform: 'none', fontWeight: 600, fontSize: '0.72rem', minHeight: 32, py: 0.5 },
-        '& .Mui-selected': { color: '#262755 !important' }, '& .MuiTabs-indicator': { backgroundColor: '#262755' } }}>
+      <Tabs value={tab} onChange={(_, value) => setTab(value)} sx={{ minHeight: 44, my: 2,
+        '& .MuiTab-root': { textTransform: 'none', fontWeight: 600, fontSize: 'var(--font-sm)', minHeight: 44, py: 0.5 },  }}>
         <Tab label={`${doc.word} Lines (${lines.length})`} />
         <Tab label="Journal Items" disabled={isNew} />
         <Tab label="Notes" />
@@ -510,9 +509,9 @@ function InvoiceForm({ use, record, lookups, breadcrumbs, records, onNavigateRec
 
       {tab === 0 && (
         <Box>
-          <TableContainer sx={{ border: '1px solid #E2E8F0', borderRadius: 1.5, mb: 1.5 }}>
+          <TableContainer sx={{ border: '1px solid var(--border-color)', borderRadius: 1.5, mb: 2 }}>
             <Table size="small">
-              <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+              <TableHead sx={{ bgcolor: 'var(--bg-app)' }}>
                 <TableRow>
                   {[['Product', 180], ['Description', 180], ['Account', 170], ['Quantity', 80, 1], ['Unit Price', 95, 1], ['Disc. %', 70, 1],
                     ['Taxes', 150], ['Tax Excl.', 100, 1], ['Tax', 85, 1], ['Tax Incl.', 100, 1]].map(([label, width, right]) => (
@@ -534,7 +533,7 @@ function InvoiceForm({ use, record, lookups, breadcrumbs, records, onNavigateRec
                       <TableCell sx={cellSx}>
                         {editable ? (
                           <TextField variant="standard" fullWidth value={line.name || ''} onChange={(e) => changeLine(line.key, { name: e.target.value })}
-                            InputProps={{ disableUnderline: true, sx: { fontSize: '0.75rem' } }} />
+                            InputProps={{ disableUnderline: true, sx: { fontSize: 'var(--font-base)' } }} />
                         ) : line.name}
                       </TableCell>
                       <TableCell sx={cellSx}>
@@ -542,10 +541,10 @@ function InvoiceForm({ use, record, lookups, breadcrumbs, records, onNavigateRec
                           <Autocomplete size="small" options={accountOptions} value={accountOptions.find((o) => o.value === line.account_id) || null}
                             isOptionEqualToValue={(a, b) => a.value === b.value}
                             onChange={(_, option) => changeLine(line.key, { account_id: option?.value || null })}
-                            ListboxProps={{ style: { fontSize: '0.75rem' } }}
+                            ListboxProps={{ style: { fontSize: 'var(--font-base)' } }}
                             renderInput={(params) => (
                               <TextField {...params} variant="standard" placeholder="Default"
-                                InputProps={{ ...params.InputProps, disableUnderline: true, sx: { fontSize: '0.75rem' } }} />
+                                InputProps={{ ...params.InputProps, disableUnderline: true, sx: { fontSize: 'var(--font-base)' } }} />
                             )} />
                         ) : lookups.name.account(line.account_id)}
                       </TableCell>
@@ -562,7 +561,7 @@ function InvoiceForm({ use, record, lookups, breadcrumbs, records, onNavigateRec
                       {editable && (
                         <TableCell sx={cellSx}>
                           <IconButton size="small" onClick={() => { setLines((prev) => prev.filter((each) => each.key !== line.key)); setDirty(true); }}>
-                            <DeleteOutline sx={{ fontSize: 16 }} />
+                            <DeleteOutline sx={{ fontSize: 18 }} />
                           </IconButton>
                         </TableCell>
                       )}
@@ -574,7 +573,7 @@ function InvoiceForm({ use, record, lookups, breadcrumbs, records, onNavigateRec
           </TableContainer>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2, flexWrap: 'wrap' }}>
             {editable ? (
-              <Button size="small" sx={actionSx} startIcon={<AddOutlined sx={{ fontSize: 15 }} />}
+              <Button size="small" sx={actionSx} startIcon={<AddOutlined sx={{ fontSize: 18 }} />}
                 onClick={() => { setLines((prev) => [...prev, emptyLine()]); setDirty(true); }}>
                 Add a line
               </Button>
@@ -586,7 +585,7 @@ function InvoiceForm({ use, record, lookups, breadcrumbs, records, onNavigateRec
       )}
       {tab === 1 && record && (
         <>
-          {dirty && <Alert severity="info" sx={{ mb: 1, fontSize: '0.7rem' }}>Save to update the journal items.</Alert>}
+          {dirty && <Alert severity="info" sx={{ mb: 1, fontSize: 'var(--font-sm)' }}>Save to update the journal items.</Alert>}
           <JournalItems lines={record.journal_line_ids} lookups={lookups} />
         </>
       )}
@@ -691,7 +690,7 @@ export default function Invoices({ use }) {
     <Box>
       {orderId && (
         <Box sx={{ mb: 1 }}>
-          <Chip size="small" color="primary" variant="outlined" label={`${doc.order}: ${filter.label || ''}`} sx={{ fontSize: '0.7rem' }}
+          <Chip size="small" color="primary" variant="outlined" label={`${doc.order}: ${filter.label || ''}`} sx={{ fontSize: 'var(--font-sm)' }}
             onDelete={() => { invoiceFilter.clear(); setFilter(null); }} />
         </Box>
       )}

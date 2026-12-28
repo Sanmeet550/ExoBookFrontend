@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
 import { workflowService } from '../../services/resources/workflowService';
 import { statusSteps, workflowButtons } from './workflowShared';
-
-const buttonSx = { height: 28, fontSize: '0.6875rem', textTransform: 'none' };
+import { StatusSteps } from './ui';
 
 /** The states and actions of a document model (GET /workflow/{model}); null while loading. */
 export function useWorkflow(model) {
@@ -20,11 +19,11 @@ export function useWorkflow(model) {
 export function ConfirmDialog({ open, title, message, confirmLabel = 'Confirm', onConfirm, onClose, busy }) {
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>{title}</DialogTitle>
-      <DialogContent><Typography sx={{ fontSize: '0.8125rem' }}>{message}</Typography></DialogContent>
+      <DialogTitle>{title}</DialogTitle>
+      <DialogContent><Typography sx={{ fontSize: 'var(--font-base)' }}>{message}</Typography></DialogContent>
       <DialogActions>
-        <Button size="small" sx={buttonSx} onClick={onClose} disabled={busy}>Back</Button>
-        <Button size="small" variant="contained" sx={buttonSx} onClick={onConfirm} disabled={busy}
+        <Button onClick={onClose} disabled={busy}>Back</Button>
+        <Button variant="contained" onClick={onConfirm} disabled={busy}
           startIcon={busy ? <CircularProgress size={12} /> : null}>{confirmLabel}</Button>
       </DialogActions>
     </Dialog>
@@ -61,27 +60,13 @@ export default function WorkflowBar({ flow, state, onAction, only = null, childr
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
       {children}
       {actions.map((action) => (
-        <Button key={action.name} size="small" sx={buttonSx} variant={action.primary ? 'contained' : 'outlined'}
+        <Button key={action.name} variant={action.primary ? 'contained' : 'outlined'}
           disabled={Boolean(busy)} startIcon={busy === action.name ? <CircularProgress size={12} /> : null}
           onClick={() => (action.confirm ? setAsking(action) : run(action))}>
           {action.label}
         </Button>
       ))}
-      <Box sx={{ display: 'flex', alignItems: 'center', ml: 1 }} aria-label="Status">
-        {steps.map((step, index) => {
-          const current = step.value === state;
-          return (
-            <Box key={step.value} sx={{
-              px: 1.25, py: 0.25, fontSize: '0.6875rem', fontWeight: current ? 700 : 500, whiteSpace: 'nowrap',
-              color: current ? 'primary.contrastText' : 'text.secondary', bgcolor: current ? 'primary.main' : 'action.hover',
-              borderRadius: index === 0 ? '12px 0 0 12px' : index === steps.length - 1 ? '0 12px 12px 0' : 0,
-              borderRight: index < steps.length - 1 ? '1px solid' : 'none', borderColor: 'background.paper',
-            }}>
-              {step.label}
-            </Box>
-          );
-        })}
-      </Box>
+      <StatusSteps steps={steps} current={state} />
       {asking && (
         <ConfirmDialog open title={asking.label} message={asking.confirm} confirmLabel={asking.label}
           busy={Boolean(busy)} onClose={() => setAsking(null)} onConfirm={() => run(asking)} />

@@ -54,22 +54,22 @@ const toPayload = (form) => ({
 function ReadOnlyField({ label, children }) {
   return (
     <Box>
-      <Typography sx={{ fontSize: '0.625rem', color: '#64748B', fontWeight: 600 }}>{label}</Typography>
-      <Typography component="div" sx={{ fontSize: '0.75rem', color: '#0F172A' }}>{children || '—'}</Typography>
+      <Typography sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-secondary)', fontWeight: 600 }}>{label}</Typography>
+      <Typography component="div" sx={{ fontSize: 'var(--font-base)', color: 'var(--text-primary)' }}>{children || '—'}</Typography>
     </Box>
   );
 }
 
 function SimpleTable({ columns, rows, emptyText }) {
   if (rows.length === 0) {
-    return <Typography sx={{ fontSize: '0.6875rem', color: '#94A3B8', py: 1 }}>{emptyText}</Typography>;
+    return <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-muted)', py: 1 }}>{emptyText}</Typography>;
   }
   return (
     <Table size="small">
       <TableHead>
         <TableRow>
           {columns.map((column) => (
-            <TableCell key={column.key} sx={{ fontSize: '0.625rem', fontWeight: 700, color: '#64748B' }}>{column.label}</TableCell>
+            <TableCell key={column.key} sx={{ fontSize: 'var(--font-xs)', fontWeight: 700, color: 'var(--text-secondary)' }}>{column.label}</TableCell>
           ))}
         </TableRow>
       </TableHead>
@@ -77,7 +77,7 @@ function SimpleTable({ columns, rows, emptyText }) {
         {rows.map((row) => (
           <TableRow key={row.id}>
             {columns.map((column) => (
-              <TableCell key={column.key} sx={{ fontSize: '0.6875rem' }}>{column.render(row)}</TableCell>
+              <TableCell key={column.key} sx={{ fontSize: 'var(--font-sm)' }}>{column.render(row)}</TableCell>
             ))}
           </TableRow>
         ))}
@@ -325,7 +325,7 @@ export default function TicketFormView({
       variant="outlined"
       onClick={onClick}
       disabled={busy || isDirty}
-      sx={{ height: 26, fontSize: '0.6875rem', color, borderColor: '#CBD5E1' }}
+      sx={{ height: 32, fontSize: 'var(--font-sm)', color, borderColor: 'var(--border-strong)' }}
     >
       {label}
     </Button>
@@ -337,7 +337,7 @@ export default function TicketFormView({
   if (loading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-        <CircularProgress size={24} sx={{ color: '#262755' }} />
+        <CircularProgress size={24} sx={{ color: 'var(--color-primary)' }} />
       </Box>
     );
   }
@@ -362,12 +362,12 @@ export default function TicketFormView({
     >
         {/* Header: ticket number, workflow actions, stage progression */}
         {isExisting && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 1, borderBottom: '1px solid #E2E8F0', flexWrap: 'wrap' }}>
-            <Typography sx={{ fontWeight: 800, fontSize: '0.85rem', color: '#262755' }}>{ticket.name}</Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 1, borderBottom: '1px solid var(--border-color)', flexWrap: 'wrap' }}>
+            <Typography sx={{ fontWeight: 700, fontSize: 'var(--font-base)', color: 'var(--color-primary)' }}>{ticket.name}</Typography>
             {ticket.priority_name && (
-              <Chip size="small" label={ticket.priority_name} sx={{ height: 18, fontSize: '0.625rem', fontWeight: 700, color: '#FFFFFF', bgcolor: ticket.priority_color || '#64748B' }} />
+              <Chip size="small" label={ticket.priority_name} sx={{ height: 22, fontSize: 'var(--font-xs)', fontWeight: 700, color: 'var(--text-inverse)', bgcolor: ticket.priority_color || 'var(--text-secondary)' }} />
             )}
-            {!ticket.active && <Chip size="small" label="Archived" sx={{ height: 18, fontSize: '0.625rem' }} />}
+            {!ticket.active && <Chip size="small" label="Archived" sx={{ height: 22, fontSize: 'var(--font-xs)' }} />}
             {canAssignToMe && actionButton('Assign to me', () => runAction('assign', { assigned_user_id: me.user_id }))}
             {!isDone && actionButton('Resolve', () => runAction('resolve'), '#059669')}
             {!currentStage?.is_closed && actionButton('Close', () => runAction('close'))}
@@ -390,7 +390,7 @@ export default function TicketFormView({
 
         <Box sx={{ p: 2 }}>
           {/* Main information */}
-          <Grid container spacing={2}>
+          <Grid container spacing={2.5}>
             <Grid item xs={12}>{field({ name: 'subject', label: 'Subject', type: 'text', required: true })}</Grid>
             <Grid item xs={12} sm={6} md={3}>{field({ name: 'customer_id', label: 'Customer', type: 'many2one', relation: relation(PARTNER_ENDPOINT) })}</Grid>
             <Grid item xs={12} sm={6} md={3}>{field({ name: 'contact_id', label: 'Contact', type: 'many2one', relation: relation(PARTNER_ENDPOINT) })}</Grid>
@@ -410,13 +410,13 @@ export default function TicketFormView({
           </Grid>
 
           {/* Additional information (read-only, maintained by the backend) */}
-          <Grid container spacing={2} sx={{ mt: 0.5 }}>
+          <Grid container spacing={2.5} sx={{ mt: 0.5 }}>
             <Grid item xs={6} md={2}><ReadOnlyField label="Company">{activeCompany?.name}</ReadOnlyField></Grid>
             <Grid item xs={6} md={2}><ReadOnlyField label="Created Date">{isExisting ? formatDateTime(ticket.created_at) : 'On save'}</ReadOnlyField></Grid>
             <Grid item xs={6} md={2}>
               <ReadOnlyField label="SLA Status">
                 {ticket?.sla_status ? (
-                  <Chip size="small" color={SLA_CHIP_COLORS[SLA_STATUS_LABELS[ticket.sla_status]] || 'default'} label={SLA_STATUS_LABELS[ticket.sla_status]} sx={{ height: 18, fontSize: '0.625rem', fontWeight: 600 }} />
+                  <Chip size="small" color={SLA_CHIP_COLORS[SLA_STATUS_LABELS[ticket.sla_status]] || 'default'} label={SLA_STATUS_LABELS[ticket.sla_status]} sx={{ height: 22, fontSize: 'var(--font-xs)', fontWeight: 600 }} />
                 ) : 'No SLA'}
               </ReadOnlyField>
             </Grid>
@@ -428,7 +428,7 @@ export default function TicketFormView({
           <Tabs
             value={tab}
             onChange={(_event, value) => setTab(value)}
-            sx={{ mt: 2, minHeight: 32, borderBottom: '1px solid #E2E8F0', '& .MuiTab-root': { minHeight: 32, fontSize: '0.6875rem', textTransform: 'none', fontWeight: 600 } }}
+            sx={{ mt: 2, minHeight: 44, borderBottom: '1px solid var(--border-color)', '& .MuiTab-root': { minHeight: 44, fontSize: 'var(--font-sm)', textTransform: 'none', fontWeight: 600 } }}
           >
             <Tab value="description" label="Description" />
             <Tab value="notes" label="Internal Notes" />
@@ -456,7 +456,7 @@ export default function TicketFormView({
               </>
             )}
             {tab === 'other' && isExisting && (
-              <Grid container spacing={2}>
+              <Grid container spacing={2.5}>
                 <Grid item xs={6} md={3}><ReadOnlyField label="Source">{SOURCE_OPTIONS.find((o) => o.value === ticket.source)?.label}</ReadOnlyField></Grid>
                 <Grid item xs={6} md={3}><ReadOnlyField label="First Response">{formatDateTime(ticket.first_response_date)}</ReadOnlyField></Grid>
                 <Grid item xs={6} md={3}><ReadOnlyField label="Resolved Date">{formatDateTime(ticket.resolved_date)}</ReadOnlyField></Grid>
@@ -464,17 +464,17 @@ export default function TicketFormView({
                 <Grid item xs={6} md={3}><ReadOnlyField label="Created By">{agents.find((a) => a.id === ticket.create_uid)?.name || (ticket.create_uid ? `User #${ticket.create_uid}` : null)}</ReadOnlyField></Grid>
                 <Grid item xs={6} md={3}><ReadOnlyField label="Last Updated">{formatDateTime(ticket.updated_at)}</ReadOnlyField></Grid>
                 <Grid item xs={12} md={6}>
-                  <Typography sx={{ fontSize: '0.625rem', color: '#64748B', fontWeight: 600 }}>Customer Rating</Typography>
+                  <Typography sx={{ fontSize: 'var(--font-xs)', color: 'var(--text-secondary)', fontWeight: 600 }}>Customer Rating</Typography>
                   {isDone ? (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                       <Rating size="small" value={rating.value} onChange={(_event, value) => setRating((current) => ({ ...current, value: value || 0 }))} />
-                      <TextField size="small" placeholder="Customer comment" value={rating.comment} onChange={(e) => setRating((current) => ({ ...current, comment: e.target.value }))} InputProps={{ sx: { fontSize: '0.6875rem' } }} sx={{ flexGrow: 1, minWidth: 160 }} />
-                      <Button size="small" variant="outlined" disabled={busy || !rating.value} onClick={() => runAction('rate', { rating: rating.value, rating_comment: rating.comment || null }, 'Rating saved.')} sx={{ height: 26, fontSize: '0.6875rem' }}>
+                      <TextField size="small" placeholder="Customer comment" value={rating.comment} onChange={(e) => setRating((current) => ({ ...current, comment: e.target.value }))} InputProps={{ sx: { fontSize: 'var(--font-base)' } }} sx={{ flexGrow: 1, minWidth: 160 }} />
+                      <Button size="small" variant="outlined" disabled={busy || !rating.value} onClick={() => runAction('rate', { rating: rating.value, rating_comment: rating.comment || null }, 'Rating saved.')} sx={{ height: 32, fontSize: 'var(--font-sm)' }}>
                         Save rating
                       </Button>
                     </Box>
                   ) : (
-                    <Typography sx={{ fontSize: '0.75rem', color: '#0F172A' }}>Available once the ticket is resolved.</Typography>
+                    <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-primary)' }}>Available once the ticket is resolved.</Typography>
                   )}
                 </Grid>
               </Grid>

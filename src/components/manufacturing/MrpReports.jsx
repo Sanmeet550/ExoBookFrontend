@@ -4,7 +4,7 @@ import {
   MenuItem, Select, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import { FileDownloadOutlined } from '@mui/icons-material';
-import { Many2oneField } from '../common';
+import { EmptyState, FilterBar, LoadingState, Many2oneField, PageHeader } from '../common';
 import { cellSx, errorText, headCellSx } from '../inventory/stockShared';
 import { useCompany } from '../../context/CompanyContext';
 import { useNotify } from '../../context/NotificationContext';
@@ -17,7 +17,7 @@ import { REPORT_FILTERS, filtersFor, reportCell, reportParams, reportQuery } fro
  * over the same filters (period, product, category, warehouse, work center, order status), KPI cards, the rows and
  * their totals, the reconciliation checks, and the CSV export (the existing download of the API client).
  */
-const smallSx = { fontSize: '0.75rem' };
+const smallSx = { fontSize: 'var(--font-base)' };
 const ORDER_STATES = [['draft', 'Draft'], ['confirmed', 'Confirmed'], ['progress', 'In Progress'], ['to_close', 'To Close'],
   ['done', 'Done'], ['cancel', 'Cancelled']];
 
@@ -71,20 +71,22 @@ export function ManufacturingReports() {
     </Box>
   );
   return (
-    <Box sx={{ p: 2 }}>
-      <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.5 }}>
-        <Typography sx={{ fontSize: '1.125rem', fontWeight: 700, flex: 1 }}>Manufacturing Reports</Typography>
-        <Button size="small" variant="outlined" startIcon={exporting ? <CircularProgress size={14} /> : <FileDownloadOutlined />}
-          disabled={exporting || !data} onClick={exportCsv} sx={{ textTransform: 'none' }}>Export CSV</Button>
-      </Stack>
-      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1.5 }}>
+    <Box>
+      <PageHeader
+        title="Manufacturing Reports"
+        subtitle={current?.description}
+        actions={(
+          <Button variant="outlined" startIcon={exporting ? <CircularProgress size={14} /> : <FileDownloadOutlined />}
+            disabled={exporting || !data} onClick={exportCsv}>Export CSV</Button>
+        )}
+      />
+      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 2 }}>
         {reports.map((r) => (
-          <Chip key={r.name} label={r.title} size="small" clickable color={r.name === name ? 'primary' : 'default'}
+          <Chip key={r.name} label={r.title} clickable sx={{ height: 32, px: 0.5, fontSize: 'var(--font-sm)', borderRadius: 'var(--radius-pill)' }} color={r.name === name ? 'primary' : 'default'}
             variant={r.name === name ? 'filled' : 'outlined'} onClick={() => setName(r.name)} />
         ))}
       </Stack>
-      {current && <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary', mb: 1.5 }}>{current.description}</Typography>}
-      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center" sx={{ mb: 1.5 }}>
+      <FilterBar>
         {used.includes('date') && (
           <TextField size="small" type="date" label="From" value={filters.date_from} InputLabelProps={{ shrink: true }}
             onChange={(e) => set('date_from', e.target.value)} />
@@ -110,9 +112,9 @@ export function ManufacturingReports() {
             </Select>
           </FormControl>
         )}
-      </Stack>
+      </FilterBar>
       {error && <Alert severity="error" sx={{ ...smallSx, mb: 1 }}>{error}</Alert>}
-      {!data ? (!error && <CircularProgress size={18} />) : <ReportBody data={data} />}
+      {!data ? (!error && <LoadingState />) : <ReportBody data={data} />}
     </Box>
   );
 }
@@ -121,12 +123,12 @@ function ReportBody({ data }) {
   const fmt = (value, type) => reportCell(value, type, (v) => formatDateTime(v, ''));
   return (
     <>
-      <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap sx={{ mb: 1.5 }}>
+      <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap sx={{ mb: 2 }}>
         {data.kpis.map((k) => (
           <Card key={k.label} variant="outlined" sx={{ minWidth: 150 }}>
-            <CardContent sx={{ p: 1.25, '&:last-child': { pb: 1.25 } }}>
-              <Typography sx={{ fontSize: '0.6875rem', color: 'text.secondary' }}>{k.label}</Typography>
-              <Typography sx={{ fontSize: '1rem', fontWeight: 700 }}>{k.value == null ? '—' : fmt(k.value, 'qty')}</Typography>
+            <CardContent sx={{ p: 2, '&:last-child': { pb: 1.25 } }}>
+              <Typography sx={{ fontSize: 'var(--font-sm)', color: 'text.secondary' }}>{k.label}</Typography>
+              <Typography sx={{ fontSize: 'var(--font-2xl)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{k.value == null ? '—' : fmt(k.value, 'qty')}</Typography>
             </CardContent>
           </Card>
         ))}
@@ -136,9 +138,9 @@ function ReportBody({ data }) {
         ))}
       </Stack>
       {!data.rows.length ? (
-        <Typography sx={{ ...smallSx, color: 'text.secondary' }}>Nothing matches these filters.</Typography>
+        <Card><EmptyState title="Nothing matches these filters." /></Card>
       ) : (
-        <Box sx={{ overflowX: 'auto' }}>
+        <Card sx={{ overflowX: 'auto' }}>
           <Table size="small" sx={{ '& td, & th': { whiteSpace: 'nowrap' } }}>
             <TableHead>
               <TableRow>
@@ -168,7 +170,7 @@ function ReportBody({ data }) {
               )}
             </TableBody>
           </Table>
-        </Box>
+        </Card>
       )}
     </>
   );

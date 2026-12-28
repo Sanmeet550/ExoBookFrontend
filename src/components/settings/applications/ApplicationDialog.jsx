@@ -18,7 +18,7 @@ import { applicationService } from '../../../services/resources/applicationServi
 import { AppIcon } from './appShared';
 
 const TITLES = { install: 'Install', uninstall: 'Uninstall', upgrade: 'Upgrade' };
-const sectionSx = { fontSize: '0.6875rem', fontWeight: 700, color: '#475569', mt: 1.5, mb: 0.5 };
+const sectionSx = { fontSize: 'var(--font-sm)', fontWeight: 700, color: 'var(--text-body)', mt: 1.5, mb: 0.5 };
 
 /**
  * Confirmation before install / uninstall / upgrade, from the backend preview: the dependencies installed
@@ -64,33 +64,33 @@ export default function ApplicationDialog({ app, action, onClose, onConfirm }) {
 
   return (
     <Dialog open onClose={running ? undefined : onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5, fontSize: '0.875rem', fontWeight: 700 }}>
+      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5, fontSize: 'var(--font-md)', fontWeight: 700 }}>
         <AppIcon app={app} size={32} />
         {TITLES[action]} {app.display_name}?
       </DialogTitle>
       {running && <LinearProgress />}
-      <DialogContent dividers sx={{ fontSize: '0.75rem' }}>
-        <Typography sx={{ fontSize: '0.75rem', color: '#334155' }}>{app.description || app.summary}</Typography>
+      <DialogContent dividers sx={{ fontSize: 'var(--font-base)' }}>
+        <Typography sx={{ fontSize: 'var(--font-base)', color: 'var(--text-body)' }}>{app.description || app.summary}</Typography>
         <Box sx={{ display: 'flex', gap: 1, mt: 1, flexWrap: 'wrap' }}>
-          <Chip size="small" label={app.category} sx={{ fontSize: '0.625rem' }} />
-          <Chip size="small" variant="outlined" sx={{ fontSize: '0.625rem' }}
+          <Chip size="small" label={app.category} sx={{ fontSize: 'var(--font-xs)' }} />
+          <Chip size="small" variant="outlined" sx={{ fontSize: 'var(--font-xs)' }}
             label={action === 'upgrade' ? `Version ${app.installed_version} → ${app.version}` : `Version ${app.version}`} />
           {app.dependencies.length > 0 && (
-            <Chip size="small" variant="outlined" sx={{ fontSize: '0.625rem' }} label={`Requires: ${app.dependencies.join(', ')}`} />
+            <Chip size="small" variant="outlined" sx={{ fontSize: 'var(--font-xs)' }} label={`Requires: ${app.dependencies.join(', ')}`} />
           )}
         </Box>
 
         {!preview && !error && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2 }}>
             <CircularProgress size={14} />
-            <Typography sx={{ fontSize: '0.6875rem', color: '#64748B' }}>Checking dependencies…</Typography>
+            <Typography sx={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>Checking dependencies…</Typography>
           </Box>
         )}
-        {error && <Alert severity="error" sx={{ mt: 2, fontSize: '0.6875rem' }}>{error}</Alert>}
+        {error && <Alert severity="error" sx={{ mt: 2, fontSize: 'var(--font-sm)' }}>{error}</Alert>}
 
         {preview && action === 'install' && (
           <>
-            {impossible && <Alert severity="warning" sx={{ mt: 2, fontSize: '0.6875rem' }}>{preview.problem}</Alert>}
+            {impossible && <Alert severity="warning" sx={{ mt: 2, fontSize: 'var(--font-sm)' }}>{preview.problem}</Alert>}
             {dependencies.length > 0 && (
               <>
                 <Typography sx={sectionSx}>These applications are installed first (dependencies):</Typography>
@@ -100,7 +100,7 @@ export default function ApplicationDialog({ app, action, onClose, onConfirm }) {
               </>
             )}
             {records.length > 0 && (
-              <Alert severity="info" sx={{ mt: 2, fontSize: '0.6875rem' }}>
+              <Alert severity="info" sx={{ mt: 2, fontSize: 'var(--font-sm)' }}>
                 Records kept from an earlier installation become available again:{' '}
                 {records.map((r) => `${r.count} ${r.label}`).join(', ')}.
               </Alert>
@@ -111,17 +111,17 @@ export default function ApplicationDialog({ app, action, onClose, onConfirm }) {
         {preview && action === 'uninstall' && (
           <>
             {dependents.length > 0 && (
-              <Alert severity="warning" sx={{ mt: 2, fontSize: '0.6875rem' }}>
+              <Alert severity="warning" sx={{ mt: 2, fontSize: 'var(--font-sm)' }}>
                 Installed applications depend on {app.display_name}:{' '}
                 <b>{dependents.map((d) => d.display_name).join(', ')}</b>. It can only be uninstalled together with them.
                 <FormControlLabel
-                  sx={{ display: 'flex', mt: 0.5, '& .MuiFormControlLabel-label': { fontSize: '0.6875rem' } }}
+                  sx={{ display: 'flex', mt: 0.5, '& .MuiFormControlLabel-label': { fontSize: 'var(--font-sm)' } }}
                   control={<Checkbox size="small" checked={withDependents} onChange={(e) => setWithDependents(e.target.checked)} />}
                   label={`Also uninstall ${dependents.map((d) => d.display_name).join(', ')}`}
                 />
               </Alert>
             )}
-            <Alert severity="info" sx={{ mt: 2, fontSize: '0.6875rem' }}>
+            <Alert severity="info" sx={{ mt: 2, fontSize: 'var(--font-sm)' }}>
               No data is deleted. Its menus and screens disappear for every user, and its records stay in the
               database until it is installed again
               {records.length > 0 ? `: ${records.map((r) => `${r.count} ${r.label}`).join(', ')}.` : '.'}

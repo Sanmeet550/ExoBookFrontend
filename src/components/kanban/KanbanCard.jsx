@@ -108,24 +108,22 @@ export default function KanbanCard({
       onDragEnd={canDrag ? (e) => onDragEnd?.(e) : undefined}
       onClick={() => onClick?.(record)}
       sx={{
-        bgcolor: '#FFFFFF',
-        borderRadius: '8px',
-        p: 1.5,
-        border: '1px solid #E2E8F0',
-        boxShadow: isDragging
-          ? '0 10px 15px -3px rgba(38, 39, 85, 0.2), 0 4px 6px -2px rgba(38, 39, 85, 0.1)'
-          : '0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03)',
+        bgcolor: 'var(--bg-card)',
+        borderRadius: 'var(--radius-md)',
+        p: 2,
+        border: '1px solid var(--border-color)',
+        boxShadow: isDragging ? 'var(--shadow-lg)' : 'var(--shadow-sm)',
+        flexShrink: 0,
         cursor: canDrag ? 'grab' : 'pointer',
         opacity: isDragging ? 0.45 : 1,
-        transition: 'all 0.18s cubic-bezier(0.4, 0, 0.2, 1)',
+        transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
         userSelect: 'none',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
         '&:hover': {
-          borderColor: '#CBD5E1',
-          boxShadow: '0 4px 6px -1px rgba(38, 39, 85, 0.08), 0 2px 4px -1px rgba(38, 39, 85, 0.04)',
-          transform: 'translateY(-1px)',
+          borderColor: 'var(--border-strong)',
+          boxShadow: 'var(--shadow-md)',
         },
         '&:active': {
           cursor: canDrag ? 'grabbing' : 'pointer',
@@ -139,9 +137,9 @@ export default function KanbanCard({
           <Typography
             variant="subtitle2"
             sx={{
-              fontWeight: 700,
-              fontSize: '0.8rem',
-              color: '#0F172A',
+              fontWeight: 600,
+              fontSize: 'var(--font-base)',
+              color: 'var(--text-primary)',
               lineHeight: 1.3,
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -158,9 +156,9 @@ export default function KanbanCard({
               sx={{
                 width: 22,
                 height: 22,
-                fontSize: '0.625rem',
-                bgcolor: '#262755',
-                color: '#FFFFFF',
+                fontSize: 'var(--font-xs)',
+                bgcolor: 'var(--color-primary)',
+                color: 'var(--text-inverse)',
                 flexShrink: 0,
               }}
             >
@@ -174,8 +172,8 @@ export default function KanbanCard({
           <Typography
             variant="body2"
             sx={{
-              fontSize: '0.6875rem',
-              color: '#64748B',
+              fontSize: 'var(--font-sm)',
+              color: 'var(--text-secondary)',
               fontWeight: 500,
               mb: 0.8,
               whiteSpace: 'nowrap',
@@ -195,13 +193,13 @@ export default function KanbanCard({
                 key={idx}
                 label={tag}
                 size="small"
-                icon={<TagIcon sx={{ fontSize: '0.75rem !important' }} />}
+                icon={<TagIcon sx={{ fontSize: 'var(--font-base) !important' }} />}
                 sx={{
-                  height: 18,
-                  fontSize: '0.6rem',
+                  height: 22,
+                  fontSize: 'var(--font-xs)',
                   fontWeight: 600,
-                  bgcolor: '#F1F5F9',
-                  color: '#475569',
+                  bgcolor: 'var(--bg-subtle)',
+                  color: 'var(--text-body)',
                 }}
               />
             ))}
@@ -215,11 +213,11 @@ export default function KanbanCard({
               const val = record[field.name];
               if (val === undefined || val === null || val === '' || val === '—') return null;
               return (
-                <Box key={field.name} sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.65rem' }}>
-                  <Typography component="span" sx={{ color: '#94A3B8', fontSize: 'inherit' }}>
+                <Box key={field.name} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1.5, fontSize: 'var(--font-sm)' }}>
+                  <Typography component="span" sx={{ color: 'var(--text-secondary)', fontSize: 'inherit' }}>
                     {field.label}:
                   </Typography>
-                  <Typography component="span" sx={{ color: '#334155', fontWeight: 600, fontSize: 'inherit' }}>
+                  <Typography component="span" sx={{ color: 'var(--text-body)', fontWeight: 500, fontSize: 'inherit', textAlign: 'right' }}>
                     {String(val)}
                   </Typography>
                 </Box>
@@ -236,17 +234,20 @@ export default function KanbanCard({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            pt: 0.75,
-            borderTop: '1px solid #F1F5F9',
-            mt: 0.5,
+            flexWrap: 'wrap',
+            columnGap: 1.5,
+            rowGap: 0.5,
+            pt: 1.25,
+            borderTop: '1px solid var(--border-subtle)',
+            mt: 1,
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             {dateValue && dateValue !== '—' ? (
               <Tooltip title={`Date: ${dateValue}`}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: '#64748B' }}>
-                  <CalendarIcon sx={{ fontSize: '0.8rem', color: '#94A3B8' }} />
-                  <Typography sx={{ fontSize: '0.65rem', fontWeight: 500 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'var(--text-secondary)' }}>
+                  <CalendarIcon sx={{ fontSize: 'var(--font-base)', color: 'var(--text-muted)' }} />
+                  <Typography sx={{ fontSize: 'var(--font-sm)', fontWeight: 500 }}>
                     {dateValue}
                   </Typography>
                 </Box>
@@ -258,13 +259,12 @@ export default function KanbanCard({
           {formattedMoney && (
             <Typography
               sx={{
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                color: '#262755',
-                bgcolor: 'rgba(38, 39, 85, 0.06)',
-                px: 0.8,
-                py: 0.2,
-                borderRadius: '4px',
+                fontSize: 'var(--font-base)',
+                ml: 'auto',
+                whiteSpace: 'nowrap',
+                fontWeight: 600,
+                color: 'var(--color-primary)',
+                whiteSpace: 'nowrap',
               }}
             >
               {formattedMoney}
